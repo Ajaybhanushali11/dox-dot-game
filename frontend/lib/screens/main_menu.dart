@@ -9,10 +9,6 @@ import '../widgets/menu_card.dart';
 class MainMenu extends StatelessWidget {
   MainMenu({super.key});
 
-  List<Widget> PageList = [
-    // yha opar bottom bar add krlo
-
-  ];
   @override
   Widget build(BuildContext context) {
     // Get screen size
@@ -113,6 +109,7 @@ class MainMenu extends StatelessWidget {
               ),
             ),*/
             Text('hello welcom'),
+            // bottom navigation bar
           ],
         ),
       ),

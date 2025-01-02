@@ -1,18 +1,23 @@
-/*import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter/material.dart';
 
-import '../game_provider/main_screen _provider.dart';
 import 'main_menu.dart';
 
-class HomeScreen extends StatelessWidget {
-  HomeScreen({super.key});
-
-  List<Widget> pageList = [MainMenu()];
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
 
   @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  @override
   Widget build(BuildContext context) {
-    return Consumer<MainScreenNotifier>(
-        builder: (context, MainScreenNotifier, child) {});
+    return Scaffold(
+      body: Column(
+        children: [
+          MainMenu(),
+        ],
+      ),
+    );
   }
 }
-*/
