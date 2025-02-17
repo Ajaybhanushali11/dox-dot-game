@@ -1,27 +1,34 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import 'component/my_bottom_nav_bar.dart';
-import 'game_provider/game_provider.dart';
-import 'game_provider/main_screen_provider.dart';
+import 'screens/main_menu.dart';
+import 'service/auth/auth_toggle_screen.dart';
 
-void main() {
-  runApp(
-    MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (context) => GameProvider()),
-        ChangeNotifierProvider(create: (context) => MainScreenNotifier()),
-      ],
-      child: MyApp(),
-    ),
-  );
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await SharedPreferences.getInstance();
+  String? token = prefs.getString('token'); // Token ko check karte hain
+
+  // Token ko print karenge
+  print('Token at app start: $token');
+
+  runApp(MyApp(isLoggedIn: token != null)); // Agar token hai to main menu dikhao, nahi to login screen
 }
 
 class MyApp extends StatelessWidget {
+  final bool isLoggedIn;
+
+  const MyApp({Key? key, required this.isLoggedIn}) : super(key: key);
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      home: MyBottomNavBar(),
+      title: 'Flutter App',
+      theme: ThemeData(
+        primarySwatch: Colors.blue,
+      ),
+      home: isLoggedIn ? MainMenu() : AuthToggleScreen(), // Direct main menu agar token available ho
     );
   }
 }

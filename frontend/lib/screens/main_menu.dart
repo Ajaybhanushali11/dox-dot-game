@@ -3,11 +3,23 @@ import 'package:gap/gap.dart';
 
 import '../data/menu_navigation.dart';
 import '../models/menu_item.dart';
+import '../service/auth/auth_service.dart';
+import '../service/auth/auth_toggle_screen.dart';
 import '../widgets/header_section.dart';
 import '../widgets/menu_card.dart';
 
 class MainMenu extends StatelessWidget {
+  final AuthService authService = AuthService(); // Create an instance
+
   MainMenu({super.key});
+  void handleLogout(BuildContext context) async {
+    await authService.logout(); // Token ko remove karenge
+    // Navigator ko use karke AuthToggleScreen pe redirect karenge
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (context) => AuthToggleScreen()),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -20,6 +32,12 @@ class MainMenu extends StatelessWidget {
         backgroundColor: Colors.grey[100],
         body: Column(
           children: [
+            Center(
+              child: ElevatedButton(
+                onPressed: () => handleLogout(context),
+                child: const Text('Logout'),
+              ),
+            ),
             // Header Section
             const HeaderSection(
               username: "Guest1653",
