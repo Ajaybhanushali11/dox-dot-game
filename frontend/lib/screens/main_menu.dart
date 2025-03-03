@@ -12,6 +12,7 @@ class MainMenu extends StatelessWidget {
   final AuthService authService = AuthService(); // Create an instance
 
   MainMenu({super.key});
+
   void handleLogout(BuildContext context) async {
     await authService.logout(); // Token ko remove karenge
     // Navigator ko use karke AuthToggleScreen pe redirect karenge

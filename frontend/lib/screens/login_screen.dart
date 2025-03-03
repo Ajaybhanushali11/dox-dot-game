@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../service/auth/auth_service.dart';
 import 'main_menu.dart';
@@ -20,12 +21,46 @@ class _LoginScreenState extends State<LoginScreen> {
   String? passwordError;
   bool isLoading = false;
 
+  @override
+  void initState() {
+    super.initState();
+    checkToken(); // Check token on app start
+  }
+
+  Future<void> checkToken() async {
+    final token = await authService.getToken();
+
+    if (token != null && token.isNotEmpty) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => MainMenu()),
+      );
+    } else {
+      print("No token found, login required.");
+    }
+  }
+
+  // Token ko SharedPreferences me save karne ka function
+  Future<void> saveToken(String token) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('token', token);
+    print('Token saved: $token');
+  }
+
+  // Validate email
   bool isValidEmail(String email) {
     final RegExp emailRegex =
         RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
     return emailRegex.hasMatch(email);
   }
 
+  bool isValidPassword(String password) {
+    final RegExp passwordRegex =
+        RegExp(r'^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,}$');
+    return passwordRegex.hasMatch(password);
+  }
+
+  // Login handle karne ka function
   void handleLogin() async {
     setState(() {
       emailError = null;
@@ -33,7 +68,11 @@ class _LoginScreenState extends State<LoginScreen> {
       isLoading = true;
     });
 
-    if (!isValidEmail(emailController.text)) {
+    final email = emailController.text.trim();
+    final password = passwordController.text.trim();
+
+    // Input validation
+    if (!isValidEmail(email)) {
       setState(() {
         emailError = "Enter a valid email address.";
         isLoading = false;
@@ -41,7 +80,7 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    if (passwordController.text.isEmpty) {
+    if (password.isEmpty) {
       setState(() {
         passwordError = "Password cannot be empty.";
         isLoading = false;
@@ -49,22 +88,44 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
+    if (!isValidPassword(password)) {
+      setState(() {
+        passwordError =
+            "Password must be at least 6 characters, with letters and numbers.";
+        isLoading = false;
+      });
+      return;
+    }
+
     try {
+      // call login Api
       final response = await authService.login(
-        emailController.text,
-        passwordController.text,
+        email,
+        password,
       );
 
       if (response['message'] == 'Login successful') {
-        Navigator.pushReplacement(
-            context, MaterialPageRoute(builder: (context) => MainMenu()));
+        final String? token = response['token']; // Token extract kar rahe hain
+        if (token != null && token.isNotEmpty) {
+          await saveToken(token); // Token ko save kar rahe hain
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => MainMenu()),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Login failed: Token not received")),
+          );
+        }
       } else {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(response['message'])));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(response['message'] as String)),
+        );
       }
-    } catch (e) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text("Login failed: $e")));
+    } on Exception catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Login failed: ${e.toString()}")),
+      );
     } finally {
       setState(() {
         isLoading = false;
@@ -75,7 +136,9 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Login")),
+      appBar: AppBar(
+        title: const Text("Login Screen"),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
