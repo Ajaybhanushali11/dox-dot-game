@@ -1,0 +1,2 @@
+D:/flutter with flame/box_dot_game/android/app/.cxx/Debug/2n4y5ve2/arm64-v8a/CMakeFiles/edit_cache.dir
+D:/flutter with flame/box_dot_game/android/app/.cxx/Debug/2n4y5ve2/arm64-v8a/CMakeFiles/rebuild_cache.dir

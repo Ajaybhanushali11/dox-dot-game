@@ -1,4 +1,4 @@
-allprojects {
+/*allprojects {
     repositories {
         google()
         mavenCentral()
@@ -16,3 +16,36 @@ subprojects {
 tasks.register("clean", Delete) {
     delete rootProject.buildDir
 }
+*/
+buildscript {
+    repositories {
+        google()  // Google's repository for dependencies
+        mavenCentral()  // Maven Central repository for dependencies
+    }
+    dependencies {
+        // Update the Android Gradle Plugin to 8.1.0 or higher
+        classpath 'com.android.tools.build:gradle:8.1.0'
+
+        // Kotlin Gradle Plugin version (ensure it's compatible with AGP)
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.8.10'  // Updated Kotlin version
+    }
+}
+
+allprojects {
+    repositories {
+        google()  // Google's repository for dependencies
+        mavenCentral()  // Maven Central repository for dependencies
+    }
+}
+
+rootProject.buildDir = "../build"  // Custom build directory
+
+subprojects {
+    project.buildDir = "${rootProject.buildDir}/${project.name}"
+    project.evaluationDependsOn(":app")
+}
+
+tasks.register("clean", Delete) {
+    delete rootProject.buildDir  // Clean build files
+}
+//change kiya he 3/10/25

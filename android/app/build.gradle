@@ -1,4 +1,4 @@
-plugins {
+/*plugins {
     id "com.android.application"
     id "kotlin-android"
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -56,3 +56,62 @@ android {
 flutter {
     source = "../.."
 }
+*/
+plugins {
+    id "com.android.application" version "8.1.0"  // Update AGP version here
+    id "org.jetbrains.kotlin.android" version "1.8.10"  // Update Kotlin version here
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withReader("UTF-8") { reader ->
+        localProperties.load(reader)
+    }
+}
+
+def flutterVersionCode = localProperties.getProperty("flutter.versionCode")
+if (flutterVersionCode == null) {
+    flutterVersionCode = "1"
+}
+
+def flutterVersionName = localProperties.getProperty("flutter.versionName")
+if (flutterVersionName == null) {
+    flutterVersionName = "1.0"
+}
+
+android {
+    namespace = "com.example.box_dot_game"  // Define your app's namespace
+    compileSdk = flutter.compileSdkVersion  // Flutter's compile SDK version
+    ndkVersion = flutter.ndkVersion  // NDK version
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_1_8  // Set Java compatibility
+        targetCompatibility = JavaVersion.VERSION_1_8
+    }
+     // Set JVM target compatibility for Kotlin
+    kotlinOptions {
+        jvmTarget = "1.8"  // Ensure Kotlin also targets Java 1.8
+    }
+
+    defaultConfig {
+        applicationId = "com.example.box_dot_game"  // Unique app ID
+        minSdk = flutter.minSdkVersion  // Flutter's minSdkVersion
+        targetSdk = flutter.targetSdkVersion  // Flutter's targetSdkVersion
+        versionCode = flutterVersionCode.toInteger()  // Version code
+        versionName = flutterVersionName  // Version name
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.debug  // Use debug signing config for now
+        }
+    }
+}
+
+flutter {
+    source = "../.."  // Path to the Flutter SDK, assuming it's two directories up
+}
+// chnage kiya he 3/10/25
