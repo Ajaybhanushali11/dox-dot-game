@@ -25,7 +25,11 @@ class MenuNavigationHandler {
         break;
       case 'COMPUTER':
         Navigator.push(
-            context, MaterialPageRoute(builder: (_) => ComputerScreen()));
+            context,
+            MaterialPageRoute(
+                builder: (_) => ComputerScreen(
+                      isComputerMode: true,
+                    )));
         print('this is a  play with computer ');
         break;
       case 'PASS & PLAY':
@@ -58,11 +62,10 @@ class MenuNavigationHandler {
         },
       ),
     );*/
-    
   }
 }
 
-// ye contener ke niche jo 3 mini container he use function ki helps se call krte he 
+// ye contener ke niche jo 3 mini container he use function ki helps se call krte he
 // Function to get page based on index
 /*Widget _getPageForIndex(int index) {
   switch (index) {

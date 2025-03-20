@@ -18,7 +18,9 @@ class _MyBottomNavBarState extends State<MyBottomNavBar> {
   final List<Widget> pageList = [
     MainMenu(),
     PlayWithFriendsScreen(),
-    ComputerScreen(),
+    ComputerScreen(
+      isComputerMode: true,
+    ),
 
     // MainMenu is the first page
     /*   Center(child: Text('Orders Page')), // Placeholder for Orders Page
