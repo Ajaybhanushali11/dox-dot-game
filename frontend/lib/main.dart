@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'screens/main_menu.dart';
-import 'service/auth/auth_toggle_screen.dart'; 
-
+import 'service/auth/auth_toggle_screen.dart';
 
 void main() async {
   print('Starting app...');
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   final prefs = await SharedPreferences.getInstance();
   String? token = prefs.getString('token'); // Token ko check karte hain
 

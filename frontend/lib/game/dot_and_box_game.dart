@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_math/vector_math_64.dart' as vmath;
 
+import '../component/ripple_effect.dart';
 import 'box.dart' show Box;
 import 'computer_ai.dart';
 import 'line.dart';
@@ -42,6 +43,25 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
   @override
   Color backgroundColor() => Colors.white.withOpacity(0.5);
+  /* void triggerRipple() {
+    final ripple = StartEffect();
+   // ripple.position = size / 2; // Screen Center
+    add(ripple);
+  }*/
+
+  void startGame() {
+    add(RestartEffect());
+    // triggerRipple(); // Ripple on Start
+    initializeGame();
+    // TODO: Start game logic
+  }
+
+  void restartGame() {
+    add(RestartEffect());
+    //  triggerRipple(); // Ripple on Restart
+    initializeGame();
+    // TODO: Restart game logic
+  }
 
   @override
   Future<void> onLoad() async {
@@ -91,8 +111,303 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     overlays.add("scoreOverlay"); // ✅ Score UI ko enable karo
   }
 
+//  final Map<Box, int> animatedBoxes = {}; // Animation ke liye map
+//  final Map<Box, double> animationTimers = {}; // Tracks elapsed time per step
+
+  // ✅ 1. Pehle `update()` function (Game Logic update yahan hoga)
+  @override
+  /*void update(double dt) {
+    super.update(dt);
+
+    List<Box> boxesToStopAnimating = [];
+
+    for (final box in completedBoxes) {
+      if (!animatedBoxes.containsKey(box)) {
+        animatedBoxes[box] = 0; // Start animation only once
+        animationTimers[box] = 0.0;
+      }
+
+      if (animatedBoxes[box]! < 6) {
+        animationTimers[box] =
+            (animationTimers[box]! + dt).clamp(0, 0.5); // Prevent overflow
+
+        if (animationTimers[box]! >= 0.5) {
+          animatedBoxes[box] = (animatedBoxes[box]! + 1).clamp(0, 6);
+          animationTimers[box] = 0.0;
+        }
+      } else {
+        // ✅ Mark box to stop updating after animation is complete
+        boxesToStopAnimating.add(box);
+      }
+
+      print("Box: ${box.player}, Animation Step: ${animatedBoxes[box]}");
+    }
+
+    // ✅ Stop tracking boxes that finished animation
+    for (final box in boxesToStopAnimating) {
+      completedBoxes.remove(box);
+    }
+  }
+*/
+  /* void update(double dt) {
+    super.update(dt);
+    final List<Box> completed = [];
+
+    for (final box in completedBoxes) {
+      if (!animatedBoxes.containsKey(box)) {
+        animatedBoxes[box] = 0; // Start animation if not already in map
+        animationTimers[box] = 0.0;
+      }
+
+      // 🔄 Time increase karo
+      animationTimers[box] = animationTimers[box]! + dt;
+
+      // ⏳ 500ms (0.5 sec) ke baad animation step badhao
+      if (animationTimers[box]! >= 0.5) {
+        if (animatedBoxes[box]! < 6) {
+          animatedBoxes[box] =
+              animatedBoxes[box]! + 1; // Increase animation step
+        } else {
+          completed.add(box);
+        }
+        animationTimers[box] = 0.0; // **Loop animation reset** (optional)
+      }
+      // 🛠 Debugging Animation Steps
+      print("Box: ${box.player}, Animation Step: ${animatedBoxes[box]}");
+    }
+
+    // ✅ Remove boxes that have completed animation
+    for (final box in completed) {
+      animatedBoxes.remove(box);
+      animationTimers.remove(box); // 🛠 Debugging Animation Steps
+      print("Box: ${box.player}, Animation Step: ${animatedBoxes[box]}");
+    }
+  }
+*/
   @override
   void render(Canvas canvas) {
+    super.render(canvas);
+
+    final dotPaint = Paint()..color = Colors.black;
+
+    // 🎨 Text Painter Setup
+    final textPainter = TextPainter(
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+    );
+
+    for (final box in completedBoxes) {
+      // 🟦 **Outer Box - Always White**
+      final Paint outerPaint = Paint()..color = Colors.white;
+
+      /*for (final box in completedBoxes) {
+      final paint = Paint()
+        ..color = (box.player == 'P' || box.player == 'P1')
+            ? Colors.white//.withOpacity(0.5) // 🟦 Player 1 (Blue)
+            : Colors.white//.withOpacity(0.5); // 🟥 Computer (Red)*/
+//yha white try kro acha lag rha
+      // ✅ Outer Rounded Box
+      final RRect outerRRect = RRect.fromRectAndRadius(
+        Rect.fromPoints(box.topLeft.toOffset(), box.bottomRight.toOffset()),
+        Radius.circular(12.0), // 🎯 Rounded corners
+      );
+
+      final shadowPaint = Paint()
+        ..color = Colors.black.withOpacity(0.3)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 6.0);
+
+      canvas.drawRRect(outerRRect, shadowPaint);
+      canvas.drawRRect(outerRRect, outerPaint
+          //paint
+          );
+
+      // ✅ Inner Box (With Padding)
+      final double padding = 10.0; // 🔥 Adjust padding here
+      final Rect innerRect = Rect.fromCenter(
+        center: Offset(
+          (box.topLeft.x + box.bottomRight.x) / 2,
+          (box.topLeft.y + box.bottomRight.y) / 2,
+        ),
+        width: (box.bottomRight.x - box.topLeft.x) - (padding * 2),
+        height: (box.bottomRight.y - box.topLeft.y) - (padding * 2),
+      );
+
+      final RRect innerRRect = RRect.fromRectAndRadius(
+        innerRect,
+        Radius.circular(8.0), // 📏 Inner Rounded Border
+      );
+      /* //   final int animationStep = animatedBoxes[box] ?? 0;
+   //   final bool isAnimating = animationStep > 6;
+      final Color baseColor =
+          (box.player == 'P' || box.player == 'P1') ? Colors.blue : Colors.red;
+      /*final Paint innerPaint = Paint()
+        ..color = baseColor.withOpacity(isAnimating
+            ? (1 - (animationStep / 6))
+            : 1.0); // **Fading Animation***/
+      //canvas.drawRRect(innerRRect, baseColor);
+      */
+      final Paint innerPaint = Paint()
+        ..color = (box.player == 'P' || box.player == 'P1')
+            ? Colors.blue
+            : Colors.red;
+      //Colors.black.withOpacity(0.2);
+      canvas.drawRRect(innerRRect, innerPaint);
+
+      // 🏆 Player's Letter Inside Box ("P" or "C")
+      textPainter.text = TextSpan(
+        text: box.player, // ✅ "P" or "C"
+        style: TextStyle(
+            color: Colors.white, // 👀 Text color
+            fontSize:
+                (box.bottomRight.x - box.topLeft.x) / 4, // 🔍 Dynamic size
+            fontWeight: FontWeight.bold,
+            shadows: [
+              Shadow(
+                blurRadius: 3.0, //
+                color: Colors.black.withOpacity(0.5),
+                offset: Offset(1, 1),
+              )
+            ]),
+      );
+      textPainter.layout();
+
+      // 📍 Box Center Position
+      final center = Offset(
+        (box.topLeft.x + box.bottomRight.x) / 2 - textPainter.width / 2,
+        (box.topLeft.y + box.bottomRight.y) / 2 -
+            textPainter.height / 2 +
+            4, // 🔥 Shift text slightly down
+      );
+
+      // 🎯 Draw Player's Letter at Center
+      textPainter.paint(canvas, center);
+    }
+
+    for (final dot in dots) {
+      canvas.drawCircle(Offset(dot.x, dot.y), 5, dotPaint);
+    }
+
+    for (final line in lines) {
+      final linePaint = Paint()
+        ..color = line.color
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(line.start.toOffset(), line.end.toOffset(), linePaint);
+    }
+    // 🟢 Draw Dots **AFTER** Lines to Keep Them on Top
+    for (final dot in dots) {
+      // Outer Big Dot (Light Grey)
+      canvas.drawCircle(
+        Offset(dot.x, dot.y),
+        10, // 📏 Big dot
+        Paint()..color = Colors.black.withOpacity(0.15),
+      );
+
+      // Inner Small Dot (Pure Black)
+      canvas.drawCircle(
+        Offset(dot.x, dot.y),
+        5, // 📏 Small dot
+        Paint()..color = Colors.black,
+      );
+    }
+  }
+
+  ///
+  /*
+  void render(Canvas canvas) {
+    super.render(canvas);
+
+    final dotPaint = Paint()..color = Colors.blueAccent;
+
+    // 🎨 Text Painter Setup
+    final textPainter = TextPainter(
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+    );
+
+    for (final box in completedBoxes) {
+      final paint = Paint()
+        ..color = (box.player == 'P' || box.player == 'P1')
+            ? Colors.blue.withOpacity(0.5) // 🟦 Player 1 (Blue)
+            : Colors.red.withOpacity(0.5); // 🟥 Computer (Red)
+
+      // ✅ Outer Rounded Box
+      final RRect outerRRect = RRect.fromRectAndRadius(
+        Rect.fromPoints(box.topLeft.toOffset(), box.bottomRight.toOffset()),
+        Radius.circular(12.0), // 🎯 Rounded corners
+      );
+
+      final shadowPaint = Paint()
+        ..color = Colors.black.withOpacity(0.3)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 6.0);
+
+      canvas.drawRRect(outerRRect, shadowPaint);
+      canvas.drawRRect(outerRRect, paint);
+
+      // ✅ Inner Box (With Padding)
+      final double padding = 10.0; // 🔥 Adjust padding here
+      final Rect innerRect = Rect.fromCenter(
+        center: Offset(
+          (box.topLeft.x + box.bottomRight.x) / 2,
+          (box.topLeft.y + box.bottomRight.y) / 2,
+        ),
+        width: (box.bottomRight.x - box.topLeft.x) - (padding * 2),
+        height: (box.bottomRight.y - box.topLeft.y) - (padding * 2),
+      );
+
+      final RRect innerRRect = RRect.fromRectAndRadius(
+        innerRect,
+        Radius.circular(8.0), // 📏 Inner Rounded Border
+      );
+
+      final Paint innerPaint = Paint()..color = Colors.black.withOpacity(0.2);
+      canvas.drawRRect(innerRRect, innerPaint);
+
+      // 🏆 Player's Letter Inside Box ("P" or "C")
+      textPainter.text = TextSpan(
+        text: box.player, // ✅ "P" or "C"
+        style: TextStyle(
+          color: Colors.white, // 👀 Text color
+          fontSize:
+              (box.bottomRight.x - box.topLeft.x) / 3.5, // 🔍 Dynamic size
+          fontWeight: FontWeight.bold,
+          shadows: [
+            Shadow(
+              blurRadius: 3.0,// 
+              color: Colors.black.withOpacity(0.5),
+              offset: Offset(1, 1),
+            )
+          ]
+        ),
+      );
+      textPainter.layout();
+
+      // 📍 Box Center Position
+      final center = Offset(
+        (box.topLeft.x + box.bottomRight.x) / 2 - textPainter.width / 2,
+        (box.topLeft.y + box.bottomRight.y) / 2 - textPainter.height / 2,
+      );
+
+      // 🎯 Draw Player's Letter at Center
+      textPainter.paint(canvas, center);
+    }
+
+    for (final dot in dots) {
+      canvas.drawCircle(Offset(dot.x, dot.y), 5, dotPaint);
+    }
+
+    for (final line in lines) {
+      final linePaint = Paint()
+        ..color = line.color
+        ..strokeWidth = 5;
+      canvas.drawLine(line.start.toOffset(), line.end.toOffset(), linePaint);
+    }
+  }
+*/
+////
+////
+  ///
+  /*void render(Canvas canvas) {
     super.render(canvas);
 
     final dotPaint = Paint()..color = Colors.blue;
@@ -144,39 +459,8 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
       canvas.drawLine(line.start.toOffset(), line.end.toOffset(), linePaint);
     }
   }
-
-  @override
-/*void onTapDown(TapDownInfo info) {
-  final touchPoint = info.eventPosition.global;
-  final nearestLine = _findNearestLine(touchPoint);
-
-  if (nearestLine != null && !lineExists(nearestLine.start, nearestLine.end)) {
-    // ✅ Assign Correct Color
-    Color lineColor = isPlayer1Turn ? Colors.blue : Colors.red;
-    lines.add(Line(
-        start: nearestLine.start, end: nearestLine.end, color: lineColor));
-
-    // ✅ Fixed Line: Player and AI correctly check for completed boxes
-    bool boxCompleted = checkForCompletedBoxes(isPlayer1Turn ? 'P' : 'C');
-
-    onUpdateUI(); // ✅ UI Update Ensure
-
-    if (!boxCompleted) {
-      togglePlayerTurn(); // ✅ Switch Turn Properly
-    }
-
-    // ✅ AI Move Only If It's AI's Turn
-    if (isComputerMode && !isPlayer1Turn) {
-      Future.delayed(Duration(milliseconds: 500), () {
-        _handleComputerTurn();
-      });
-    }
-  }
-
-  checkGameOver(); // ✅ Ensure game over check always runs
-}
-
 */
+
   @override
   void onTapDown(TapDownInfo info) {
     if (isAITurn) return; // ❌ AI के टर्न पर प्लेयर की इनपुट ब्लॉक
@@ -313,58 +597,6 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     onUpdateUI();
   }
 
-/*
-  void _handleComputerTurn() {
-    print(
-        "🔄 Handling Computer Turn. Current Turn: ${isPlayer1Turn ? 'Player 1' : 'Computer'}");
-
-    bool boxCompleted = checkForCompletedBoxes(isPlayer1Turn ? 'P' : 'C');
-
-    if (!boxCompleted) {
-      onUpdateUI();
-
-      if (!isPlayer1Turn) {
-        Future.delayed(Duration(milliseconds: 500), () {
-          if (!hasValidMove()) {
-            checkGameOver();
-            return;
-          }
-
-          print("🤖 AI is making a move...");
-          ComputerAI.makeMove(this);
-
-          // Switch turn to player after computer makes its move
-          isPlayer1Turn = true;
-          turnMessage = "Player 1's Turn";
-          print("🌀 Turn Switched -> Player 1");
-        });
-      }
-    }
-  }
-*/ /*
-  void _handleComputerTurn() {
-    if (!isAITurn) return; // ❌ अगर अभी AI का टर्न नहीं है तो कुछ मत करो
-
-    print("🤖 AI's Turn!");
-
-    Future.delayed(Duration(milliseconds: 500), () {
-      if (!hasValidMove()) {
-        checkGameOver();
-        return;
-      }
-
-      print("🤖 AI is making a move...");
-      ComputerAI.makeMove(this);
-
-      // 🔄 Switch back to player's turn
-      isAITurn = false; // AI turn is over
-      isPlayer1Turn = true; // Player's turn starts again
-      onUpdateUI();
-
-      print("🔄 AI move complete. Player's turn now.");
-    });
-  }
-*/
   void _handleComputerTurn() {
     if (!isAITurn) return; // ❌ Agar abhi AI ka turn nahi hai to kuch mat karo
 
@@ -393,53 +625,6 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     });
   }
 
-/*
-// In ComputerAI.makeMove (simplified for brevity):
-  static void makeMove(DotsAndBoxesGame game) {
-    // ... (existing code to select and add a line)
-
-    bool boxCompleted = game.checkForCompletedBoxes('C');
-    game.onUpdateUI();
-
-    if (!boxCompleted) {
-      game.isPlayer1Turn = true;
-      game.turnMessage = "Player 1's Turn";
-      print("✅ AI did NOT complete a box, switching to Player 1.");
-    } else {
-      print("🚀 AI completed a box! AI gets another move.");
-      game._handleComputerTurn(); // Continue computer's turn
-    }
-  }
-*/
-  /*void _handleComputerTurn() {
-    print("🤖 AI's Turn!");
-
-    if (!checkForCompletedBoxes('C')) {
-      isPlayer1Turn = true; // ✅ Switch Turn Only If No Box Was Completed
-      turnMessage = "Player 1's Turn";
-      print("✅ AI did NOT complete a box, switching to Player 1.");
-    } else {
-      print("🚀 AI completed a box! AI gets another move.");
-      turnMessage = "Computer's Turn";
-    }
-
-    onUpdateUI();
-
-    // ✅ If it's still AI's turn, make another move
-    if (!isPlayer1Turn) {
-      Future.delayed(Duration(milliseconds: 500), () {
-        if (!hasValidMove()) {
-          print("❌ No valid moves left. Checking game over...");
-          checkGameOver();
-          return;
-        }
-
-        print("🤖 AI is making a move...");
-        ComputerAI.makeMove(this);
-      });
-    }
-  }
-*/
   bool hasValidMove() {
     for (var dot1 in dots) {
       for (var dot2 in dots) {
@@ -485,7 +670,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
                 : (isPlayer1Turn ? 'P1' : 'P2');
 
             Color boxColor = (currentPlayer == 'P' || currentPlayer == 'P1')
-                ? Colors.lightGreenAccent
+                ? Colors.blue
                 : Colors.red;
 
             completedBoxes.add(Box(
@@ -495,7 +680,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
               player: currentPlayer,
               color: boxColor,
               borderRadius: 12.0,
-              innerPadding: 20.0,
+              innerPadding: spacing * 0.2,
             ));
 
             // ✅ Fix: Score is updated correctly
@@ -539,7 +724,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
       String finalScoreText;
       if (isComputerMode) {
         if (scorePlayer > scoreComputer) {
-          winner = "🎉 Player 1 Wins!";
+          winner = "🎉 Player Win!";
         } else if (scoreComputer > scorePlayer) {
           winner = "🤖 Computer Wins!";
         } else {

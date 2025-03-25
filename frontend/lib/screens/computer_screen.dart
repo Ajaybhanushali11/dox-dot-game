@@ -1,6 +1,7 @@
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
+import '../component/ripple_effect.dart';
 import '../game/dot_and_box_game.dart';
 import '../ui/score_overlay.dart';
 
@@ -14,7 +15,7 @@ class ComputerScreen extends StatefulWidget {
 }
 
 class _ComputerScreenState extends State<ComputerScreen> {
-  late DotsAndBoxesGame game; // ✅ Declare once
+  late DotsAndBoxesGame game; // ✅ Game instance
 
   @override
   void initState() {
@@ -22,6 +23,16 @@ class _ComputerScreenState extends State<ComputerScreen> {
     game = DotsAndBoxesGame(() {
       setState(() {}); // ✅ UI update for overlay
     }, isComputerMode: widget.isComputerMode);
+  }
+
+  void startGame() {
+    (); // ✅ Ripple on Start
+    game.initializeGame(); // ✅ Start game logic
+  }
+
+  void restartGame() {
+    RestartEffect(); // ✅ Ripple on Restart
+    game.initializeGame(); // ✅ Restart game logic
   }
 
   @override
@@ -54,12 +65,12 @@ class _ComputerScreenState extends State<ComputerScreen> {
                   style: TextStyle(color: Colors.white, fontSize: 18),
                 ),
                 ElevatedButton(
-                  onPressed: () {
-                    setState(() {
-                      game.initializeGame(); // ✅ Restart the game properly
-                    });
-                  },
+                  onPressed: startGame,
                   child: Text('Start Game'),
+                ),
+                ElevatedButton(
+                  onPressed: restartGame,
+                  child: Text('Restart Game'),
                 ),
               ],
             ),
