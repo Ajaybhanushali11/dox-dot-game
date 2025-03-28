@@ -1,6 +1,10 @@
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart'
+    show FaIcon, FontAwesomeIcons;
 
+import '../component/gradient_background.dart';
+import '../component/ripple_effect.dart';
 import '../game/dot_and_box_game.dart';
 import '../ui/score_overlay.dart';
 
@@ -8,57 +12,106 @@ class PassAndPlayScreen extends StatefulWidget {
   const PassAndPlayScreen({super.key});
 
   @override
-  State<PassAndPlayScreen> createState() => _PassAndPlayScreenState();
+  _PassAndPlayScreenState createState() => _PassAndPlayScreenState();
 }
 
 class _PassAndPlayScreenState extends State<PassAndPlayScreen> {
-  late DotsAndBoxesGame _game;
+  late DotsAndBoxesGame game; // ✅ Game instance
 
   @override
   void initState() {
     super.initState();
-    _game = DotsAndBoxesGame(() {
-      setState(() {}); // ✅ Ensures UI updates properly
-    }, isComputerMode: false);
+    game = DotsAndBoxesGame(() {
+      setState(() {}); // ✅ UI update for overlay
+    }, isComputerMode: false); // ❌ No computer, Pass and Play mode
+  }
+
+  void startGame() {
+    game.initializeGame(); // ✅ Start game logic
+  }
+
+  void restartGame() {
+    RestartEffect(); // ✅ Ripple on Restart
+    game.initializeGame(); // ✅ Restart game logic
+  }
+
+  void goHome() {
+    Navigator.pop(context); // ✅ Go back to home screen
+  }
+
+  void toggleVolume() {
+    // ✅ Implement volume toggle logic
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.blue, // 🎨 Background color (Can be dynamic)
-      body: Column(
-        children: [
-          // ✅ Score Overlay ke liye Game Widget
-          Expanded(
-            child: Stack(
-              children: [
-                GameWidget<DotsAndBoxesGame>(
-                  game: _game,
-                  overlayBuilderMap: {
-                    'scoreOverlay':
-                        (BuildContext context, DotsAndBoxesGame game) {
-                      return ScoreOverlay(game); // ✅ Ensure this updates score
-                    },
-                  },
+        backgroundColor: Colors.blue,
+        body: GradientBackground(
+          centerColors: [
+            Colors.white,
+            //const Color.fromRGBO(100, 181, 246, 1)
+          ], // Center Color
+          cornerColors: [
+            //  Colors.blue.shade800,
+            // Colors.blue.shade800,
+            Colors.blue.shade800,
+            Colors.blue.shade800,
+          ],
+          child: Column(
+            children: [
+              Expanded(
+                child: Stack(
+                  children: [
+                    GameWidget<DotsAndBoxesGame>(
+                      game: game,
+                      overlayBuilderMap: {
+                        'scoreOverlay':
+                            (BuildContext context, DotsAndBoxesGame game) {
+                          return ScoreOverlay(game);
+                        },
+                      },
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
 
-          // ✅ Restart Button
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  _game.initializeGame(); // ✅ Restart properly
-                });
-              },
-              child: const Text("Restart Game"),
-            ),
+              /// 🔥 Bottom UI with Home, Restart, and Volume
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                color: Colors.blue.shade600, // ✅ Background Color
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _buildBottomButton(FontAwesomeIcons.home, "HOME", goHome),
+                    _buildBottomButton(
+                        FontAwesomeIcons.rotateRight, "RESTART", restartGame),
+                    _buildBottomButton(
+                        FontAwesomeIcons.volumeUp, "VOLUME", toggleVolume),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ));
+  }
+
+  Widget _buildBottomButton(IconData icon, String label, VoidCallback onTap) {
+    return Column(
+      children: [
+        IconButton(
+          icon: FaIcon(icon, color: Colors.black, size: 28),
+          onPressed: onTap,
+        ),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: Colors.black,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../screens/user_profile_screen.dart';
+
 class HeaderSection extends StatelessWidget {
   final String username;
   final String level;
@@ -38,59 +40,75 @@ class HeaderSection extends StatelessWidget {
       child: Row(
         children: [
           // Profile Picture with Border and Globe Icon
-          Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.center,
-            children: [
-              // Yellow Border
-              Container(
-                width: screenWidth * 0.12,
-                height: screenWidth * 0.13,
-                decoration: BoxDecoration(
-                  shape: BoxShape.rectangle,
-                  color: Colors.yellow,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              // Black Border
-              Container(
-                width: screenWidth * 0.115,
-                height: screenWidth * 0.125,
-                decoration: BoxDecoration(
-                  shape: BoxShape.rectangle,
-                  color: Colors.black,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              // Inner White Rectangle
-              Container(
-                width: screenWidth * 0.11,
-                height: screenWidth * 0.12,
-                decoration: BoxDecoration(
-                  shape: BoxShape.rectangle,
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.person,
-                    size: screenWidth * 0.07, color: Colors.grey),
-              ),
-              // Globe Icon
-              Positioned(
-                right: -4,
-                top: -4,
-                child: Container(
-                  width: screenWidth * 0.045,
-                  height: screenWidth * 0.045,
+          // Profile Picture with Border and Globe Icon
+          GestureDetector(
+            onTap: () {
+              // Navigate to User Profile Screen on tap
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (context) => UserProfileScreen(
+                          username: username,
+                          level: level,
+                          coins: coins,
+                          diamonds: diamonds,
+                        )),
+              );
+            },
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                // Yellow Border
+                Container(
+                  width: screenWidth * 0.12,
+                  height: screenWidth * 0.13,
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.greenAccent,
-                    border: Border.all(color: Colors.yellow, width: 1),
+                    shape: BoxShape.rectangle,
+                    color: Colors.yellow,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(Icons.public,
-                      size: screenWidth * 0.025, color: Colors.white),
                 ),
-              ),
-            ],
+                // Black Border
+                Container(
+                  width: screenWidth * 0.115,
+                  height: screenWidth * 0.125,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.rectangle,
+                    color: Colors.black,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                // Inner White Rectangle
+                Container(
+                  width: screenWidth * 0.11,
+                  height: screenWidth * 0.12,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.rectangle,
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(Icons.person,
+                      size: screenWidth * 0.07, color: Colors.grey),
+                ),
+                // Globe Icon
+                Positioned(
+                  right: -4,
+                  top: -4,
+                  child: Container(
+                    width: screenWidth * 0.045,
+                    height: screenWidth * 0.045,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.greenAccent,
+                      border: Border.all(color: Colors.yellow, width: 1),
+                    ),
+                    child: Icon(Icons.public,
+                        size: screenWidth * 0.025, color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
           ),
           SizedBox(width: 12),
           // Username and Level

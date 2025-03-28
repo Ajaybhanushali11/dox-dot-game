@@ -8,6 +8,8 @@ const http = require('http');
 const { Server } = require('socket.io');
 const bodyParser = require('body-parser');
 const cors = require('cors');
+const { OAuth2Client } = require('google-auth-library');
+
 
 const gameRoutes = require('./routes/gameRoutes');
 const playerRoutes = require('./routes/playerRoutes');
@@ -16,17 +18,34 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
+
 app.use(express.json());
 app.use(bodyParser.json());
 app.use(cors());
 
+const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+/*
+// ✅ CORS Enable Karo (Local Network ke liye)
+app.use(cors({
+  origin: ['http://192.168.0.102:3000'], // ✅ Yaha IP dalna zaroori hai
+  credentials: true
+}));
+*/
 mongoose.connect('mongodb://localhost:27017/box_dot_game')
   .then(() => console.log('MongoDB connected!'))
   .catch((err) => console.error('MongoDB connection error:', err));
 
 const userSchema = new mongoose.Schema({
   email: { type: String, required: true ,unique: true },
-  password: { type: String, required: true },
+  name: { type: String, required: true },
+  picture: { type: String, required: true },
+//ye change
+  password: { 
+    type: String, 
+    required: function () { return this.authProvider === "local"; } // Required only for local users
+  },
+  //ye googlwe ka he 
+  authProvider: { type: String, default: "local" }, // "google" for Google Sign-In users
 });
 const User = mongoose.model('User', userSchema);
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -87,6 +106,41 @@ app.post('/login', async (req, res) => {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 });
+
+// 🔹 Google Sign-In API
+app.post('/google-login', async (req, res) => {
+  const { token } = req.body;
+  console.log("Received Google Token:", token); // Log received token
+
+  try {
+    const ticket = await client.verifyIdToken({
+      idToken: token,
+      audience: process.env.GOOGLE_CLIENT_ID, // ✅ Fix: Removed extra quotes
+    });
+
+    const { email, name, picture } = ticket.getPayload(); // Extract user info
+
+    let user = await User.findOne({ email });
+    if (!user) {
+      user = await User.create({ 
+        email, 
+        name, // ✅ Store name 
+        picture, // ✅ Store profile picture
+        authProvider: "google" // ✅ Optional: To identify Google users
+      });
+    }
+
+    const jwtToken = jwt.sign({ userId: user._id },
+       process.env.JWT_SECRET,
+        { expiresIn: '7d' ,});
+
+    res.status(200).json({ success: true,      message: "Google Sign-In Successful",
+      token: jwtToken, user });
+  } catch (error) {
+    console.error("Google Sign-In Error:", error); // ✅ Log error for debugging
+    res.status(400).json({ success: false, message: "Invalid Google Token" });
+  }
+})
 
 /*
 app.post('/login', async (req, res) => {
@@ -164,6 +218,6 @@ io.on('connection', (socket) => {
 });
 
 const PORT = 3000;
-server.listen(PORT, () => {
+server.listen(PORT,() => {
   console.log(`Server running on http://192.168.0.102:${PORT}`);
 });

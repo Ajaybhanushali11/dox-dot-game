@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../component/gradient_background.dart';
 import '../service/auth/auth_service.dart';
 import 'main_menu.dart';
 
@@ -38,7 +40,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     if (!isValidPassword(passwordController.text)) {
       setState(() {
-        passwordError = "Password must be at least 6 chars, include a number & uppercase letter.";
+        passwordError =
+            "Password must be at least 6 chars, include a number & uppercase letter.";
         isLoading = false;
       });
       return;
@@ -55,7 +58,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         MaterialPageRoute(builder: (context) => MainMenu()),
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(response['message'])));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(response['message'])));
     }
 
     setState(() => isLoading = false);
@@ -64,19 +68,150 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Register")),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
-            TextField(controller: emailController, decoration: const InputDecoration(labelText: "Email")),
-            TextField(controller: passwordController, decoration: const InputDecoration(labelText: "Password"), obscureText: true),
-            TextField(controller: confirmPasswordController, decoration: const InputDecoration(labelText: "Confirm Password"), obscureText: true),
-            if (passwordError != null) Text(passwordError!, style: TextStyle(color: Colors.red)),
-            const SizedBox(height: 20),
-            isLoading ? CircularProgressIndicator() : ElevatedButton(onPressed: handleRegister, child: const Text("Sign Up")),
-            TextButton(onPressed: widget.onToggle, child: const Text("Already have an account? Login")),
-          ],
+      body: GradientBackground(
+        centerColors: [
+          Colors.white,
+          // const Color.fromRGBO(100, 181, 246, 1)
+        ], // Center Color
+        cornerColors: [
+          // Colors.blue.shade800,
+          // Colors.blue.shade800,
+          Colors.blue.shade800,
+          Colors.blue.shade800,
+        ],
+        child: Center(
+          child: Container(
+            width: 350,
+            height: 500,
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.grey.shade100,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.5),
+                  spreadRadius: 3,
+                  blurRadius: 7,
+                  offset: Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text("Register", style: TextStyle(fontSize: 24)),
+                // Game Logo at the top
+                Center(
+                  child: Image.asset(
+                    'assets/game_logo.png', // Replace with your actual game logo
+                    height: 100, // Adjust the height of the logo
+                    width: 100, // Adjust the width if needed
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                // Email TextField wrapped in a container with styling
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: Color(0xFF333333), // Dark input background
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: TextField(
+                    controller: emailController,
+                    style: TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      hintText: "Enter your email",
+                      hintStyle:
+                          TextStyle(color: Colors.white.withOpacity(0.7)),
+                      errorText: null,
+                      border: InputBorder.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 15),
+
+                // Password TextField wrapped in a container with styling
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: Color(0xFF333333), // Dark input background
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: TextField(
+                    controller: passwordController,
+                    obscureText: true,
+                    style: TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      hintText: "Enter your password",
+                      hintStyle:
+                          TextStyle(color: Colors.white.withOpacity(0.7)),
+                      errorText: passwordError,
+                      border: InputBorder.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 15),
+
+                // Confirm Password TextField wrapped in a container with styling
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: Color(0xFF333333), // Dark input background
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: TextField(
+                    controller: confirmPasswordController,
+                    obscureText: true,
+                    style: TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      hintText: "Confirm your password",
+                      hintStyle:
+                          TextStyle(color: Colors.white.withOpacity(0.7)),
+                      errorText: null,
+                      border: InputBorder.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                // Register Button with accent color
+                isLoading
+                    ? const CircularProgressIndicator(
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(Colors.orange),
+                      )
+                    : ElevatedButton(
+                        onPressed: handleRegister,
+                        style: ElevatedButton.styleFrom(
+                          iconColor:
+                              Colors.orange, // Accent color for the button
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text(
+                          "Sign Up",
+                          style: TextStyle(fontSize: 18),
+                        ),
+                      ),
+                const SizedBox(height: 20),
+
+                // Login Button with accent color
+                TextButton(
+                  onPressed:
+                      widget.onToggle, // Toggle between Login and Register
+                  child: const Text(
+                    "Already have an account? Login",
+                    style: TextStyle(color: Colors.orange),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

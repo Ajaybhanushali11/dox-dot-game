@@ -36,13 +36,29 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 // DotsAndBoxesGame क्लास में यह जोड़ें:
   ValueNotifier<int> playerScoreNotifier = ValueNotifier(0);
   ValueNotifier<int> computerScoreNotifier = ValueNotifier(0);
+  String winnerText = "";
+
   void updateScore() {
     scoreNotifier.value = scorePlayer +
         scoreComputer; // ✅ Update scoreNotifier when the score changes
   }
 
+  Paint backgroundPaint() {
+    return Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          // Colors.blue.shade800, // Dark Blue
+          Colors.white10, //.shade400, // Light Blue
+          Colors.white, // White Touch
+        ],
+      ).createShader(
+          Rect.fromLTWH(0, 0, 400, 400)); // Change width/height as needed
+  }
+
   @override
-  Color backgroundColor() => Colors.white.withOpacity(0.5);
+  Color backgroundColor() => Colors.transparent;
   /* void triggerRipple() {
     final ripple = StartEffect();
    // ripple.position = size / 2; // Screen Center
@@ -100,7 +116,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         2;
     double offsetY = (size.y - boardHeight //(gridSize - 1) * spacing
         ) /
-        2;
+        1.5; //yha se hight hota he uper niche
 
     for (int i = 0; i < gridSize; i++) {
       for (int j = 0; j < gridSize; j++) {
@@ -248,7 +264,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
       */
       final Paint innerPaint = Paint()
         ..color = (box.player == 'P' || box.player == 'P1')
-            ? Colors.blue
+            ? Colors.green
             : Colors.red;
       //Colors.black.withOpacity(0.2);
       canvas.drawRRect(innerRRect, innerPaint);
@@ -259,7 +275,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         style: TextStyle(
             color: Colors.white, // 👀 Text color
             fontSize:
-                (box.bottomRight.x - box.topLeft.x) / 4, // 🔍 Dynamic size
+                (box.bottomRight.x - box.topLeft.x) / 3.5, // 🔍 Dynamic size
             fontWeight: FontWeight.bold,
             shadows: [
               Shadow(
@@ -470,7 +486,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
     if (nearestLine != null &&
         !lineExists(nearestLine.start, nearestLine.end)) {
-      Color lineColor = isPlayer1Turn ? Colors.blue : Colors.red;
+      Color lineColor = isPlayer1Turn ? Colors.green : Colors.red;
       lines.add(Line(
           start: nearestLine.start, end: nearestLine.end, color: lineColor));
 
@@ -718,6 +734,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     }
   }
 
+/*
   void checkGameOver() {
     if (completedBoxes.length == (gridSize - 1) * (gridSize - 1)) {
       String winner;
@@ -764,6 +781,42 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
           );
         },
       );
+    }
+  }
+}
+*/
+  void checkGameOver() {
+    if (completedBoxes.length == (gridSize - 1) * (gridSize - 1)) {
+      String winner;
+      bool showConfetti = false;
+
+      if (isComputerMode) {
+        if (scorePlayer > scoreComputer) {
+          winner = "🎉 Player Wins!";
+          showConfetti = true;
+        } else if (scoreComputer > scorePlayer) {
+          winner = "🤖 Computer Wins!";
+          showConfetti = true;
+        } else {
+          winner = "🤝 It's a Draw!";
+        }
+      } else {
+        if (scorePlayer > scoreComputer) {
+          winner = "🎉 Player 1 Wins!";
+          showConfetti = true;
+        } else if (scoreComputer > scorePlayer) {
+          winner = "🎉 Player 2 Wins!";
+          showConfetti = true;
+        } else {
+          winner = "🤝 It's a Draw!";
+        }
+      }
+
+      if (showConfetti) {
+        winnerText = winner;
+        overlays.add('winnerOverlay'); // 🎉 Show Winner Text Overlay
+        overlays.add('confetti'); // 🎇 Show confetti
+      }
     }
   }
 }

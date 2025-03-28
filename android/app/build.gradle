@@ -57,6 +57,8 @@ flutter {
     source = "../.."
 }
 */
+//chnage 3/27
+/*
 plugins {
     id "com.android.application" version "8.1.0"  // Update AGP version here
     id "org.jetbrains.kotlin.android" version "1.8.10"  // Update Kotlin version here
@@ -115,3 +117,73 @@ flutter {
     source = "../.."  // Path to the Flutter SDK, assuming it's two directories up
 }
 // chnage kiya he 3/10/25
+
+// 👇 YEH LINE SABSE END ME ADD KARO!**
+/*
+apply plugin: 'com.google.gms.google-services'
+*/
+plugins {
+    id "com.android.application" version "8.1.0" // Latest Android Gradle Plugin (AGP)
+    id "org.jetbrains.kotlin.android" version "1.8.10" // Latest Kotlin version
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+android {
+    namespace = "com.example.box_dot_game"
+    compileSdk 35 // Set compileSdk to 34 for Android 14
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17 // Set Java version to 17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17' // Set Kotlin JVM Target to 17
+    }
+
+    defaultConfig {
+        applicationId "com.example.box_dot_game"
+        minSdk 21 // Minimum SDK version for Google Sign-In
+        targetSdk 34 // Set targetSdk to 34 (Android 14)
+      //  versionCode flutterVersionCode.toInteger()
+       // versionName flutterVersionName
+       
+        // Use fallback values if Flutter's version code and version name are not set
+        versionCode project.hasProperty('flutterVersionCode') ? flutterVersionCode.toInteger() : 1 // Fallback to 1 if not set
+        versionName project.hasProperty('flutterVersionName') ? flutterVersionName : "1.0.0" // Fallback to "1.0.0" if not set
+    }
+
+    signingConfigs {
+        debug {
+          /* storeFile file("D:/flutter with flame/box_dot_game/android/app/key.p12") // ✅ यहां अपना पूरा path दें
+
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+           // storeFile file("key.p12")
+            storePassword "android"
+            storeType "pkcs12"
+            */
+            def keystorePropertiesFile = rootProject.file("key.properties")
+            def keystoreProperties = new Properties()
+            keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+
+            storeFile file(keystoreProperties['storeFile'])
+            storePassword keystoreProperties['storePassword']
+            keyAlias keystoreProperties['keyAlias']
+            keyPassword keystoreProperties['keyPassword']
+            storeType keystoreProperties['storeType']
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.debug
+        }
+    }
+}
+
+flutter {
+    source '../..'
+}
+
+// Add this line at the end
+//apply plugin: 'com.google.gms.google-services'

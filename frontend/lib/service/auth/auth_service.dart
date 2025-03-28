@@ -6,7 +6,134 @@ import 'package:shared_preferences/shared_preferences.dart';
 class AuthService {
   final String baseUrl =
       'http://192.168.0.102:3000'; //'http://192.168.0.104:3000';// change local host this and server.js
+  /*final GoogleSignIn _googleSignIn = GoogleSignIn(
+    scopes: ['email', 'profile'],
+    serverClientId:
+        '514641810836-mvq33esdbs4frldcmtbd9cpc3vtdifba.apps.googleusercontent.com',
+  );*/
 
+  /// 🟢 Google Sign-In function
+  /*
+  Future<Map<String, dynamic>> signInWithGoogle() async {
+    try {
+      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+      if (googleUser == null)
+        return {
+          'success': false,
+          'message': 'Google Sign-In cancelled',
+        };
+
+      final GoogleSignInAuthentication googleAuth =
+          await googleUser.authentication;
+
+      // 🟢 Send Google Token to Backend
+      final response = await http.post(
+        Uri.parse('$baseUrl/google-login'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'token': googleAuth.idToken}),
+      );
+
+      final responseData = jsonDecode(response.body);
+      if (response.statusCode == 200 && responseData['success']) {
+        await saveToken(responseData['token']);
+        return {'success': true, 'message': 'Google login successful'};
+      }
+
+      return {'success': false, 'message': responseData['message']};
+    } catch (e) {
+      return {'success': false, 'message': e.toString()};
+    }
+  }
+*/ /*
+  Future<Map<String, dynamic>> signInWithGoogle() async {
+    try {
+      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+
+      // 🚨 User ने Sign-In Cancel किया हो तो
+      if (googleUser == null) {
+        return {'success': false, 'message': 'Sign-In Cancelled'};
+      }
+
+      final GoogleSignInAuthentication googleAuth =
+          await googleUser.authentication;
+
+      // 🚨 Token Null Check जरूर करें
+      if (googleAuth.idToken == null) {
+        return {
+          'success': false,
+          'message': 'Google Token Not Received. Check Configuration!'
+        };
+      }
+
+      // ✅ Token को Debug करें
+      print('Valid Google Token: ${googleAuth.idToken!.substring(0, 20)}...');
+
+      // Rest of the code...
+      return {
+        'success': true,
+        'message': 'Google Sign-In Successful',
+        'token': googleAuth.idToken,
+      };
+    } catch (e) {
+      print("Google SignIn Error: $e");
+      return {'success': false, 'message': 'Google login failed'};
+    }
+
+    // Optional: Fallback return statement to satisfy the return type
+    //  return {'success': false, 'message': 'Unknown error occurred'};
+  }
+*/
+////
+//////
+  /* Future<Map<String, dynamic>> signInWithGoogle() async {
+    try {
+      print("🟡 Google Sign-In Process Started...");
+
+      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+      print("🔵 Google User: $googleUser");
+
+      // 🚨 User ने Sign-In Cancel किया हो तो
+      if (googleUser == null) {
+        print("❌ User Canceled Google Sign-In");
+        return {'success': false, 'message': 'Sign-In Cancelled'};
+      }
+
+      final GoogleSignInAuthentication googleAuth =
+          await googleUser.authentication;
+
+      // 🚨 Token Null Check जरूर करें
+      if (googleAuth.idToken == null) {
+        print(
+            "🔵 Google Authentication Access Token: ${googleAuth.accessToken}");
+        print("🔵 Google Authentication ID Token: ${googleAuth.idToken}");
+        print("❌ Google Token Not Received. Check Configuration!");
+        return {'success': false, 'message': 'Google Token Not Received'};
+      }
+
+      // ✅ Token को Debug करें
+      print('✅ Valid Google Token: ${googleAuth.idToken!.substring(0, 20)}...');
+
+      // 🟡 Backend को Token भेजें
+      final response = await http.post(
+        Uri.parse('$baseUrl/google-login'),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({"token": googleAuth.idToken}),
+      );
+
+      final responseData = jsonDecode(response.body);
+      print("🔵 Backend Response: $responseData");
+
+      return {
+        'success': true,
+        'message': responseData['message'],
+        'token': responseData['token'],
+      };
+    } catch (e) {
+      print("🔥 Google Sign-In Error: $e");
+      return {'success': false, 'message': 'Google login failed'};
+    }
+  }
+*/
   /// 🟢 Token save karne ka function
   Future<void> saveToken(String token) async {
     final prefs = await SharedPreferences.getInstance();

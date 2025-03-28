@@ -18,6 +18,9 @@ tasks.register("clean", Delete) {
 }
 */
 buildscript {
+    /*ext {
+        kotlin_version = '1.8.10'  // Set Kotlin version
+    }*/
     repositories {
         google()  // Google's repository for dependencies
         mavenCentral()  // Maven Central repository for dependencies
@@ -25,9 +28,10 @@ buildscript {
     dependencies {
         // Update the Android Gradle Plugin to 8.1.0 or higher
         classpath 'com.android.tools.build:gradle:8.1.0'
+       classpath 'com.google.gms:google-services:4.4.0'  // 👈 Yeh line add kar
 
         // Kotlin Gradle Plugin version (ensure it's compatible with AGP)
-        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.8.10'  // Updated Kotlin version
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.20'  // Updated Kotlin version
     }
 }
 

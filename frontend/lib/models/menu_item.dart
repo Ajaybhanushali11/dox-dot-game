@@ -19,7 +19,7 @@ class MenuItem {
 
 // Menu data (the list of menu items)
 final List menuData = [
-  MenuItem(
+ /* MenuItem(
     icon: Icons.public,
     title: 'PLAY\nONLINE',
     subtitle: 'Play globally',
@@ -30,7 +30,7 @@ final List menuData = [
     title: 'PLAY WITH\nFRIENDS',
     subtitle: 'Multiplayer',
     color: Colors.blue,
-  ),
+  ),*/
   MenuItem(
     icon: Icons.computer,
     title: 'COMPUTER',

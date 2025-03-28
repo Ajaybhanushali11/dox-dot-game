@@ -67,7 +67,7 @@ class _AuthToggleScreenState extends State<AuthToggleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(showLogin ? 'Login' : 'Register')),
+      //sappBar: AppBar(title: Text(showLogin ? 'Login' : 'Register')),
       body: isLoading
           ? Center(child: CircularProgressIndicator())
           : Center(

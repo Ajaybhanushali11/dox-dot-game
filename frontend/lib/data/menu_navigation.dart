@@ -13,7 +13,7 @@ class MenuNavigationHandler {
 
   void navigate(String menuTitle) {
     switch (menuTitle) {
-      case 'PLAY\nONLINE':
+   /*   case 'PLAY\nONLINE':
         Navigator.push(
             context, MaterialPageRoute(builder: (_) => PlayOnlineScreen()));
         print('this is a play online screen');
@@ -22,7 +22,7 @@ class MenuNavigationHandler {
         Navigator.push(context,
             MaterialPageRoute(builder: (_) => PlayWithFriendsScreen()));
         print('this is a play with frinds');
-        break;
+        break;*/
       case 'COMPUTER':
         Navigator.push(
             context,
