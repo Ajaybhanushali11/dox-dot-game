@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../component/animated_navigator.dart';
 import '../component/gradient_background.dart';
 import '../service/auth/auth_service.dart';
 import 'main_menu.dart';
@@ -53,10 +54,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
 
     if (response['success']) {
-      Navigator.pushReplacement(
+      /* Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => MainMenu()),
-      );
+      );*/
+      AnimatedNavigator.navigateWithFadeAndSlide(context, MainMenu());
     } else {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(response['message'])));
@@ -68,6 +70,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      //  resizeToAvoidBottomInset: false, // ✅ Yeh line add karo
+
       body: GradientBackground(
         centerColors: [
           Colors.white,
@@ -82,7 +86,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         child: Center(
           child: Container(
             width: 350,
-            height: 500,
+            // height: 500,
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: Colors.grey.shade100,
@@ -97,17 +101,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ],
             ),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Text("Register", style: TextStyle(fontSize: 24)),
                 // Game Logo at the top
-                Center(
+                /*    Center(
                   child: Image.asset(
                     'assets/game_logo.png', // Replace with your actual game logo
                     height: 100, // Adjust the height of the logo
                     width: 100, // Adjust the width if needed
                   ),
-                ),
+                ),*/
                 const SizedBox(height: 20),
 
                 // Email TextField wrapped in a container with styling

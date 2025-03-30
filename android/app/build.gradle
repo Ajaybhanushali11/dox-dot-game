@@ -129,6 +129,11 @@ plugins {
 }
 
 android {
+    dependencies {
+    implementation 'com.google.android.material:material:1.11.0'
+    implementation 'androidx.core:core-ktx:1.12.0'
+}
+
     namespace = "com.example.box_dot_game"
     compileSdk 35 // Set compileSdk to 34 for Android 14
 

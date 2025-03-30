@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'screens/main_menu.dart';
-import 'service/auth/auth_toggle_screen.dart';
+import 'screens/loading_screen.dart';
 
 void main() async {
   print('Starting app...');
@@ -15,6 +14,8 @@ void main() async {
   final prefs = await SharedPreferences.getInstance();
   String? token = prefs.getString('token'); // Token ko check karte hain
 
+  //bool isFirstTime = prefs.getBool('isFirstTime') ?? true; // Pehli baar check
+
   // Token ko print karenge
   print('Token at app start: $token');
 
@@ -22,6 +23,7 @@ void main() async {
   runApp(MyApp(
       isLoggedIn: token !=
           null)); // Agar token hai to main menu dikhao, nahi to login screen
+  // FlutterNativeSplash.remove();
 }
 
 class MyApp extends StatelessWidget {
@@ -32,15 +34,16 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter App',
-      theme: ThemeData(
-        primarySwatch: Colors.blue,
-      ),
-
-      home: isLoggedIn
+        debugShowCheckedModeBanner: false,
+        title: 'Flutter App',
+        theme: ThemeData(
+          primarySwatch: Colors.blue,
+        ),
+        home: LoadingScreen() //SplashScreen(),
+        /* isLoggedIn
           ? MainMenu()
-          : AuthToggleScreen(), // Direct main menu agar token available ho
-    );
+          : AuthToggleScreen(), */ // Direct main menu agar token available ho
+        );
   }
 }
 /*
@@ -53,7 +56,8 @@ class OrientationTestPage extends StatelessWidget {
       ),
       body: OrientationBuilder(
         builder: (context, orientation) {
-          // Checking orientation and printing to console
+          // Checking orientation and pr
+          //inting to console
           if (orientation == Orientation.portrait) {
             print("Portrait Mode");
           } else {
@@ -68,7 +72,8 @@ class OrientationTestPage extends StatelessWidget {
             child: Text(
               "Current Orientation: $orientationText",
               style: TextStyle(fontSize: 24),
-            ),
+            ),ma
+
           );
         },
       ),

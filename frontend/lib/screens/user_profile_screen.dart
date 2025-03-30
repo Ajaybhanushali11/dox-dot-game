@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
 class UserProfileScreen extends StatelessWidget {
@@ -5,6 +7,7 @@ class UserProfileScreen extends StatelessWidget {
   final String level;
   final int coins;
   final int diamonds;
+  final String profileImage;
 
   const UserProfileScreen({
     Key? key,
@@ -12,38 +15,158 @@ class UserProfileScreen extends StatelessWidget {
     required this.level,
     required this.coins,
     required this.diamonds,
+    required this.profileImage,
   }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: Text("$username's Profile"),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        title: Text("Profile", style: TextStyle(fontWeight: FontWeight.bold)),
+        centerTitle: true,
+        actions: [
+          IconButton(
+            icon: Icon(Icons.logout, color: Colors.white),
+            onPressed: () {
+              // Logout Functionality
+            },
+          ),
+        ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CircleAvatar(
-              radius: 50,
-              backgroundColor: Colors.blue,
-              child: Icon(Icons.person, size: 60, color: Colors.white),
+      body: Stack(
+        children: [
+          /// **Background Gradient**
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Colors.blue.shade900, Colors.blue.shade500],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
             ),
-            SizedBox(height: 20),
-            Text("Username: $username", style: TextStyle(fontSize: 18)),
-            Text("Level: $level", style: TextStyle(fontSize: 18)),
-            Text("Coins: $coins", style: TextStyle(fontSize: 18)),
-            Text("Diamonds: $diamonds", style: TextStyle(fontSize: 18)),
-            SizedBox(height: 30),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context); // Go back to previous screen
-              },
-              child: Text("Back to Home"),
+          ),
+
+          /// **Glassmorphism Card**
+          Positioned(
+            top: MediaQuery.of(context).size.height * 0.15,
+            left: 20,
+            right: 20,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                child: Container(
+                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 30),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white.withOpacity(0.3)),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      /// **Profile Avatar**
+                      CircleAvatar(
+                        radius: 50,
+                        backgroundColor: Colors.white,
+                        child: CircleAvatar(
+                          radius: 47,
+                          backgroundImage: AssetImage(profileImage),
+                        ),
+                      ),
+                      SizedBox(height: 15),
+                      Text(
+                        username,
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                      Text(
+                        "Level $level",
+                        style: TextStyle(fontSize: 16, color: Colors.white70),
+                      ),
+                      SizedBox(height: 20),
+
+                      /// **Coins & Diamonds**
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          _buildStatCard(Icons.monetization_on, "Coins",
+                              coins.toString(), Colors.amber),
+                          _buildStatCard(Icons.diamond, "Diamonds",
+                              diamonds.toString(), Colors.blueAccent),
+                        ],
+                      ),
+                      SizedBox(height: 30),
+
+                      /// **Edit Profile & Back Button**
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          _buildButton(Icons.edit, "Edit Profile", Colors.green,
+                              () {
+                            // Edit Profile Functionality
+                          }),
+                          _buildButton(
+                              Icons.arrow_back, "Back to Home", Colors.red, () {
+                            Navigator.pop(context);
+                          }),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ],
-        ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// **Stat Card for Coins & Diamonds**
+  Widget _buildStatCard(
+      IconData icon, String label, String value, Color color) {
+    return Container(
+      width: 130,
+      padding: EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.2),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withOpacity(0.3)),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 30),
+          SizedBox(height: 5),
+          Text(label, style: TextStyle(fontSize: 16, color: Colors.white70)),
+          Text(
+            value,
+            style: TextStyle(
+                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// **Edit Profile & Back Button**
+  Widget _buildButton(
+      IconData icon, String label, Color color, VoidCallback onTap) {
+    return ElevatedButton.icon(
+      onPressed: onTap,
+      icon: Icon(icon, size: 20),
+      label: Text(label, style: TextStyle(fontSize: 14)),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: color,
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        padding: EdgeInsets.symmetric(horizontal: 15, vertical: 12),
       ),
     );
   }

@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../component/animated_navigator.dart';
 import '../screens/computer_screen.dart';
 import '../screens/pass_and_play_screen.dart';
-import '../screens/play_online_screen.dart';
-import '../screens/play_with_friends_screen.dart';
 
 // main center vala contqainer he
 class MenuNavigationHandler {
@@ -13,7 +12,7 @@ class MenuNavigationHandler {
 
   void navigate(String menuTitle) {
     switch (menuTitle) {
-   /*   case 'PLAY\nONLINE':
+      /*   case 'PLAY\nONLINE':
         Navigator.push(
             context, MaterialPageRoute(builder: (_) => PlayOnlineScreen()));
         print('this is a play online screen');
@@ -24,17 +23,20 @@ class MenuNavigationHandler {
         print('this is a play with frinds');
         break;*/
       case 'COMPUTER':
-        Navigator.push(
+        AnimatedNavigator.navigateWithFadeAndSlide(
             context,
-            MaterialPageRoute(
-                builder: (_) => ComputerScreen(
-                      isComputerMode: true,
-                    )));
+            ComputerScreen(
+              isComputerMode: true,
+            ));
         print('this is a  play with computer ');
         break;
       case 'PASS & PLAY':
-        Navigator.push(
-            context, MaterialPageRoute(builder: (_) => PassAndPlayScreen()));
+        AnimatedNavigator.navigateWithFadeAndSlide(
+            context,
+            PassAndPlayScreen(
+              isComputerMode: false,
+              
+            ));
         print('this is a pass & play');
         break;
       default:

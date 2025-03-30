@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../component/animated_navigator.dart';
+import '../../screens/loading_screen.dart';
 import '../../screens/login_screen.dart';
 import '../../screens/main_menu.dart';
 import '../../screens/register_screen.dart';
@@ -27,10 +29,9 @@ class _AuthToggleScreenState extends State<AuthToggleScreen> {
       if (token != null && token.isNotEmpty) {
         bool isValidToken = await authService.verifyToken(token);
         if (isValidToken) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (context) => MainMenu()),
-          );
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            AnimatedNavigator.navigateWithFadeAndSlide(context, MainMenu());
+          });
         } else {
           _showSnackBar("Session expired. Please log in again.");
           await authService.logout();
@@ -64,16 +65,28 @@ class _AuthToggleScreenState extends State<AuthToggleScreen> {
     }
   }
 
+/*
+  void onLoginSuccess() {
+    AnimatedNavigator.navigateWithFadeAndSlide(context, MainMenu());
+  }
+*/
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.transparent,
       //sappBar: AppBar(title: Text(showLogin ? 'Login' : 'Register')),
       body: isLoading
-          ? Center(child: CircularProgressIndicator())
-          : Center(
-              child: showLogin
-                  ? LoginScreen(onToggle: toggle)
-                  : RegisterScreen(onToggle: toggle),
+          ? LoadingScreen()
+          : Container(
+              color: Colors.transparent,
+              child: Center(
+                child: AnimatedSwitcher(
+                  duration: Duration(milliseconds: 500),
+                  child: showLogin
+                      ? LoginScreen(onToggle: toggle)
+                      : RegisterScreen(onToggle: toggle),
+                ),
+              ),
             ),
     );
   }

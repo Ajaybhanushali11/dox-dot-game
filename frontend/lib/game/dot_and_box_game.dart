@@ -28,7 +28,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   bool isGameActive = true; // Game should be running
   String turnMessage = "Player 1's Turn";
   Random random = Random();
-  int gridSize = 5;
+  int gridSize = 7;
   double spacing = 100;
   int scorePlayer = 0;
   int scoreComputer = 0;
@@ -84,6 +84,16 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     super.onLoad();
     initializeGame();
     overlays.add("scoreOverlay"); //SCore Ui enable krna
+    //  AudioManager.startBackgroundMusic(); // ✅ Background music start
+//ye back ke liye he
+  }
+  //jab game band hogi tab ye bamd ho jayega
+
+  @override
+  void onRemove() {
+    //AudioManager.stopBackgroundMusic();
+    //   AudioManager.dispose();
+    // super.onRemove();
   }
 
   void initializeGame() {
@@ -116,7 +126,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         2;
     double offsetY = (size.y - boardHeight //(gridSize - 1) * spacing
         ) /
-        1.5; //yha se hight hota he uper niche
+        2; //yha se hight hota he uper niche
 
     for (int i = 0; i < gridSize; i++) {
       for (int j = 0; j < gridSize; j++) {
@@ -479,6 +489,8 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
   @override
   void onTapDown(TapDownInfo info) {
+    //   AudioManager.playTapSound(); // ✅ Line tap sound
+
     if (isAITurn) return; // ❌ AI के टर्न पर प्लेयर की इनपुट ब्लॉक
 
     final touchPoint = info.eventPosition.global;
@@ -681,12 +693,14 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
           });
 
           if (!alreadyExists) {
+            //        AudioManager.playBoxSound(isPlayer); // ✅ Player ya Computer ka box sound
+
             String currentPlayer = isComputerMode
                 ? (isPlayer1Turn ? 'P' : 'C')
                 : (isPlayer1Turn ? 'P1' : 'P2');
 
             Color boxColor = (currentPlayer == 'P' || currentPlayer == 'P1')
-                ? Colors.blue
+                ? Colors.green
                 : Colors.red;
 
             completedBoxes.add(Box(
@@ -727,6 +741,12 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
     if (boxCompleted) {
       print("🚀 Box completed! Player gets another turn.");
+      // 🎉 Show confetti overlay only if game is over
+      if (completedBoxes.length == (gridSize - 1) * (gridSize - 1)) {
+        if (!overlays.isActive('confettiWinnerOverlay')) {
+          overlays.add('confettiWinnerOverlay');
+        }
+      }
       return true; // ✅ Player gets another turn
     } else {
       print("❌ No box completed. Switching turn.");
@@ -787,6 +807,8 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 */
   void checkGameOver() {
     if (completedBoxes.length == (gridSize - 1) * (gridSize - 1)) {
+      //  AudioManager.playWinnerSound(); // ✅ Winner sound
+
       String winner;
       bool showConfetti = false;
 
@@ -814,8 +836,21 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
       if (showConfetti) {
         winnerText = winner;
-        overlays.add('winnerOverlay'); // 🎉 Show Winner Text Overlay
-        overlays.add('confetti'); // 🎇 Show confetti
+
+        // ✅ Pehle check karo ki overlay already active to nahi
+        if (!overlays.isActive('confettiWinnerOverlay')) {
+          overlays.add('confettiWinnerOverlay');
+        }
+
+        // 🎉 **2 sec baad confetti remove aur restart option dikhaye**
+        Future.delayed(Duration(seconds: 2), () {
+          overlays.remove('confettiWinnerOverlay');
+
+          // 🎯 **Restart Overlay Ko Sirf Ek Baar Add Karna Hai**
+          if (!overlays.isActive('restartOverlay')) {
+            overlays.add('restartOverlay');
+          }
+        });
       }
     }
   }

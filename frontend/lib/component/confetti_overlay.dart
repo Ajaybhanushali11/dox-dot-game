@@ -1,6 +1,9 @@
 import 'dart:math';
+
+import 'package:animate_do/animate_do.dart'; // 🔥 Animation Package
 import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
+
 import '../game/dot_and_box_game.dart';
 
 class ConfettiWinnerOverlay extends StatefulWidget {
@@ -26,7 +29,7 @@ class _ConfettiWinnerOverlayState extends State<ConfettiWinnerOverlay> {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        // Confetti Animation
+        // 🎉 Confetti Animation
         Align(
           alignment: Alignment.topCenter,
           child: ConfettiWidget(
@@ -51,25 +54,33 @@ class _ConfettiWinnerOverlayState extends State<ConfettiWinnerOverlay> {
             gravity: 0.1,
           ),
         ),
-        // Winner Text
+
+        // 🎯 **Winner Text with Bounce Animation**
         Center(
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.6),
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: Text(
-              widget.game.winnerText,
-              style: const TextStyle(
-                fontSize: 48,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-                shadows: [
-                  Shadow(blurRadius: 10, color: Colors.black, offset: Offset(2, 2)),
-                ],
+          child: BounceInUp(
+            duration: Duration(seconds: 1), // Animation Speed
+            child: Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.transparent,
+                //.black.withOpacity(0.6),
+                borderRadius: BorderRadius.circular(15),
               ),
-              textAlign: TextAlign.center,
+              child: Text(
+                widget.game.winnerText,
+                style: const TextStyle(
+                  fontSize: 48,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                  shadows: [
+                    Shadow(
+                        blurRadius: 10,
+                        color: Colors.black,
+                        offset: Offset(2, 2)),
+                  ],
+                ),
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
         ),

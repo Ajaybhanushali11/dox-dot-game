@@ -208,6 +208,7 @@ class _LoginScreenState extends State<LoginScreen> {
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../component/animated_navigator.dart';
 import '../component/gradient_background.dart';
 import '../service/auth/auth_service.dart';
 import 'main_menu.dart';
@@ -239,10 +240,11 @@ class _LoginScreenState extends State<LoginScreen> {
     final token = await authService.getToken();
 
     if (token != null && token.isNotEmpty) {
-      Navigator.pushReplacement(
+      /* Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => MainMenu()),
-      );
+      );*/
+      AnimatedNavigator.navigateWithFadeAndSlide(context, MainMenu());
     } else {
       print("No token found, login required.");
     }
@@ -316,10 +318,7 @@ class _LoginScreenState extends State<LoginScreen> {
         final String? token = response['token']; // Token extract kar rahe hain
         if (token != null && token.isNotEmpty) {
           await saveToken(token); // Token ko save kar rahe hain
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (context) => MainMenu()),
-          );
+          AnimatedNavigator.navigateWithFadeAndSlide(context, MainMenu());
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text("Login failed: Token not received")),
@@ -372,6 +371,8 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      //resizeToAvoidBottomInset: false, // ✅ Yeh line add karo
+
       body: GradientBackground(
         centerColors: [
           Colors.white,
@@ -386,7 +387,7 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Center(
           child: Container(
             width: 350,
-            height: 500,
+            // height: 500,
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: Colors.grey.shade100,
@@ -401,6 +402,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ],
             ),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Text("Login",
