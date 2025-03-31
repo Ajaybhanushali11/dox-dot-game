@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+/*import 'package:flutter/material.dart';
 
 import '../../component/animated_navigator.dart';
 import '../../screens/login_screen.dart';
@@ -55,13 +55,10 @@ class _AuthToggleScreenState extends State<AuthToggleScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       // appBar: AppBar(title: Text(showLogin ? 'Login' : 'Register')),
-      body: isLoading
-          ? Center(child: CircularProgressIndicator())
-          : Center(
-              child: showLogin
-                  ? LoginScreen(onToggle: toggle)
-                  : RegisterScreen(onToggle: toggle),
-            ),
+      body: showLogin
+          ? LoginScreen(onToggle: toggle)
+          : RegisterScreen(onToggle: toggle),
     );
   }
 }
+*/

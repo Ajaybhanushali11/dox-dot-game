@@ -100,121 +100,122 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
               ],
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text("Register", style: TextStyle(fontSize: 24)),
-                // Game Logo at the top
-                /*    Center(
-                  child: Image.asset(
-                    'assets/game_logo.png', // Replace with your actual game logo
-                    height: 100, // Adjust the height of the logo
-                    width: 100, // Adjust the width if needed
-                  ),
-                ),*/
-                const SizedBox(height: 20),
-
-                // Email TextField wrapped in a container with styling
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: Color(0xFF333333), // Dark input background
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: TextField(
-                    controller: emailController,
-                    style: TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      hintText: "Enter your email",
-                      hintStyle:
-                          TextStyle(color: Colors.white.withOpacity(0.7)),
-                      errorText: null,
-                      border: InputBorder.none,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Text("Register", style: TextStyle(fontSize: 24)),
+                  // Game Logo at the top
+                  Center(
+                    child: Image.asset(
+                      'assets/images/logo.png', // Replace with your actual game logo
+                      height: 100, // Adjust the height of the logo
+                      width: 100, // Adjust the width if needed
                     ),
                   ),
-                ),
-                const SizedBox(height: 15),
+                  const SizedBox(height: 20),
 
-                // Password TextField wrapped in a container with styling
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: Color(0xFF333333), // Dark input background
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: TextField(
-                    controller: passwordController,
-                    obscureText: true,
-                    style: TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      hintText: "Enter your password",
-                      hintStyle:
-                          TextStyle(color: Colors.white.withOpacity(0.7)),
-                      errorText: passwordError,
-                      border: InputBorder.none,
+                  // Email TextField wrapped in a container with styling
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: Color(0xFF333333), // Dark input background
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: TextField(
+                      controller: emailController,
+                      style: TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        hintText: "Enter your email",
+                        hintStyle:
+                            TextStyle(color: Colors.white.withOpacity(0.7)),
+                        errorText: null,
+                        border: InputBorder.none,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 15),
+                  const SizedBox(height: 15),
 
-                // Confirm Password TextField wrapped in a container with styling
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: Color(0xFF333333), // Dark input background
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: TextField(
-                    controller: confirmPasswordController,
-                    obscureText: true,
-                    style: TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      hintText: "Confirm your password",
-                      hintStyle:
-                          TextStyle(color: Colors.white.withOpacity(0.7)),
-                      errorText: null,
-                      border: InputBorder.none,
+                  // Password TextField wrapped in a container with styling
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: Color(0xFF333333), // Dark input background
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: TextField(
+                      controller: passwordController,
+                      obscureText: true,
+                      style: TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        hintText: "Enter your password",
+                        hintStyle:
+                            TextStyle(color: Colors.white.withOpacity(0.7)),
+                        errorText: passwordError,
+                        border: InputBorder.none,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 20),
+                  const SizedBox(height: 15),
 
-                // Register Button with accent color
-                isLoading
-                    ? const CircularProgressIndicator(
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(Colors.orange),
-                      )
-                    : ElevatedButton(
-                        onPressed: handleRegister,
-                        style: ElevatedButton.styleFrom(
-                          iconColor:
-                              Colors.orange, // Accent color for the button
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                  // Confirm Password TextField wrapped in a container with styling
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: Color(0xFF333333), // Dark input background
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: TextField(
+                      controller: confirmPasswordController,
+                      obscureText: true,
+                      style: TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        hintText: "Confirm your password",
+                        hintStyle:
+                            TextStyle(color: Colors.white.withOpacity(0.7)),
+                        errorText: null,
+                        border: InputBorder.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Register Button with accent color
+                  isLoading
+                      ? const CircularProgressIndicator(
+                          valueColor:
+                              AlwaysStoppedAnimation<Color>(Colors.orange),
+                        )
+                      : ElevatedButton(
+                          onPressed: handleRegister,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.orange,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: const Text(
+                            "Sign Up",
+                            style: TextStyle(fontSize: 18, color: Colors.white),
                           ),
                         ),
-                        child: const Text(
-                          "Sign Up",
-                          style: TextStyle(fontSize: 18),
-                        ),
-                      ),
-                const SizedBox(height: 20),
+                  const SizedBox(height: 20),
 
-                // Login Button with accent color
-                TextButton(
-                  onPressed:
-                      widget.onToggle, // Toggle between Login and Register
-                  child: const Text(
-                    "Already have an account? Login",
-                    style: TextStyle(color: Colors.orange),
+                  // Login Button with accent color
+                  TextButton(
+                    onPressed:
+                        widget.onToggle, // Toggle between Login and Register
+                    child: const Text(
+                      "Already have an account? Login",
+                      style: TextStyle(color: Colors.orange),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

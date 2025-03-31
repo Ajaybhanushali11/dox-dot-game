@@ -7,4 +7,12 @@ class Line {
   final Color color;
 
   Line({required this.start, required this.end, required this.color});
+  // ✅ New copyWith method to create a modified copy of Line
+  Line copyWith({Color? color}) {
+    return Line(
+      start: this.start,
+      end: this.end,
+      color: color ?? this.color,
+    );
+  }
 }

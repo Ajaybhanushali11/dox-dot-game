@@ -57,7 +57,7 @@ class HeaderSection extends StatelessWidget {
                     level: level,
                     coins: coins,
                     diamonds: diamonds,
-                    profileImage: '',
+                    profileImage: 'assets/images/profile_pic.png',
                   ));
             },
             child: Stack(

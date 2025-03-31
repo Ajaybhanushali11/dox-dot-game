@@ -93,6 +93,8 @@ class Box extends PositionComponent {
     required this.color,
     this.borderRadius = 12.0,
     this.innerPadding = 10.0,
+ 
+ 
   });
 
   /*@override

@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'tutorial_helper.dart';
@@ -6,7 +7,8 @@ import 'tutorial_helper.dart';
 class HandGuideOverlay extends StatefulWidget {
   final VoidCallback onTutorialComplete;
 
-  const HandGuideOverlay({Key? key, required this.onTutorialComplete}) : super(key: key);
+  const HandGuideOverlay({Key? key, required this.onTutorialComplete})
+      : super(key: key);
 
   @override
   _HandGuideOverlayState createState() => _HandGuideOverlayState();
@@ -15,9 +17,9 @@ class HandGuideOverlay extends StatefulWidget {
 class _HandGuideOverlayState extends State<HandGuideOverlay> {
   int step = 0;
   List<Offset> positions = [
-    Offset(100, 200), // Pehla move (first dot/line)
-    Offset(200, 200), // Dusra move
-    Offset(300, 200), // Teesra move
+    Offset(100, 200) / 2, // Pehla move (first dot/line)
+    Offset(200, 200) / 2, // Dusra move
+    Offset(300, 200) / 2, // Teesra move
   ];
 
   @override

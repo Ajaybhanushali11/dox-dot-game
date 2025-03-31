@@ -28,7 +28,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   bool isGameActive = true; // Game should be running
   String turnMessage = "Player 1's Turn";
   Random random = Random();
-  int gridSize = 7;
+  int gridSize = 5;
   double spacing = 100;
   int scorePlayer = 0;
   int scoreComputer = 0;
@@ -626,6 +626,8 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   }
 
   void _handleComputerTurn() {
+    //   bool didCompleteBox = checkForCompletedBoxes(isPlayer1Turn ? 'P1' : 'P2');
+
     if (!isAITurn) return; // ❌ Agar abhi AI ka turn nahi hai to kuch mat karo
 
     print("🤖 AI's Turn!");
@@ -712,6 +714,8 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
               borderRadius: 12.0,
               innerPadding: spacing * 0.2,
             ));
+            print(
+                "✅ Box Completed at (${boxCenter.x}, ${boxCenter.y}) by $currentPlayer");
 
             // ✅ Fix: Score is updated correctly
             if (currentPlayer == 'P' || currentPlayer == 'P1') {

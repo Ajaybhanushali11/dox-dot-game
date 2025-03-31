@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../service/auth/auth_check.dart';
-import '../service/auth/auth_service.dart'; // ✅ Import Auth Service
-import 'main_menu.dart'; // ✅ Import Main Menu
+import '../service/auth/auth_service.dart';
+import '../service/auth/auth_toggle_screen.dart';
+import 'main_menu.dart';
 
 class LoadingScreen extends StatefulWidget {
   @override
@@ -11,6 +12,7 @@ class LoadingScreen extends StatefulWidget {
 
 class _LoadingScreenState extends State<LoadingScreen> {
   final AuthService authService = AuthService();
+  bool isLoading = true; // ✅ Track loading status
 
   @override
   void initState() {
@@ -19,21 +21,23 @@ class _LoadingScreenState extends State<LoadingScreen> {
   }
 
   Future<void> _checkAuth() async {
-    await Future.delayed(Duration(seconds: 2)); // ⏳ 2-second delay
+    await Future.delayed(Duration(seconds: 2)); // Simulate loading
 
     final token = await authService.getToken();
     final bool isValid = token != null && await authService.verifyToken(token);
 
-    // Navigate to Main Menu or Login
+    if (mounted) {
+      setState(
+          () => isLoading = false); // ✅ Stop loading when auth check completes
+      _navigateToScreen(isValid);
+    }
+  }
+
+  void _navigateToScreen(bool isValid) {
     Navigator.pushReplacement(
       context,
-      PageRouteBuilder(
-        transitionDuration: Duration(milliseconds: 500),
-        pageBuilder: (context, animation, secondaryAnimation) =>
-            isValid ? MainMenu() : AuthToggleScreen(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return FadeTransition(opacity: animation, child: child);
-        },
+      MaterialPageRoute(
+        builder: (context) => isValid ? MainMenu() : AuthToggleScreen(),
       ),
     );
   }
@@ -41,28 +45,29 @@ class _LoadingScreenState extends State<LoadingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.red,
+      backgroundColor: Colors.white, // 🔹 Dark background to avoid white screen
       body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            /*  Image.asset(
-              'assets/logo.png', // 🕹 Your Game Logo
-              width: 100,
-              height: 100,
-            ),*/
-            Text(" thuis is loading", style: TextStyle(color: Colors.white)),
-            SizedBox(height: 20),
-            Text(
-              "Loading...",
-              style: TextStyle(color: Colors.white, fontSize: 18),
-            ),
-            SizedBox(height: 20),
-            CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(Colors.orange),
-            ),
-          ],
-        ),
+        child: isLoading
+            ? Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Image.asset(
+                    'assets/images/logo.png',
+                    width: 300,
+                    height: 300,
+                  ),
+                  SizedBox(height: 20),
+                  Text("Loading...",
+                      style: TextStyle(color: Colors.white, fontSize: 18)),
+                  SizedBox(height: 20),
+                  CircularProgressIndicator(
+                    valueColor:
+                        AlwaysStoppedAnimation<Color>(Colors.blue.shade900),
+                    strokeWidth: 5,
+                  ),
+                ],
+              )
+            : Container(), // ✅ Hide UI once check is done
       ),
     );
   }

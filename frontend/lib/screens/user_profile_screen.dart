@@ -2,14 +2,18 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../service/auth/auth_service.dart';
+import '../service/auth/auth_toggle_screen.dart';
+
 class UserProfileScreen extends StatelessWidget {
   final String username;
   final String level;
   final int coins;
   final int diamonds;
   final String profileImage;
+  final AuthService authService = AuthService(); // Create an instance
 
-  const UserProfileScreen({
+  UserProfileScreen({
     Key? key,
     required this.username,
     required this.level,
@@ -17,6 +21,14 @@ class UserProfileScreen extends StatelessWidget {
     required this.diamonds,
     required this.profileImage,
   }) : super(key: key);
+  void handleLogout(BuildContext context) async {
+    await authService.logout(); // Token ko remove karenge
+    // Navigator ko use karke AuthToggleScreen pe redirect karenge
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (context) => AuthToggleScreen()),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,11 +41,10 @@ class UserProfileScreen extends StatelessWidget {
         centerTitle: true,
         actions: [
           IconButton(
-            icon: Icon(Icons.logout, color: Colors.white),
-            onPressed: () {
-              // Logout Functionality
-            },
-          ),
+              icon: Icon(Icons.logout, color: Colors.white),
+              onPressed: () {
+                handleLogout(context);
+              }),
         ],
       ),
       body: Stack(
@@ -108,10 +119,10 @@ class UserProfileScreen extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
-                          _buildButton(Icons.edit, "Edit Profile", Colors.green,
+                          /*  _buildButton(Icons.edit, "Edit Profile", Colors.green,
                               () {
                             // Edit Profile Functionality
-                          }),
+                          }),*/
                           _buildButton(
                               Icons.arrow_back, "Back to Home", Colors.red, () {
                             Navigator.pop(context);

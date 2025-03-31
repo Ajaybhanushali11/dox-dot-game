@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../component/animated_navigator.dart';
-import '../../screens/loading_screen.dart';
 import '../../screens/login_screen.dart';
 import '../../screens/main_menu.dart';
 import '../../screens/register_screen.dart';
@@ -75,19 +74,21 @@ class _AuthToggleScreenState extends State<AuthToggleScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       //sappBar: AppBar(title: Text(showLogin ? 'Login' : 'Register')),
-      body: isLoading
+      body: /*isLoading
           ? LoadingScreen()
           : Container(
               color: Colors.transparent,
               child: Center(
                 child: AnimatedSwitcher(
                   duration: Duration(milliseconds: 500),
-                  child: showLogin
-                      ? LoginScreen(onToggle: toggle)
-                      : RegisterScreen(onToggle: toggle),
-                ),
-              ),
-            ),
+                  child: */
+
+          showLogin
+              ? LoginScreen(onToggle: toggle)
+              : RegisterScreen(onToggle: toggle),
     );
+    /*    ),
+            ),
+    );*/
   }
 }

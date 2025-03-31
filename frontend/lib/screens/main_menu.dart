@@ -5,7 +5,6 @@ import '../component/gradient_background.dart';
 import '../data/menu_navigation.dart';
 import '../models/menu_item.dart';
 import '../service/auth/auth_service.dart';
-import '../service/auth/auth_toggle_screen.dart';
 import '../widgets/header_section.dart';
 import '../widgets/menu_card.dart';
 
@@ -13,15 +12,6 @@ class MainMenu extends StatelessWidget {
   final AuthService authService = AuthService(); // Create an instance
 
   MainMenu({super.key});
-
-  void handleLogout(BuildContext context) async {
-    await authService.logout(); // Token ko remove karenge
-    // Navigator ko use karke AuthToggleScreen pe redirect karenge
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => AuthToggleScreen()),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,11 +44,11 @@ class MainMenu extends StatelessWidget {
                   //    crossAxisAlignment: CrossAxisAlignment.start,
                   //  mainAxisSize: MainAxisSize.max,
                   children: [
-                    ElevatedButton(
+                    /* ElevatedButton(
                       onPressed: () => handleLogout(context),
                       child: const Text('Logout'),
                     ),
-
+*/
                     // Header Section
                     const HeaderSection(
                       username: "Guest1653",
@@ -67,15 +57,16 @@ class MainMenu extends StatelessWidget {
                       diamonds: 100,
                     ),
 
-                    Gap(50),
-                    Text(' here are logo and text'),
+                    //   Gap(50),
+                    // Text(' here are logo and text'),
                     // Add Logologo Section
-                    /*Image.asset(
-                            'assets/logo.png', // Replace with your actual logo path
-                            height: screenHeight * 0.2,
-                            width: screenWidth * 0.4,
-                          ),*/
-                    Gap(120), // Adjust gap
+                    Image.asset(
+                      'assets/images/logo2.png', // Replace with your actual logo path
+                      height: 300, //maxHeight * 0.10,
+                      width: 300, // maxWidth * 0.10,
+                      // color: Colors.blue.shade900,
+                    ),
+                    // Gap(120), // Adjust gap
                     Container(
                       width: 340, // ✅ Fixed width
                       height: 300, // ✅ Set a fixed height (jitni tumhe chahiye)

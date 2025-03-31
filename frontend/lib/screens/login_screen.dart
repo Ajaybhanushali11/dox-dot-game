@@ -371,37 +371,37 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      //resizeToAvoidBottomInset: false, // ✅ Yeh line add karo
+        //resizeToAvoidBottomInset: false, // ✅ Yeh line add karo
 
-      body: GradientBackground(
-        centerColors: [
-          Colors.white,
-          //const Color.fromRGBO(100, 181, 246, 1)
-        ], // Center Color
-        cornerColors: [
-          //  Colors.blue.shade800,
-          // Colors.blue.shade800,
-          Colors.blue.shade800,
-          Colors.blue.shade800,
-        ],
-        child: Center(
-          child: Container(
-            width: 350,
-            // height: 500,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.grey.shade100,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.5),
-                  spreadRadius: 3,
-                  blurRadius: 7,
-                  offset: Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Column(
+        body: GradientBackground(
+      centerColors: [
+        Colors.white,
+        //const Color.fromRGBO(100, 181, 246, 1)
+      ], // Center Color
+      cornerColors: [
+        //  Colors.blue.shade800,
+        // Colors.blue.shade800,
+        Colors.blue.shade800,
+        Colors.blue.shade800,
+      ],
+      child: Center(
+        child: Container(
+          width: 350,
+          // height: 500,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.grey.shade100,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.5),
+                spreadRadius: 3,
+                blurRadius: 7,
+                offset: Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -409,6 +409,21 @@ class _LoginScreenState extends State<LoginScreen> {
                     style: TextStyle(
                       fontSize: 24,
                     )),
+                Center(
+                    child: Container(
+                        width: 100,
+                        height: 100,
+                        decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(20),
+                            image: DecorationImage(
+                              image: AssetImage('assets/images/logo.png'),
+                              fit: BoxFit.cover,
+                            )))
+
+                    // colorBlendMode: BlendMode.darken,
+                    // color: Colors.black,
+                    ),
+
                 const SizedBox(height: 20),
 
                 // Email TextField
@@ -485,11 +500,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     style: TextStyle(color: Colors.orange),
                   ),
                 ),
-              ],
-            ),
-          ),
+              ]),
         ),
       ),
-    );
+    ));
   }
 }
