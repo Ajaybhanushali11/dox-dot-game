@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vector_math/vector_math_64.dart' as vmath;
 
+import '../component/audio_helper.dart';
 import '../component/ripple_effect.dart';
 import 'box.dart' show Box;
 import 'computer_ai.dart';
@@ -15,9 +16,18 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   final VoidCallback onUpdateUI;
   bool isComputerMode;
   bool isPassAndPlayMode;
+  final VoidCallback? onTutorialLineDrawn; // ✅ Optional rakha hai
 
-  DotsAndBoxesGame(this.onUpdateUI,
-      {required this.isComputerMode, this.isPassAndPlayMode = false});
+  DotsAndBoxesGame(
+    this.onUpdateUI, {
+    this.onTutorialLineDrawn,
+    required this.isComputerMode,
+    this.isPassAndPlayMode = false,
+    //  required this.onTutorialLineDrawn,
+  });
+  Offset? selectedDot; // Yeh store karega first dot
+  List<Offset> allDots = []; // Sabhi dots ki list
+  List<List<Offset>> drawnLines = []; // Jo lines draw ho chuki hain
 
   late List<vmath.Vector2> dots;
   late List<Line> lines;
@@ -37,6 +47,78 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   ValueNotifier<int> playerScoreNotifier = ValueNotifier(0);
   ValueNotifier<int> computerScoreNotifier = ValueNotifier(0);
   String winnerText = "";
+  bool showHandGuide = true; // ✅ First time hand guide
+  int tutorialStep = 0; // Step tracking
+  List<Offset> tutorialDotPairs = []; // Line guide
+  Offset? handPosition; // Current hand position
+
+  // Tap par call hota hai
+
+  // 🔁 Offset to Vector2 converter
+  vmath.Vector2 offsetToVector2(Offset offset) {
+    return vmath.Vector2(offset.dx, offset.dy);
+  }
+
+  void handleTap(Offset position) {
+    final tappedDot = findClosestDot(position);
+
+    if (tappedDot != null) {
+      if (selectedDot == null) {
+        selectedDot = tappedDot;
+      } else {
+        if (isValidLine(
+            offsetToVector2(selectedDot!), offsetToVector2(tappedDot))) {
+          addLine(selectedDot!, tappedDot);
+
+          /*  if (onTutorialLineDrawn != null) {
+            onTutorialLineDrawn!();
+            // 🔽 Move to next hand guide position if tutorialDotPairs exists
+            if (tutorialDotPairs.length >= 2 &&
+                Offset(selectedDot!.dx, selectedDot!.dy) ==
+                    tutorialDotPairs[0] &&
+                Offset(tappedDot.dx, tappedDot.dy) == tutorialDotPairs[1]) {
+             
+              // Hide or move hand after successful tutorial step
+              handPosition = null; // Or update to next step if multi-step
+            }
+          }*/
+        }
+
+        selectedDot = null;
+      }
+    }
+  }
+
+  // Closest dot dhoondhne ke liye
+  Offset? findClosestDot(Offset position) {
+    const double threshold = 25.0;
+
+    for (final dot in allDots) {
+      if ((dot - position).distance <= threshold) {
+        return dot;
+      }
+    }
+
+    return null;
+  }
+
+  // Line add karo
+  void addLine(Offset start, Offset end) {
+    drawnLines.add([
+      Offset(start.dx, start.dy),
+      Offset(end.dx, end.dy),
+    ]);
+    // 🔊 Play tap sound
+    // 🔊 Play tap sound
+    //  String currentPlayer=isPlayer1Turn?"P1":"P2";
+    print("🧠 Turn: ${isPlayer1Turn ? "Player 1" : "Player 2 or Computer"}");
+
+    AudioHelper.playLineTapSound(isPlayer1Turn);
+    // Safely invoke the function only if it's not null
+    // onTutorialLineDrawn?.call();
+
+    // Yahan tu chahe to UI refresh ya score update bhi kar sakta hai
+  }
 
   void updateScore() {
     scoreNotifier.value = scorePlayer +
@@ -91,9 +173,8 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
   @override
   void onRemove() {
-    //AudioManager.stopBackgroundMusic();
-    //   AudioManager.dispose();
-    // super.onRemove();
+    // AudioManager.stopBackgroundMusic();
+    super.onRemove();
   }
 
   void initializeGame() {
@@ -133,6 +214,18 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         dots.add(vmath.Vector2(offsetX + i * spacing, offsetY + j * spacing));
       }
     }
+
+    /* /// 🔽 ✅ Add this block AFTER dots generation
+    if (showHandGuide) {
+      final start = dots[0]; // Top-left
+      final end = dots[1]; // Next right
+      tutorialDotPairs = [
+        Offset(start.x, start.y),
+        Offset(end.x, end.y),
+      ];
+      handPosition = tutorialDotPairs[0];
+    }*/
+
     overlays.clear(); // ✅ Reset overlays
     overlays.add("scoreOverlay"); // ✅ Score UI ko enable karo
   }
@@ -335,6 +428,28 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         5, // 📏 Small dot
         Paint()..color = Colors.black,
       );
+    } // ✋ Draw Hand Guide Tutorial (If Enabled)
+    if (showHandGuide && tutorialDotPairs.length >= 2) {
+      // Highlight target dot
+      final targetPaint = Paint()
+        ..color = Colors.black.withOpacity(0.7)
+        ..style = PaintingStyle.fill;
+
+      canvas.drawCircle(tutorialDotPairs[1], 15, targetPaint);
+
+      // Hand position (start dot)
+      final handPaint = Paint()
+        ..color = Colors.black
+        ..style = PaintingStyle.fill;
+
+      canvas.drawCircle(tutorialDotPairs[0], 12, handPaint);
+
+      // Draw guiding arrow or line
+      final hintPaint = Paint()
+        ..color = Colors.grey
+        ..strokeWidth = 2;
+
+      canvas.drawLine(tutorialDotPairs[0], tutorialDotPairs[1], hintPaint);
     }
   }
 
@@ -488,10 +603,9 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 */
 
   @override
+  @override
   void onTapDown(TapDownInfo info) {
-    //   AudioManager.playTapSound(); // ✅ Line tap sound
-
-    if (isAITurn) return; // ❌ AI के टर्न पर प्लेयर की इनपुट ब्लॉक
+    if (isAITurn) return;
 
     final touchPoint = info.eventPosition.global;
     final nearestLine = _findNearestLine(touchPoint);
@@ -500,7 +614,10 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         !lineExists(nearestLine.start, nearestLine.end)) {
       Color lineColor = isPlayer1Turn ? Colors.green : Colors.red;
       lines.add(Line(
-          start: nearestLine.start, end: nearestLine.end, color: lineColor));
+        start: nearestLine.start,
+        end: nearestLine.end,
+        color: lineColor,
+      ));
 
       bool boxCompleted;
       if (isComputerMode) {
@@ -509,11 +626,23 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         boxCompleted = checkForCompletedBoxes(isPlayer1Turn ? 'P1' : 'P2');
       }
 
+      // ✅ Only play tap sound if box is NOT completed
+      if (!boxCompleted) {
+        AudioHelper.playLineTapSound(isPlayer1Turn);
+      }
+
+      // ✅ Box Complete Sound
+      if (boxCompleted) {
+        Future.delayed(Duration(milliseconds: 50), () {
+          AudioHelper.playBoxCompleteSound(isPlayer1Turn);
+        });
+      }
+
       if (!boxCompleted) {
         togglePlayerTurn();
-        // ✅ Corrected: Only trigger computer move if it's their turn
       }
     }
+
     checkGameOver();
   }
 
@@ -585,6 +714,9 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         isAITurn = false; // ✅ AI अब नहीं खेलेगा
 
         turnMessage = "Player 1's Turn";
+        //  AudioManager
+        //      .resumeBackgroundMusic(); // Player ke turn pe music resume karo
+
         onUpdateUI();
       } else {
         // प्लेयर का टर्न था, अब AI का टर्न होगा
@@ -717,6 +849,10 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
             print(
                 "✅ Box Completed at (${boxCenter.x}, ${boxCenter.y}) by $currentPlayer");
 
+            /// 🎵✅ Play box complete sound here
+            AudioHelper.playBoxCompleteSound(
+                currentPlayer == 'P1' || currentPlayer == 'P');
+
             // ✅ Fix: Score is updated correctly
             if (currentPlayer == 'P' || currentPlayer == 'P1') {
               scorePlayer++;
@@ -811,8 +947,6 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 */
   void checkGameOver() {
     if (completedBoxes.length == (gridSize - 1) * (gridSize - 1)) {
-      //  AudioManager.playWinnerSound(); // ✅ Winner sound
-
       String winner;
       bool showConfetti = false;
 
@@ -821,7 +955,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
           winner = "🎉 Player Wins!";
           showConfetti = true;
         } else if (scoreComputer > scorePlayer) {
-          winner = "🤖 Computer Wins!";
+          winner = "🎉 Computer Wins!";
           showConfetti = true;
         } else {
           winner = "🤝 It's a Draw!";
@@ -840,6 +974,9 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
       if (showConfetti) {
         winnerText = winner;
+
+//  Play Winner Sound
+        AudioHelper.playWinSound();
 
         // ✅ Pehle check karo ki overlay already active to nahi
         if (!overlays.isActive('confettiWinnerOverlay')) {

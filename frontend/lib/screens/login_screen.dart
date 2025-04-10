@@ -209,6 +209,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../component/animated_navigator.dart';
+import '../component/audio_helper.dart';
 import '../component/gradient_background.dart';
 import '../service/auth/auth_service.dart';
 import 'main_menu.dart';
@@ -401,106 +402,112 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ],
           ),
-          child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text("Login",
-                    style: TextStyle(
-                      fontSize: 24,
-                    )),
-                Center(
+          child: SingleChildScrollView(
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Center(
                     child: Container(
-                        width: 100,
-                        height: 100,
-                        decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(20),
-                            image: DecorationImage(
-                              image: AssetImage('assets/images/logo.png'),
-                              fit: BoxFit.cover,
-                            )))
+                      width: 100,
+                      height: 100,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        image: DecorationImage(
+                          image: AssetImage('assets/images/logo.png'),
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
 
                     // colorBlendMode: BlendMode.darken,
                     // color: Colors.black,
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Email TextField
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: Color(0xFF333333),
+                      borderRadius: BorderRadius.circular(10),
                     ),
-
-                const SizedBox(height: 20),
-
-                // Email TextField
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: Color(0xFF333333),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: TextField(
-                    controller: emailController,
-                    style: TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      hintText: "Enter your email",
-                      hintStyle:
-                          TextStyle(color: Colors.white.withOpacity(0.7)),
-                      errorText: emailError,
-                      border: InputBorder.none,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 15),
-
-                // Password TextField
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: Color(0xFF333333),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: TextField(
-                    controller: passwordController,
-                    obscureText: true,
-                    style: TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      hintText: "Enter your password",
-                      hintStyle:
-                          TextStyle(color: Colors.white.withOpacity(0.7)),
-                      errorText: passwordError,
-                      border: InputBorder.none,
+                    child: TextField(
+                      controller: emailController,
+                      style: TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        hintText: "Enter your email",
+                        hintStyle:
+                            TextStyle(color: Colors.white.withOpacity(0.7)),
+                        errorText: emailError,
+                        border: InputBorder.none,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 20),
+                  const SizedBox(height: 15),
 
-                // Login Button
-                isLoading
-                    ? const CircularProgressIndicator(
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(Colors.orange),
-                      )
-                    : ElevatedButton(
-                        onPressed: handleLogin,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.orange,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                  // Password TextField
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: Color(0xFF333333),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: TextField(
+                      controller: passwordController,
+                      obscureText: true,
+                      style: TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        hintText: "Enter your password",
+                        hintStyle:
+                            TextStyle(color: Colors.white.withOpacity(0.7)),
+                        errorText: passwordError,
+                        border: InputBorder.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Login Button
+                  isLoading
+                      ? const CircularProgressIndicator(
+                          valueColor:
+                              AlwaysStoppedAnimation<Color>(Colors.orange),
+                        )
+                      : ElevatedButton(
+                          onPressed: () {
+                            AudioHelper.playLineTapSound(true);
+                            handleLogin();
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.orange,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: const Text(
+                            "Login",
+                            style: TextStyle(fontSize: 18, color: Colors.white),
                           ),
                         ),
-                        child: const Text(
-                          "Login",
-                          style: TextStyle(fontSize: 18, color: Colors.white),
-                        ),
-                      ),
-                const SizedBox(height: 20),
+                  const SizedBox(height: 20),
 
-                // Register Button
-                TextButton(
-                  onPressed: widget.onToggle,
-                  child: const Text(
-                    "Don't have an account? Register",
-                    style: TextStyle(color: Colors.orange),
+                  // Register Button
+                  TextButton(
+                    onPressed: () {
+                      AudioHelper.playLineTapSound(true);
+                      widget.onToggle();
+                    },
+                    child: const Text(
+                      "Don't have an account? Register",
+                      style: TextStyle(color: Colors.orange),
+                    ),
                   ),
-                ),
-              ]),
+                ]),
+          ),
         ),
       ),
     ));

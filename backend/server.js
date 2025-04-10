@@ -8,7 +8,7 @@ const http = require('http');
 const { Server } = require('socket.io');
 const bodyParser = require('body-parser');
 const cors = require('cors');
-const { OAuth2Client } = require('google-auth-library');
+//const { OAuth2Client } = require('google-auth-library');
 
 
 const gameRoutes = require('./routes/gameRoutes');
@@ -23,7 +23,8 @@ app.use(express.json());
 app.use(bodyParser.json());
 app.use(cors());
 
-const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+
+//const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 /*
 // ✅ CORS Enable Karo (Local Network ke liye)
 app.use(cors({
@@ -36,9 +37,10 @@ mongoose.connect('mongodb://localhost:27017/box_dot_game')
   .catch((err) => console.error('MongoDB connection error:', err));
 
 const userSchema = new mongoose.Schema({
+ name: { type: String, required: false },
   email: { type: String, required: true ,unique: true },
-  name: { type: String, required: true },
-  picture: { type: String, required: true },
+  password: { type: String, required: true },
+ // picture: { type: String, required: true },
 //ye change
   password: { 
     type: String, 
@@ -106,7 +108,7 @@ app.post('/login', async (req, res) => {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 });
-
+/*
 // 🔹 Google Sign-In API
 app.post('/google-login', async (req, res) => {
   const { token } = req.body;
@@ -141,7 +143,7 @@ app.post('/google-login', async (req, res) => {
     res.status(400).json({ success: false, message: "Invalid Google Token" });
   }
 })
-
+*/
 /*
 app.post('/login', async (req, res) => {
   console.log("Login API hit");

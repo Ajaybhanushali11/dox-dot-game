@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../component/animated_navigator.dart';
+import '../component/audio_helper.dart';
 import '../component/gradient_background.dart';
 import '../service/auth/auth_service.dart';
 import 'main_menu.dart';
@@ -105,15 +106,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Text("Register", style: TextStyle(fontSize: 24)),
+                  // Text("Register", style: TextStyle(fontSize: 24)),
                   // Game Logo at the top
                   Center(
-                    child: Image.asset(
-                      'assets/images/logo.png', // Replace with your actual game logo
-                      height: 100, // Adjust the height of the logo
-                      width: 100, // Adjust the width if needed
+                    child: Container(
+                      width: 100,
+                      height: 100,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        image: DecorationImage(
+                          image: AssetImage('assets/images/logo.png'),
+                          fit: BoxFit.cover,
+                        ),
+                      ),
                     ),
                   ),
+
                   const SizedBox(height: 20),
 
                   // Email TextField wrapped in a container with styling
@@ -191,7 +199,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               AlwaysStoppedAnimation<Color>(Colors.orange),
                         )
                       : ElevatedButton(
-                          onPressed: handleRegister,
+                          onPressed: () {
+                            AudioHelper.playLineTapSound(true);
+                            handleRegister();
+                          },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.orange,
                             shape: RoundedRectangleBorder(
@@ -207,8 +218,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                   // Login Button with accent color
                   TextButton(
-                    onPressed:
-                        widget.onToggle, // Toggle between Login and Register
+                    onPressed: () {
+                      AudioHelper.playLineTapSound(true);
+                      widget.onToggle();
+                    }, // Toggle between Login and Register
                     child: const Text(
                       "Already have an account? Login",
                       style: TextStyle(color: Colors.orange),

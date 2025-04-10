@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../component/animated_navigator.dart';
+import '../component/audio_helper.dart';
 import '../screens/user_profile_screen.dart';
 
 class HeaderSection extends StatelessWidget {
@@ -50,6 +51,7 @@ class HeaderSection extends StatelessWidget {
           // Profile Picture with Click Event
           GestureDetector(
             onTap: () {
+              AudioHelper.playLineTapSound(true);
               AnimatedNavigator.navigateWithFade(
                   context,
                   UserProfileScreen(

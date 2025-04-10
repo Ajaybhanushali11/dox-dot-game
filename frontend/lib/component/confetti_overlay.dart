@@ -5,6 +5,7 @@ import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
 
 import '../game/dot_and_box_game.dart';
+import 'audio_helper.dart';
 
 class ConfettiWinnerOverlay extends StatefulWidget {
   final DotsAndBoxesGame game;
@@ -21,8 +22,11 @@ class _ConfettiWinnerOverlayState extends State<ConfettiWinnerOverlay> {
   @override
   void initState() {
     super.initState();
-    _controller = ConfettiController(duration: const Duration(seconds: 3));
+    _controller = ConfettiController(duration: const Duration(seconds: 5));
     _controller.play();
+
+    // Play winner sound
+    AudioHelper.playWinSound();
   }
 
   @override

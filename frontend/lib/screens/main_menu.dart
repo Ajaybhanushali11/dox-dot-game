@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 
+import '../component/audio_helper.dart';
 import '../component/gradient_background.dart';
 import '../data/menu_navigation.dart';
 import '../models/menu_item.dart';
@@ -18,6 +19,8 @@ class MainMenu extends StatelessWidget {
     // Get screen size
     double maxWidth = MediaQuery.of(context).size.width;
     double maxHeight = MediaQuery.of(context).size.height * 0.9;
+    final bool isPlayer1Turn =
+        true; // You can modify this value based on the actual game state
 
     return SafeArea(
         child: Scaffold(
@@ -85,6 +88,8 @@ class MainMenu extends StatelessWidget {
                                 subtitle: item.subtitle,
                                 backgroundColor: item.color,
                                 onTap: () {
+                                  print('main menu it is ');
+                                  AudioHelper.playLineTapSound(true);
                                   MenuNavigationHandler(context)
                                       .navigate(item.title);
                                 },
@@ -188,7 +193,7 @@ class MainMenu extends StatelessWidget {
                 ),
                             ),
                           ),*/
-                    Text('hello welcom Home'),
+                    // Text('hello welcom Home'),
                     // bottom navigation bar
                   ],
                 ),

@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../component/audio_helper.dart';
 import '../service/auth/auth_service.dart';
 import '../service/auth/auth_toggle_screen.dart';
 
@@ -21,10 +22,14 @@ class UserProfileScreen extends StatelessWidget {
     required this.diamonds,
     required this.profileImage,
   }) : super(key: key);
+  final bool isPlayer1Turn =
+      true; // You can modify this value based on the actual game state
+
   void handleLogout(BuildContext context) async {
+    //AudioHelper.playLineTapSound(true);
     await authService.logout(); // Token ko remove karenge
     // Navigator ko use karke AuthToggleScreen pe redirect karenge
-    Navigator.pushReplacement(
+    Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => AuthToggleScreen()),
     );
@@ -39,10 +44,20 @@ class UserProfileScreen extends StatelessWidget {
         elevation: 0,
         title: Text("Profile", style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
+        leading: IconButton(
+            onPressed: () {
+              AudioHelper.playLineTapSound(true);
+              Navigator.pop(context);
+            },
+            icon: Icon(
+              Icons.arrow_back,
+              color: Colors.white,
+            )),
         actions: [
           IconButton(
               icon: Icon(Icons.logout, color: Colors.white),
               onPressed: () {
+                AudioHelper.playLineTapSound(true);
                 handleLogout(context);
               }),
         ],
@@ -125,6 +140,7 @@ class UserProfileScreen extends StatelessWidget {
                           }),*/
                           _buildButton(
                               Icons.arrow_back, "Back to Home", Colors.red, () {
+                            AudioHelper.playLineTapSound(true);
                             Navigator.pop(context);
                           }),
                         ],

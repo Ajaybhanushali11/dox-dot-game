@@ -186,6 +186,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../component/audio_helper.dart';
 import 'dot_and_box_game.dart';
 import 'line.dart';
 
@@ -215,6 +216,7 @@ class ComputerAI {
     // 🛠️ Step 2: If no box-closing move, play any valid move
     if (bestMove == null) {
       List<Line> validMoves = [];
+
       for (var dot1 in game.dots) {
         for (var dot2 in game.dots) {
           if (game.isValidLine(dot1, dot2) && !game.lineExists(dot1, dot2)) {
@@ -231,6 +233,9 @@ class ComputerAI {
     if (bestMove != null) {
       print("🤖 AI playing move: ${bestMove.start} -> ${bestMove.end}");
       game.lines.add(bestMove);
+
+      AudioHelper.playLineTapSound(false); // false = player 2 / AI
+
       game.onUpdateUI();
 
       bool boxCompleted = game.checkForCompletedBoxes('C');

@@ -26,6 +26,7 @@ class _PassAndPlayScreenState extends State<PassAndPlayScreen> {
     }, isComputerMode: false);
   }
 
+
   void restartGame() {
     game.initializeGame();
     game.overlays.remove('confettiWinnerOverlay');

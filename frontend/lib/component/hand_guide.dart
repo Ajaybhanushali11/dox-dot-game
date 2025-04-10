@@ -1,53 +1,116 @@
-import 'dart:async';
+/*import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
-import 'tutorial_helper.dart';
-
 class HandGuideOverlay extends StatefulWidget {
   final VoidCallback onTutorialComplete;
+  final List<Offset> dotPositions;
 
-  const HandGuideOverlay({Key? key, required this.onTutorialComplete})
-      : super(key: key);
+  const HandGuideOverlay({
+    super.key,
+    required this.onTutorialComplete,
+    required this.dotPositions,
+  });
 
   @override
-  _HandGuideOverlayState createState() => _HandGuideOverlayState();
+  State<HandGuideOverlay> createState() => HandGuideOverlayState();
 }
 
-class _HandGuideOverlayState extends State<HandGuideOverlay> {
-  int step = 0;
-  List<Offset> positions = [
-    Offset(100, 200) / 2, // Pehla move (first dot/line)
-    Offset(200, 200) / 2, // Dusra move
-    Offset(300, 200) / 2, // Teesra move
-  ];
+class HandGuideOverlayState extends State<HandGuideOverlay>
+    with SingleTickerProviderStateMixin {
+  int currentStep = 0;
+  bool isWaitingForLineDraw = false;
+
+  late AnimationController _controller;
+  late Animation<Offset> _positionAnimation;
 
   @override
   void initState() {
     super.initState();
-    _startTutorial();
+    _controller = AnimationController(
+      duration: const Duration(seconds: 1),
+      vsync: this,
+    );
+
+    _startStep();
   }
 
-  void _startTutorial() {
-    Timer.periodic(Duration(seconds: 2), (timer) {
-      if (step < positions.length - 1) {
-        setState(() {
-          step++; // Hand ko agle position pe move karna
-        });
-      } else {
-        timer.cancel();
-        TutorialHelper.setTutorialShown(); // ✅ Tutorial completed
-        widget.onTutorialComplete(); // ✅ Remove Hand Guide
-      }
+  void _startStep() {
+    if (currentStep >= widget.dotPositions.length - 1) {
+      widget.onTutorialComplete();
+      return;
+    }
+
+    setState(() {
+      isWaitingForLineDraw = false;
     });
+
+    _positionAnimation = Tween<Offset>(
+      begin: widget.dotPositions[currentStep],
+      end: widget.dotPositions[currentStep + 1],
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+
+    _controller.forward(from: 0.0).then((_) {
+      setState(() {
+        isWaitingForLineDraw = true;
+      });
+    });
+  }
+
+  void onLineDrawn() {
+    if (isWaitingForLineDraw) {
+      setState(() {
+        isWaitingForLineDraw = false;
+      });
+    }
+  }
+
+  void _onTap() {
+    if (!isWaitingForLineDraw) {
+      if (currentStep < widget.dotPositions.length - 1) {
+        setState(() {
+          currentStep++;
+        });
+        _startStep();
+      } else {
+        widget.onTutorialComplete();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Positioned(
-      left: positions[step].dx,
-      top: positions[step].dy,
-      child: Icon(Icons.touch_app, size: 50, color: Colors.red), // Hand icon
+    return GestureDetector(
+      onTap: _onTap,
+      child: Stack(
+        children: [
+          // Background blur
+          BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+            child: Container(color: Colors.black.withOpacity(0.3)),
+          ),
+
+          // Animated hand icon
+          AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) {
+              return Positioned(
+                left: _positionAnimation.value.dx,
+                top: _positionAnimation.value.dy,
+                child: child!,
+              );
+            },
+            child: const Icon(Icons.pan_tool, size: 40, color: Colors.white),
+          ),
+        ],
+      ),
     );
   }
 }
+*/
