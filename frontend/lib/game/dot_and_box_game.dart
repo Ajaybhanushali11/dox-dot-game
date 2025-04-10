@@ -38,7 +38,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   bool isGameActive = true; // Game should be running
   String turnMessage = "Player 1's Turn";
   Random random = Random();
-  int gridSize = 5;
+  int gridSize = 3;
   double spacing = 100;
   int scorePlayer = 0;
   int scoreComputer = 0;
@@ -178,6 +178,8 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   }
 
   void initializeGame() {
+    isGameActive = true;
+
     dots = [];
     lines = [];
     completedBoxes = [];
@@ -603,9 +605,9 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 */
 
   @override
-  @override
   void onTapDown(TapDownInfo info) {
     if (isAITurn) return;
+    if (!isGameActive) return; // ✅ Tap ignore when game is over
 
     final touchPoint = info.eventPosition.global;
     final nearestLine = _findNearestLine(touchPoint);
@@ -631,13 +633,13 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         AudioHelper.playLineTapSound(isPlayer1Turn);
       }
 
-      // ✅ Box Complete Sound
+      /* // ✅ Box Complete Sound
       if (boxCompleted) {
         Future.delayed(Duration(milliseconds: 50), () {
           AudioHelper.playBoxCompleteSound(isPlayer1Turn);
         });
       }
-
+*/
       if (!boxCompleted) {
         togglePlayerTurn();
       }
@@ -761,6 +763,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     //   bool didCompleteBox = checkForCompletedBoxes(isPlayer1Turn ? 'P1' : 'P2');
 
     if (!isAITurn) return; // ❌ Agar abhi AI ka turn nahi hai to kuch mat karo
+    if (!isGameActive) return; // ✅ Prevent AI from moving after game over
 
     print("🤖 AI's Turn!");
 
@@ -852,7 +855,6 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
             /// 🎵✅ Play box complete sound here
             AudioHelper.playBoxCompleteSound(
                 currentPlayer == 'P1' || currentPlayer == 'P');
-
             // ✅ Fix: Score is updated correctly
             if (currentPlayer == 'P' || currentPlayer == 'P1') {
               scorePlayer++;
@@ -947,9 +949,13 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 */
   void checkGameOver() {
     if (completedBoxes.length == (gridSize - 1) * (gridSize - 1)) {
+      isGameActive = false;
+
       String winner;
       bool showConfetti = false;
+      bool isDraw = false;
 
+      // Determine the winner
       if (isComputerMode) {
         if (scorePlayer > scoreComputer) {
           winner = "🎉 Player Wins!";
@@ -959,6 +965,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
           showConfetti = true;
         } else {
           winner = "🤝 It's a Draw!";
+          isDraw = true;
         }
       } else {
         if (scorePlayer > scoreComputer) {
@@ -969,15 +976,106 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
           showConfetti = true;
         } else {
           winner = "🤝 It's a Draw!";
+          isDraw = true;
         }
       }
 
+      // Set winner text and update UI
+      winnerText = winner;
+      print("Winner Text: $winnerText");
+      onUpdateUI();
+
+      // Play winner sound after a short delay
+      Future.delayed(Duration(milliseconds: 200), () {
+        AudioHelper.playWinSound();
+      });
+
+      // Handle confetti overlay for winner
       if (showConfetti) {
-        winnerText = winner;
+        // Ensure confetti overlay is not already active before adding it
+        if (!overlays.isActive('confettiWinnerOverlay')) {
+          overlays.add('confettiWinnerOverlay');
+        }
+
+        // Remove confetti and show restart option after 2 seconds
+        Future.delayed(Duration(seconds: 2), () {
+          overlays.remove('confettiWinnerOverlay');
+
+          // Add restart overlay only if it's not already active
+          if (!overlays.isActive('restartOverlay')) {
+            overlays.add('restartOverlay');
+          }
+        });
+      }
+      // Handle case for a draw
+      else if (isDraw) {
+        // Add confetti for a draw as well
+        if (!overlays.isActive('confettiWinnerOverlay')) {
+          overlays.add('confettiWinnerOverlay');
+        }
+
+        // Remove confetti and show restart option after 2 seconds
+        Future.delayed(Duration(seconds: 2), () {
+          overlays.remove('confettiWinnerOverlay');
+
+          // Add restart overlay only if it's not already active
+          if (!overlays.isActive('restartOverlay')) {
+            overlays.add('restartOverlay');
+          }
+        });
+      }
+    }
+  }
+}
+/*void checkGameOver() {
+    if (completedBoxes.length == (gridSize - 1) * (gridSize - 1)) {
+      isGameActive = false;
+      /*  AudioHelper.playBoxCompleteSound(true);
+      Future.delayed(Duration(milliseconds: 200), () {
+        AudioHelper.playWinSound();
+      }); // ✅ VERY IMPORTANT
+*/
+      String winner;
+      bool showConfetti = false;
+      bool isDraw = false;
+
+      if (isComputerMode) {
+        if (scorePlayer > scoreComputer) {
+          winner = "🎉 Player Wins!";
+          showConfetti = true;
+        } else if (scoreComputer > scorePlayer) {
+          winner = "🎉 Computer Wins!";
+          showConfetti = true;
+        } else {
+          winner = "🤝 It's a Draw!";
+          isDraw = true;
+        }
+      } else {
+        if (scorePlayer > scoreComputer) {
+          winner = "🎉 Player 1 Wins!";
+          showConfetti = true;
+        } else if (scoreComputer > scorePlayer) {
+          winner = "🎉 Player 2 Wins!";
+          showConfetti = true;
+        } else {
+          winner = "🤝 It's a Draw!";
+          isDraw = true;
+        }
+      }
+
+      // 🔊 Play appropriate sound after small delay
+      winnerText = winner; // winnerText = winner;
+      print("Winner Text: $winnerText");
+      onUpdateUI();
+
+      // 🔊 Play appropriate sound after small delay
 
 //  Play Winner Sound
+      Future.delayed(Duration(milliseconds: 200), () {
         AudioHelper.playWinSound();
+      });
 
+      if (showConfetti) {
         // ✅ Pehle check karo ki overlay already active to nahi
         if (!overlays.isActive('confettiWinnerOverlay')) {
           overlays.add('confettiWinnerOverlay');
@@ -992,7 +1090,75 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
             overlays.add('restartOverlay');
           }
         });
+      } else if (isDraw) {
+        //   AudioHelper.playBoxCompleteSound(true);
+        // ✅ Pehle check karo ki overlay already active to nahi
+        if (!overlays.isActive('confettiWinnerOverlay')) {
+          overlays.add('confettiWinnerOverlay');
+        }
+        Future.delayed(Duration(seconds: 2), () {
+          overlays.remove('confettiWinnerOverlay');
+          if (!overlays.isActive('restartOverlay')) {
+            overlays.add('restartOverlay');
+          }
+        });
       }
     }
   }
+}*/
+/*
+  void checkGameOver() {
+    if (completedBoxes.length == (gridSize - 1) * (gridSize - 1)) {
+      isGameActive = false;
+
+      String winner;
+     bool showConfetti = false;
+      bool isDraw = false;
+
+      // 🧠 Decide winner based on scores
+      if (isComputerMode) {
+        if (scorePlayer > scoreComputer) {
+          winner = "🎉 Player Wins!";
+          showConfetti = true;
+        } else if (scoreComputer > scorePlayer) {
+          winner = "🎉 Computer Wins!";
+          showConfetti = true;
+        } else {
+          winner = "🤝 It's a Draw!";
+          isDraw = true;
+        }
+      } else {
+        if (scorePlayer > scoreComputer) {
+          winner = "🎉 Player 1 Wins!";
+          showConfetti = true;
+        } else if (scoreComputer > scorePlayer) {
+          winner = "🎉 Player 2 Wins!";
+          showConfetti = true;
+        } else {
+          winner = "🤝 It's a Draw!";
+          isDraw = true;
+        }
+      }
+
+      winnerText = winner;
+
+      // 🔊 Play win sound for both win & draw
+      AudioHelper.playWinSound();
+
+      // 🎉 Show confetti overlay
+      if (!overlays.isActive('confettiWinnerOverlay')) {
+        overlays.add('confettiWinnerOverlay');
+      }
+
+      // ⏳ Remove confetti and show restart after 2 sec
+      Future.delayed(Duration(seconds: 2), () {
+        overlays.remove('confettiWinnerOverlay');
+
+        if (!overlays.isActive('restartOverlay')) {
+          overlays.add('restartOverlay');
+        }
+      });
+    }
+  }
 }
+*/

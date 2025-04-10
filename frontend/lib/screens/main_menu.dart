@@ -67,7 +67,7 @@ class MainMenu extends StatelessWidget {
                       'assets/images/logo2.png', // Replace with your actual logo path
                       height: 300, //maxHeight * 0.10,
                       width: 300, // maxWidth * 0.10,
-                      // color: Colors.blue.shade900,
+                      color: Colors.blue.shade900,
                     ),
                     // Gap(120), // Adjust gap
                     Container(

@@ -25,12 +25,13 @@ class _ComputerScreenState extends State<ComputerScreen> {
     super.initState();
     game = DotsAndBoxesGame(() {
       setState(() {});
-    }, isComputerMode: widget.isComputerMode);
+    }, isComputerMode: true);
   }
 
   void restartGame() {
     game.initializeGame();
     game.overlays.remove('confettiWinnerOverlay');
+    game.overlays.remove('restartOverlay');
   }
 
   void goBack() {
@@ -57,7 +58,13 @@ class _ComputerScreenState extends State<ComputerScreen> {
                           'scoreOverlay': (context, game) => ScoreOverlay(game),
                           'confettiWinnerOverlay': (context, game) => Stack(
                                 children: [
-                                  ConfettiWinnerOverlay(game),
+                                  ConfettiWinnerOverlay(
+                                    game,
+                                    winnerText: game
+                                        .winnerText, //m winnerText: game.winnerText,
+
+                                    //  key: ValueKey(game.winnerText),
+                                  ),
                                   //  WinnerOverlay(winnerText: game.winnerText),
                                 ],
                               ),

@@ -26,7 +26,6 @@ class _PassAndPlayScreenState extends State<PassAndPlayScreen> {
     }, isComputerMode: false);
   }
 
-
   void restartGame() {
     game.initializeGame();
     game.overlays.remove('confettiWinnerOverlay');
@@ -57,7 +56,11 @@ class _PassAndPlayScreenState extends State<PassAndPlayScreen> {
                           'scoreOverlay': (context, game) => ScoreOverlay(game),
                           'confettiWinnerOverlay': (context, game) => Stack(
                                 children: [
-                                  ConfettiWinnerOverlay(game),
+                                  ConfettiWinnerOverlay(
+                                    game,
+                                    winnerText: game.winnerText,
+                                    //winnerText,
+                                  ),
                                   // WinnerOverlay(winnerText: game.winnerText),
                                 ],
                               ),

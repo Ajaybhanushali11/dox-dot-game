@@ -9,7 +9,7 @@ import '../game/dot_and_box_game.dart';
 class RestartOverlay extends StatelessWidget {
   final DotsAndBoxesGame game;
 
-  const RestartOverlay(this.game, {Key? key}) : super(key: key);
+  const RestartOverlay(this.game, {Key? key,}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {

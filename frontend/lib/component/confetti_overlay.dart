@@ -5,12 +5,17 @@ import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
 
 import '../game/dot_and_box_game.dart';
-import 'audio_helper.dart';
 
 class ConfettiWinnerOverlay extends StatefulWidget {
   final DotsAndBoxesGame game;
+  final String winnerText;
 
-  const ConfettiWinnerOverlay(this.game, {Key? key}) : super(key: key);
+  const ConfettiWinnerOverlay(
+    this.game, {
+    Key? key,
+    required this.winnerText,
+  }) : super(key: key);
+  static bool isSoundEnabled = true; // Ensure this is true
 
   @override
   _ConfettiWinnerOverlayState createState() => _ConfettiWinnerOverlayState();
@@ -22,11 +27,13 @@ class _ConfettiWinnerOverlayState extends State<ConfettiWinnerOverlay> {
   @override
   void initState() {
     super.initState();
-    _controller = ConfettiController(duration: const Duration(seconds: 5));
+    _controller = ConfettiController(duration: const Duration(seconds: 2));
     _controller.play();
 
     // Play winner sound
-    AudioHelper.playWinSound();
+    // ✅ Proper async call with delay
+
+    // AudioHelper.playWinSound();
   }
 
   @override
@@ -71,7 +78,7 @@ class _ConfettiWinnerOverlayState extends State<ConfettiWinnerOverlay> {
                 borderRadius: BorderRadius.circular(15),
               ),
               child: Text(
-                widget.game.winnerText,
+                widget.winnerText,
                 style: const TextStyle(
                   fontSize: 48,
                   fontWeight: FontWeight.bold,

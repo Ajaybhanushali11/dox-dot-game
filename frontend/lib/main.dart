@@ -19,8 +19,8 @@ void main() async {
 
   // Token ko print karenge
   print('Token at app start: $token');
- // await AudioManager.initialize();
- // AudioManager.startBackgroundMusic(); // Start background music globally
+  // await AudioManager.initialize();
+  // AudioManager.startBackgroundMusic(); // Start background music globally
 
   print('Showing ${token != null ? 'main menu' : 'login screen'}');
   runApp(MyApp(
