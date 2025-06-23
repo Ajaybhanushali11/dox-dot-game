@@ -35,7 +35,7 @@ class ScoreOverlay extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 _buildScoreTile(
-                  title: game.isComputerMode ? "👤 Player" : "👤 Player 1",
+                  title: game.isComputerMode ? "Player" : "Player 1",
                   score: game.scorePlayer,
                   isActive: game.isPlayer1Turn,
                   activeColor: Colors.green,
@@ -45,7 +45,7 @@ class ScoreOverlay extends StatelessWidget {
                 _buildTurnIndicator(currentPlayer, activeColor),
 
                 _buildScoreTile(
-                  title: game.isComputerMode ? "🤖 Computer" : "👤 Player 2",
+                  title: game.isComputerMode ? "Computer" : "Player 2",
                   score: game.scoreComputer,
                   isActive: !game.isPlayer1Turn,
                   activeColor: Colors.redAccent,
@@ -58,7 +58,7 @@ class ScoreOverlay extends StatelessWidget {
     );
   }
 
-  // 🟢 Small Turn Indicator Box
+  //  Small Turn Indicator Box
   Widget _buildTurnIndicator(String player, Color color) {
     return Container(
       padding: EdgeInsets.symmetric(vertical: 5, horizontal: 12),

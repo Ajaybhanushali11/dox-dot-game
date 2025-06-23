@@ -132,7 +132,7 @@ class MenuCard extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      fontSize: 25,
+                      fontSize: 15,
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
                     ),
@@ -141,7 +141,7 @@ class MenuCard extends StatelessWidget {
                   Gap(8),
                   Icon(
                     icon,
-                    size: 30,
+                    size: 20,
                     color: Colors.white,
                   ),
                 ],
@@ -151,7 +151,7 @@ class MenuCard extends StatelessWidget {
               Text(subtitle,
                   style: TextStyle(
                     color: Colors.white70,
-                    fontSize: 16,
+                    fontSize: 11,
                   ),
                   textAlign: TextAlign.start),
             ],

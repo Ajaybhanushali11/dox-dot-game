@@ -16,7 +16,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   final VoidCallback onUpdateUI;
   bool isComputerMode;
   bool isPassAndPlayMode;
-  final VoidCallback? onTutorialLineDrawn; // ✅ Optional rakha hai
+  final VoidCallback? onTutorialLineDrawn; //  Optional rakha hai
 
   DotsAndBoxesGame(
     this.onUpdateUI, {
@@ -38,12 +38,12 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   bool isGameActive = true; // Game should be running
   String turnMessage = "Player 1's Turn";
   Random random = Random();
-  int gridSize = 3;
+  int gridSize = 5;
   double spacing = 100;
   int scorePlayer = 0;
   int scoreComputer = 0;
-  ValueNotifier<int> scoreNotifier = ValueNotifier<int>(0); // ✅ Add this
-// DotsAndBoxesGame क्लास में यह जोड़ें:
+  ValueNotifier<int> scoreNotifier = ValueNotifier<int>(0); // Add this
+// DotsAndBoxesGame me add kro
   ValueNotifier<int> playerScoreNotifier = ValueNotifier(0);
   ValueNotifier<int> computerScoreNotifier = ValueNotifier(0);
   String winnerText = "";
@@ -54,7 +54,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
   // Tap par call hota hai
 
-  // 🔁 Offset to Vector2 converter
+  //  Offset to Vector2 converter
   vmath.Vector2 offsetToVector2(Offset offset) {
     return vmath.Vector2(offset.dx, offset.dy);
   }
@@ -108,21 +108,19 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
       Offset(start.dx, start.dy),
       Offset(end.dx, end.dy),
     ]);
-    // 🔊 Play tap sound
-    // 🔊 Play tap sound
     //  String currentPlayer=isPlayer1Turn?"P1":"P2";
-    print("🧠 Turn: ${isPlayer1Turn ? "Player 1" : "Player 2 or Computer"}");
+    print(" Turn: ${isPlayer1Turn ? "Player 1" : "Player 2 or Computer"}");
 
     AudioHelper.playLineTapSound(isPlayer1Turn);
     // Safely invoke the function only if it's not null
     // onTutorialLineDrawn?.call();
 
-    // Yahan tu chahe to UI refresh ya score update bhi kar sakta hai
+    // Yahan ham chahe to UI refresh ya score update bhi kar sakta hai
   }
 
   void updateScore() {
     scoreNotifier.value = scorePlayer +
-        scoreComputer; // ✅ Update scoreNotifier when the score changes
+        scoreComputer; // Update scoreNotifier when the score changes
   }
 
   Paint backgroundPaint() {
@@ -151,14 +149,14 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     add(RestartEffect());
     // triggerRipple(); // Ripple on Start
     initializeGame();
-    // TODO: Start game logic
+    //  Start game logic
   }
 
   void restartGame() {
     add(RestartEffect());
     //  triggerRipple(); // Ripple on Restart
     initializeGame();
-    // TODO: Restart game logic
+    //  Restart game logic
   }
 
   @override
@@ -166,10 +164,10 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     super.onLoad();
     initializeGame();
     overlays.add("scoreOverlay"); //SCore Ui enable krna
-    //  AudioManager.startBackgroundMusic(); // ✅ Background music start
+    //  AudioManager.startBackgroundMusic(); //  Background music start
 //ye back ke liye he
   }
-  //jab game band hogi tab ye bamd ho jayega
+  //jab game band hogi tab ye band ho jayega
 
   @override
   void onRemove() {
@@ -202,11 +200,11 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     //  spacing = min(gridWidth, gridHeight) / (gridSize + 1);
 /*
     double minDimension = min(size.x, size.y);
-    spacing = minDimension / (gridSize + 1); // ✅ Adjust spacing dynamically
+    spacing = minDimension / (gridSize + 1); //  Adjust spacing dynamically
 */
     double offsetX = (size.x - boardWidth //(gridSize - 1) * spacing
         ) /
-        2;
+        2; //yha se with hota he left right
     double offsetY = (size.y - boardHeight //(gridSize - 1) * spacing
         ) /
         2; //yha se hight hota he uper niche
@@ -217,7 +215,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
       }
     }
 
-    /* /// 🔽 ✅ Add this block AFTER dots generation
+    /* /// Add this block AFTER dots generation
     if (showHandGuide) {
       final start = dots[0]; // Top-left
       final end = dots[1]; // Next right
@@ -228,8 +226,8 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
       handPosition = tutorialDotPairs[0];
     }*/
 
-    overlays.clear(); // ✅ Reset overlays
-    overlays.add("scoreOverlay"); // ✅ Score UI ko enable karo
+    overlays.clear(); //  Reset overlays
+    overlays.add("scoreOverlay"); //  Score UI ko enable karo
   }
 
 //  final Map<Box, int> animatedBoxes = {}; // Animation ke liye map
@@ -311,7 +309,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
     final dotPaint = Paint()..color = Colors.black;
 
-    // 🎨 Text Painter Setup
+    //  Text Painter Setup
     final textPainter = TextPainter(
       textAlign: TextAlign.center,
       textDirection: TextDirection.ltr,
@@ -327,10 +325,10 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
             ? Colors.white//.withOpacity(0.5) // 🟦 Player 1 (Blue)
             : Colors.white//.withOpacity(0.5); // 🟥 Computer (Red)*/
 //yha white try kro acha lag rha
-      // ✅ Outer Rounded Box
+      //  Outer Rounded Box
       final RRect outerRRect = RRect.fromRectAndRadius(
         Rect.fromPoints(box.topLeft.toOffset(), box.bottomRight.toOffset()),
-        Radius.circular(12.0), // 🎯 Rounded corners
+        Radius.circular(12.0), //  Rounded corners
       );
 
       final shadowPaint = Paint()
@@ -343,7 +341,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
           );
 
       // ✅ Inner Box (With Padding)
-      final double padding = 10.0; // 🔥 Adjust padding here
+      final double padding = 10.0; //  Adjust padding here
       final Rect innerRect = Rect.fromCenter(
         center: Offset(
           (box.topLeft.x + box.bottomRight.x) / 2,
@@ -357,16 +355,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         innerRect,
         Radius.circular(8.0), // 📏 Inner Rounded Border
       );
-      /* //   final int animationStep = animatedBoxes[box] ?? 0;
-   //   final bool isAnimating = animationStep > 6;
-      final Color baseColor =
-          (box.player == 'P' || box.player == 'P1') ? Colors.blue : Colors.red;
-      /*final Paint innerPaint = Paint()
-        ..color = baseColor.withOpacity(isAnimating
-            ? (1 - (animationStep / 6))
-            : 1.0); // **Fading Animation***/
-      //canvas.drawRRect(innerRRect, baseColor);
-      */
+
       final Paint innerPaint = Paint()
         ..color = (box.player == 'P' || box.player == 'P1')
             ? Colors.green
@@ -374,13 +363,13 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
       //Colors.black.withOpacity(0.2);
       canvas.drawRRect(innerRRect, innerPaint);
 
-      // 🏆 Player's Letter Inside Box ("P" or "C")
+      //  Player's Letter Inside Box ("P" or "C")
       textPainter.text = TextSpan(
-        text: box.player, // ✅ "P" or "C"
+        text: box.player, //  "P" or "C"
         style: TextStyle(
-            color: Colors.white, // 👀 Text color
+            color: Colors.white, //  Text color
             fontSize:
-                (box.bottomRight.x - box.topLeft.x) / 3.5, // 🔍 Dynamic size
+                (box.bottomRight.x - box.topLeft.x) / 3.5, //  Dynamic size
             fontWeight: FontWeight.bold,
             shadows: [
               Shadow(
@@ -392,15 +381,15 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
       );
       textPainter.layout();
 
-      // 📍 Box Center Position
+      //  Box Center Position
       final center = Offset(
         (box.topLeft.x + box.bottomRight.x) / 2 - textPainter.width / 2,
         (box.topLeft.y + box.bottomRight.y) / 2 -
             textPainter.height / 2 +
-            4, // 🔥 Shift text slightly down
+            4, //  Shift text slightly down
       );
 
-      // 🎯 Draw Player's Letter at Center
+      //  Draw Player's Letter at Center
       textPainter.paint(canvas, center);
     }
 
@@ -415,7 +404,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         ..strokeCap = StrokeCap.round;
       canvas.drawLine(line.start.toOffset(), line.end.toOffset(), linePaint);
     }
-    // 🟢 Draw Dots **AFTER** Lines to Keep Them on Top
+    // Draw Dots **AFTER** Lines to Keep Them on Top
     for (final dot in dots) {
       // Outer Big Dot (Light Grey)
       canvas.drawCircle(
@@ -430,7 +419,8 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         5, // 📏 Small dot
         Paint()..color = Colors.black,
       );
-    } // ✋ Draw Hand Guide Tutorial (If Enabled)
+    }
+    /* //  Draw Hand Guide Tutorial (If Enabled)
     if (showHandGuide && tutorialDotPairs.length >= 2) {
       // Highlight target dot
       final targetPaint = Paint()
@@ -452,162 +442,13 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         ..strokeWidth = 2;
 
       canvas.drawLine(tutorialDotPairs[0], tutorialDotPairs[1], hintPaint);
-    }
+    }*/
   }
-
-  ///
-  /*
-  void render(Canvas canvas) {
-    super.render(canvas);
-
-    final dotPaint = Paint()..color = Colors.blueAccent;
-
-    // 🎨 Text Painter Setup
-    final textPainter = TextPainter(
-      textAlign: TextAlign.center,
-      textDirection: TextDirection.ltr,
-    );
-
-    for (final box in completedBoxes) {
-      final paint = Paint()
-        ..color = (box.player == 'P' || box.player == 'P1')
-            ? Colors.blue.withOpacity(0.5) // 🟦 Player 1 (Blue)
-            : Colors.red.withOpacity(0.5); // 🟥 Computer (Red)
-
-      // ✅ Outer Rounded Box
-      final RRect outerRRect = RRect.fromRectAndRadius(
-        Rect.fromPoints(box.topLeft.toOffset(), box.bottomRight.toOffset()),
-        Radius.circular(12.0), // 🎯 Rounded corners
-      );
-
-      final shadowPaint = Paint()
-        ..color = Colors.black.withOpacity(0.3)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 6.0);
-
-      canvas.drawRRect(outerRRect, shadowPaint);
-      canvas.drawRRect(outerRRect, paint);
-
-      // ✅ Inner Box (With Padding)
-      final double padding = 10.0; // 🔥 Adjust padding here
-      final Rect innerRect = Rect.fromCenter(
-        center: Offset(
-          (box.topLeft.x + box.bottomRight.x) / 2,
-          (box.topLeft.y + box.bottomRight.y) / 2,
-        ),
-        width: (box.bottomRight.x - box.topLeft.x) - (padding * 2),
-        height: (box.bottomRight.y - box.topLeft.y) - (padding * 2),
-      );
-
-      final RRect innerRRect = RRect.fromRectAndRadius(
-        innerRect,
-        Radius.circular(8.0), // 📏 Inner Rounded Border
-      );
-
-      final Paint innerPaint = Paint()..color = Colors.black.withOpacity(0.2);
-      canvas.drawRRect(innerRRect, innerPaint);
-
-      // 🏆 Player's Letter Inside Box ("P" or "C")
-      textPainter.text = TextSpan(
-        text: box.player, // ✅ "P" or "C"
-        style: TextStyle(
-          color: Colors.white, // 👀 Text color
-          fontSize:
-              (box.bottomRight.x - box.topLeft.x) / 3.5, // 🔍 Dynamic size
-          fontWeight: FontWeight.bold,
-          shadows: [
-            Shadow(
-              blurRadius: 3.0,// 
-              color: Colors.black.withOpacity(0.5),
-              offset: Offset(1, 1),
-            )
-          ]
-        ),
-      );
-      textPainter.layout();
-
-      // 📍 Box Center Position
-      final center = Offset(
-        (box.topLeft.x + box.bottomRight.x) / 2 - textPainter.width / 2,
-        (box.topLeft.y + box.bottomRight.y) / 2 - textPainter.height / 2,
-      );
-
-      // 🎯 Draw Player's Letter at Center
-      textPainter.paint(canvas, center);
-    }
-
-    for (final dot in dots) {
-      canvas.drawCircle(Offset(dot.x, dot.y), 5, dotPaint);
-    }
-
-    for (final line in lines) {
-      final linePaint = Paint()
-        ..color = line.color
-        ..strokeWidth = 5;
-      canvas.drawLine(line.start.toOffset(), line.end.toOffset(), linePaint);
-    }
-  }
-*/
-////
-////
-  ///
-  /*void render(Canvas canvas) {
-    super.render(canvas);
-
-    final dotPaint = Paint()..color = Colors.blue;
-
-    // 🎨 Text Painter Setup
-    final textPainter = TextPainter(
-      textAlign: TextAlign.center,
-      textDirection: TextDirection.ltr,
-    );
-
-    for (final box in completedBoxes) {
-      final paint = Paint()
-        ..color = (box.player == 'P' || box.player == 'P1')
-            ? Colors.blue.withOpacity(0.5) // 🟦 Player 1 (Blue)
-            : Colors.red.withOpacity(0.5); // 🟥 Computer (Red)
-      canvas.drawRect(
-          Rect.fromPoints(box.topLeft.toOffset(), box.bottomRight.toOffset()),
-          paint);
-
-      // 🏆 Player's Letter Inside Box ("P" or "C")
-      textPainter.text = TextSpan(
-        text: box.player, // ✅ "P" or "C"
-        style: TextStyle(
-          color: Colors.white, // 👀 Text color
-          fontSize: 30, // 🔍 Adjust text size if needed
-          fontWeight: FontWeight.bold,
-        ),
-      );
-      textPainter.layout();
-
-      // 📍 Box Center Position
-      final center = Offset(
-        (box.topLeft.x + box.bottomRight.x) / 2 - textPainter.width / 2,
-        (box.topLeft.y + box.bottomRight.y) / 2 - textPainter.height / 2,
-      );
-
-      // 🎯 Draw Player's Letter at Center
-      textPainter.paint(canvas, center);
-    }
-
-    for (final dot in dots) {
-      canvas.drawCircle(Offset(dot.x, dot.y), 5, dotPaint);
-    }
-
-    for (final line in lines) {
-      final linePaint = Paint()
-        ..color = line.color
-        ..strokeWidth = 5;
-      canvas.drawLine(line.start.toOffset(), line.end.toOffset(), linePaint);
-    }
-  }
-*/
 
   @override
   void onTapDown(TapDownInfo info) {
     if (isAITurn) return;
-    if (!isGameActive) return; // ✅ Tap ignore when game is over
+    if (!isGameActive) return; //  Tap ignore when game is over
 
     final touchPoint = info.eventPosition.global;
     final nearestLine = _findNearestLine(touchPoint);
@@ -628,12 +469,12 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         boxCompleted = checkForCompletedBoxes(isPlayer1Turn ? 'P1' : 'P2');
       }
 
-      // ✅ Only play tap sound if box is NOT completed
+      //  Only play tap sound if box is NOT completed
       if (!boxCompleted) {
         AudioHelper.playLineTapSound(isPlayer1Turn);
       }
 
-      /* // ✅ Box Complete Sound
+      /* //  Box Complete Sound
       if (boxCompleted) {
         Future.delayed(Duration(milliseconds: 50), () {
           AudioHelper.playBoxCompleteSound(isPlayer1Turn);
@@ -677,7 +518,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
     return (dot1.x == dot2.x &&
             (dy - spacing).abs() <
-                tolerance) || //✅ Fix: Condition me ek tolerance factor add karo:
+                tolerance) || // Fix: Condition me ek tolerance factor add kre
 
         // Vertical line check
         (dot1.y == dot2.y &&
@@ -688,16 +529,16 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   void togglePlayerTurn() {
     if (isComputerMode) {
       if (!isPlayer1Turn) {
-        // AI का टर्न था, अब प्लेयर का टर्न होगा
+        // AI ka turn ab player khelega 
         isPlayer1Turn = true;
-        isAITurn = false; // ✅ AI अब नहीं खेलेगा
+        isAITurn = false; // Ai ab nhi khelega 
 
         turnMessage = "Player 1's Turn";
         onUpdateUI();
       } else {
-        // प्लेयर का टर्न था, अब AI का टर्न होगा
+//player ka turn ab ai ka tur
         isPlayer1Turn = false;
-        isAITurn = true; // ✅ AI को एक्टिव किया
+        isAITurn = true; //ai active 
 
         Future.delayed(Duration(milliseconds: 500), () {
           _handleComputerTurn();
@@ -711,9 +552,9 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   void togglePlayerTurn() {
     if (isComputerMode) {
       if (!isPlayer1Turn) {
-        // AI का टर्न था, अब प्लेयर का टर्न होगा
+        // AI ka turn tha ab player khelega
         isPlayer1Turn = true;
-        isAITurn = false; // ✅ AI अब नहीं खेलेगा
+        isAITurn = false; // AI ab nhi khelega
 
         turnMessage = "Player 1's Turn";
         //  AudioManager
@@ -721,9 +562,9 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
         onUpdateUI();
       } else {
-        // प्लेयर का टर्न था, अब AI का टर्न होगा
+        // player ak turn tha ab ai ka turn
         isPlayer1Turn = false;
-        isAITurn = true; // ✅ AI को एक्टिव किया
+        isAITurn = true; // ai ko active kiya
 
         Future.delayed(Duration(milliseconds: 500), () {
           _handleComputerTurn();
@@ -742,30 +583,30 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     }
   }
 */
-// 👫 **Pass-and-Play Mode (Same Device)**
+// **Pass-and-Play Mode (Same Device)**
   void _handlePassAndPlayTurn() {
     bool didCompleteBox = checkForCompletedBoxes(isPlayer1Turn ? 'P1' : 'P2');
 
     if (didCompleteBox) {
       print(
-          "✅ Box completed! ${isPlayer1Turn ? 'Player 1' : 'Player 2'} plays again.");
+          " Box completed! ${isPlayer1Turn ? 'Player 1' : 'Player 2'} plays again.");
       onUpdateUI();
       return;
     }
 
     isPlayer1Turn = !isPlayer1Turn;
     turnMessage = isPlayer1Turn ? "Player 1's Turn" : "Player 2's Turn";
-    print("🔄 Turn Switched: ${isPlayer1Turn ? 'Player 1' : 'Player 2'}");
+    print(" Turn Switched: ${isPlayer1Turn ? 'Player 1' : 'Player 2'}");
     onUpdateUI();
   }
 
   void _handleComputerTurn() {
     //   bool didCompleteBox = checkForCompletedBoxes(isPlayer1Turn ? 'P1' : 'P2');
 
-    if (!isAITurn) return; // ❌ Agar abhi AI ka turn nahi hai to kuch mat karo
-    if (!isGameActive) return; // ✅ Prevent AI from moving after game over
+    if (!isAITurn) return; //  Agar abhi AI ka turn nahi hai to kuch mat karo
+    if (!isGameActive) return; //  Prevent AI from moving after game over
 
-    print("🤖 AI's Turn!");
+    print(" AI's Turn!");
 
     Future.delayed(Duration(milliseconds: 500), () {
       if (!hasValidMove()) {
@@ -773,12 +614,12 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         return;
       }
 
-      print("🤖 AI is making a move...");
+      print(" AI is making a move...");
       bool boxCompleted = ComputerAI.makeMove(
           this); // AI move karega aur return karega agar box complete hua
 
       if (boxCompleted) {
-        print("🚀 AI completed a box! AI gets another move.");
+        print(" AI completed a box! AI gets another move.");
         isAITurn = true; // AI ka ek aur move hoga
       } else {
         print("✅ AI did NOT complete a box, switching to Player 1.");
@@ -805,7 +646,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     if (!isGameActive) return false; // Prevent moves if game is inactive
     bool boxCompleted = false;
 
-    print("🔍 Checking for completed boxes...");
+    print(" Checking for completed boxes...");
 
     for (int i = 0; i < gridSize - 1; i++) {
       for (int j = 0; j < gridSize - 1; j++) {
@@ -821,16 +662,16 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
           vmath.Vector2 boxCenter = vmath.Vector2(
               (topLeft.x + bottomRight.x) / 2, (topLeft.y + bottomRight.y) / 2);
 
-          // 🛠️ Improved Box Duplication Check
+          //  Improved Box Duplication Check
           bool alreadyExists = completedBoxes.any((box) {
             double dx = (box.center.x - boxCenter.x).abs();
             double dy = (box.center.y - boxCenter.y).abs();
             return dx < 0.001 &&
-                dy < 0.001; // 🔥 Increased threshold for accuracy
+                dy < 0.001; //  Increased threshold for accuracy
           });
 
           if (!alreadyExists) {
-            //        AudioManager.playBoxSound(isPlayer); // ✅ Player ya Computer ka box sound
+            //        AudioManager.playBoxSound(isPlayer); // Player ya Computer ka box sound
 
             String currentPlayer = isComputerMode
                 ? (isPlayer1Turn ? 'P' : 'C')
@@ -850,49 +691,49 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
               innerPadding: spacing * 0.2,
             ));
             print(
-                "✅ Box Completed at (${boxCenter.x}, ${boxCenter.y}) by $currentPlayer");
+                " Box Completed at (${boxCenter.x}, ${boxCenter.y}) by $currentPlayer");
 
-            /// 🎵✅ Play box complete sound here
+            ///  Play box complete sound here
             AudioHelper.playBoxCompleteSound(
                 currentPlayer == 'P1' || currentPlayer == 'P');
-            // ✅ Fix: Score is updated correctly
+            //  Fix: Score is updated correctly
             if (currentPlayer == 'P' || currentPlayer == 'P1') {
               scorePlayer++;
               scoreNotifier.value = scorePlayer;
             } else {
               scoreComputer++;
               computerScoreNotifier.value =
-                  scoreComputer; // ✅ AI score also updates properly
+                  scoreComputer; //  AI score also updates properly
             }
 
-            print("✅ Box completed at (${i}, ${j}) by $currentPlayer");
+            print(" Box completed at (${i}, ${j}) by $currentPlayer");
             print(
-                "🎯 Updated Scores -> Player: $scorePlayer | AI: $scoreComputer");
+                " Updated Scores -> Player: $scorePlayer | AI: $scoreComputer");
 
-            boxCompleted = true; // ✅ Ensuring this stays true
+            boxCompleted = true; //  Ensuring this stays true
           }
         }
       }
     }
 
-    print("📦 Total Completed Boxes: ${completedBoxes.length}");
-    print("🔄 Final Box Completion Status: $boxCompleted");
+    print(" Total Completed Boxes: ${completedBoxes.length}");
+    print(" Final Box Completion Status: $boxCompleted");
 
-    // ✅ Corrected UI update position
+    //  Corrected UI update position
     onUpdateUI();
 
     if (boxCompleted) {
-      print("🚀 Box completed! Player gets another turn.");
-      // 🎉 Show confetti overlay only if game is over
+      print(" Box completed! Player gets another turn.");
+      //  Show confetti overlay only if game is over
       if (completedBoxes.length == (gridSize - 1) * (gridSize - 1)) {
         if (!overlays.isActive('confettiWinnerOverlay')) {
           overlays.add('confettiWinnerOverlay');
         }
       }
-      return true; // ✅ Player gets another turn
+      return true; //  Player gets another turn
     } else {
       print("❌ No box completed. Switching turn.");
-      return false; // ✅ Turn switches
+      return false; //  Turn switches
     }
   }
 
@@ -1027,138 +868,3 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     }
   }
 }
-/*void checkGameOver() {
-    if (completedBoxes.length == (gridSize - 1) * (gridSize - 1)) {
-      isGameActive = false;
-      /*  AudioHelper.playBoxCompleteSound(true);
-      Future.delayed(Duration(milliseconds: 200), () {
-        AudioHelper.playWinSound();
-      }); // ✅ VERY IMPORTANT
-*/
-      String winner;
-      bool showConfetti = false;
-      bool isDraw = false;
-
-      if (isComputerMode) {
-        if (scorePlayer > scoreComputer) {
-          winner = "🎉 Player Wins!";
-          showConfetti = true;
-        } else if (scoreComputer > scorePlayer) {
-          winner = "🎉 Computer Wins!";
-          showConfetti = true;
-        } else {
-          winner = "🤝 It's a Draw!";
-          isDraw = true;
-        }
-      } else {
-        if (scorePlayer > scoreComputer) {
-          winner = "🎉 Player 1 Wins!";
-          showConfetti = true;
-        } else if (scoreComputer > scorePlayer) {
-          winner = "🎉 Player 2 Wins!";
-          showConfetti = true;
-        } else {
-          winner = "🤝 It's a Draw!";
-          isDraw = true;
-        }
-      }
-
-      // 🔊 Play appropriate sound after small delay
-      winnerText = winner; // winnerText = winner;
-      print("Winner Text: $winnerText");
-      onUpdateUI();
-
-      // 🔊 Play appropriate sound after small delay
-
-//  Play Winner Sound
-      Future.delayed(Duration(milliseconds: 200), () {
-        AudioHelper.playWinSound();
-      });
-
-      if (showConfetti) {
-        // ✅ Pehle check karo ki overlay already active to nahi
-        if (!overlays.isActive('confettiWinnerOverlay')) {
-          overlays.add('confettiWinnerOverlay');
-        }
-
-        // 🎉 **2 sec baad confetti remove aur restart option dikhaye**
-        Future.delayed(Duration(seconds: 2), () {
-          overlays.remove('confettiWinnerOverlay');
-
-          // 🎯 **Restart Overlay Ko Sirf Ek Baar Add Karna Hai**
-          if (!overlays.isActive('restartOverlay')) {
-            overlays.add('restartOverlay');
-          }
-        });
-      } else if (isDraw) {
-        //   AudioHelper.playBoxCompleteSound(true);
-        // ✅ Pehle check karo ki overlay already active to nahi
-        if (!overlays.isActive('confettiWinnerOverlay')) {
-          overlays.add('confettiWinnerOverlay');
-        }
-        Future.delayed(Duration(seconds: 2), () {
-          overlays.remove('confettiWinnerOverlay');
-          if (!overlays.isActive('restartOverlay')) {
-            overlays.add('restartOverlay');
-          }
-        });
-      }
-    }
-  }
-}*/
-/*
-  void checkGameOver() {
-    if (completedBoxes.length == (gridSize - 1) * (gridSize - 1)) {
-      isGameActive = false;
-
-      String winner;
-     bool showConfetti = false;
-      bool isDraw = false;
-
-      // 🧠 Decide winner based on scores
-      if (isComputerMode) {
-        if (scorePlayer > scoreComputer) {
-          winner = "🎉 Player Wins!";
-          showConfetti = true;
-        } else if (scoreComputer > scorePlayer) {
-          winner = "🎉 Computer Wins!";
-          showConfetti = true;
-        } else {
-          winner = "🤝 It's a Draw!";
-          isDraw = true;
-        }
-      } else {
-        if (scorePlayer > scoreComputer) {
-          winner = "🎉 Player 1 Wins!";
-          showConfetti = true;
-        } else if (scoreComputer > scorePlayer) {
-          winner = "🎉 Player 2 Wins!";
-          showConfetti = true;
-        } else {
-          winner = "🤝 It's a Draw!";
-          isDraw = true;
-        }
-      }
-
-      winnerText = winner;
-
-      // 🔊 Play win sound for both win & draw
-      AudioHelper.playWinSound();
-
-      // 🎉 Show confetti overlay
-      if (!overlays.isActive('confettiWinnerOverlay')) {
-        overlays.add('confettiWinnerOverlay');
-      }
-
-      // ⏳ Remove confetti and show restart after 2 sec
-      Future.delayed(Duration(seconds: 2), () {
-        overlays.remove('confettiWinnerOverlay');
-
-        if (!overlays.isActive('restartOverlay')) {
-          overlays.add('restartOverlay');
-        }
-      });
-    }
-  }
-}
-*/

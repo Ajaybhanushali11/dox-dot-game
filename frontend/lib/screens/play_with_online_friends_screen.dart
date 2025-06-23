@@ -1,4 +1,4 @@
-// lib/screens/play_online_screen.dart
+/*// lib/screens/play_online_screen.dart
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -6,8 +6,8 @@ import 'package:provider/provider.dart';
 import '../game_provider/game_provider.dart';
 import 'carousel_screen.dart'; // Assuming CarouselScreen is a separate widget
 
-class PlayWithFriendsScreen extends StatelessWidget {
-  const PlayWithFriendsScreen({super.key});
+class PlayWithOnlineFriendsScreen extends StatelessWidget {
+  const PlayWithOnlineFriendsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +41,21 @@ class PlayWithFriendsScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+*/
+import 'package:flutter/material.dart';
+
+class PlayWithOnlineFriendsScreen extends StatelessWidget {
+  const PlayWithOnlineFriendsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(
+        child: Text('Play With Online Friends Screen'),
       ),
     );
   }

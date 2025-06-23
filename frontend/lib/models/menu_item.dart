@@ -19,7 +19,7 @@ class MenuItem {
 
 // Menu data (the list of menu items)
 final List menuData = [
- /* MenuItem(
+  /* MenuItem(
     icon: Icons.public,
     title: 'PLAY\nONLINE',
     subtitle: 'Play globally',
@@ -41,6 +41,19 @@ final List menuData = [
     icon: Icons.gamepad,
     title: 'PASS & PLAY',
     subtitle: 'Local multiplayer',
+    color: Colors.blue,
+  ),
+  MenuItem(
+    icon: Icons.gamepad,
+    title: 'PLAY WITH MULTIPLAYER',
+    subtitle: 'Online multiplayer',
+    color: Colors.blue,
+  ),
+  MenuItem(
+    icon: Icons.gamepad,
+    title: 'PLAY WITH FRIENDS',
+
+    subtitle: 'Online PLAY WITH FRIENDS',
     color: Colors.blue,
   ),
 ];

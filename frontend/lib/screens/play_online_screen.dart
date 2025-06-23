@@ -1,4 +1,4 @@
-// lib/screens/play_online_screen.dart
+/*// lib/screens/play_online_screen.dart
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -42,6 +42,21 @@ class PlayOnlineScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+*/
+import 'package:flutter/material.dart';
+
+class PlayOnlineScreen extends StatelessWidget {
+  const PlayOnlineScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Text('Play Online Screen'),
       ),
     );
   }

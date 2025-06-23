@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:animate_do/animate_do.dart'; // 🔥 Animation Package
+import 'package:animate_do/animate_do.dart'; // Animation Package
 import 'package:confetti/confetti.dart';
 import 'package:flutter/material.dart';
 
@@ -31,7 +31,7 @@ class _ConfettiWinnerOverlayState extends State<ConfettiWinnerOverlay> {
     _controller.play();
 
     // Play winner sound
-    // ✅ Proper async call with delay
+    // Proper async call with delay
 
     // AudioHelper.playWinSound();
   }
@@ -40,7 +40,7 @@ class _ConfettiWinnerOverlayState extends State<ConfettiWinnerOverlay> {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        // 🎉 Confetti Animation
+        //  Confetti Animation
         Align(
           alignment: Alignment.topCenter,
           child: ConfettiWidget(
@@ -66,7 +66,7 @@ class _ConfettiWinnerOverlayState extends State<ConfettiWinnerOverlay> {
           ),
         ),
 
-        // 🎯 **Winner Text with Bounce Animation**
+        // **Winner Text with Bounce Animation**
         Center(
           child: BounceInUp(
             duration: Duration(seconds: 1), // Animation Speed

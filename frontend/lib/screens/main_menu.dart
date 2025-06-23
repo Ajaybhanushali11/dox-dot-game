@@ -23,9 +23,9 @@ class MainMenu extends StatelessWidget {
         true; // You can modify this value based on the actual game state
 
     return SafeArea(
-        child: Scaffold(
-      // backgroundColor: Colors.blue[100],
-      body: GradientBackground(
+      child: Scaffold(
+        // backgroundColor: Colors.blue[100],
+        body: GradientBackground(
           centerColors: [
             Colors.white,
             //const Color.fromRGBO(100, 181, 246, 1)
@@ -65,23 +65,26 @@ class MainMenu extends StatelessWidget {
                     // Add Logologo Section
                     Image.asset(
                       'assets/images/logo2.png', // Replace with your actual logo path
-                      height: 300, //maxHeight * 0.10,
-                      width: 300, // maxWidth * 0.10,
+                      height: 270, //maxHeight * 0.10,
+                      width: 260, // maxWidth * 0.10,
                       color: Colors.blue.shade900,
                     ),
                     // Gap(120), // Adjust gap
                     Container(
-                      width: 340, // ✅ Fixed width
-                      height: 300, // ✅ Set a fixed height (jitni tumhe chahiye)
+                      width: 340, //  Fixed width
+                      height: 370, //  Set a fixed height (jitni tumhe chahiye)
+                      color: Colors.white10,
                       // color: Colors.black,
                       child: ListView(
                         physics:
-                            NeverScrollableScrollPhysics(), // 🚫 Scroll disable
+                            NeverScrollableScrollPhysics(), //  Scroll disable
                         children: menuData.map((item) {
                           return Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8.0),
                             child: SizedBox(
-                              height: 120, // ✅ Fixed height
+                              height:
+                                  75, //  Fixed height in computer,.....container
+
                               child: MenuCard(
                                 icon: item.icon,
                                 title: item.title,
@@ -199,7 +202,9 @@ class MainMenu extends StatelessWidget {
                 ),
               ),
             ),
-          )),
-    ));
+          ),
+        ),
+      ),
+    );
   }
 }

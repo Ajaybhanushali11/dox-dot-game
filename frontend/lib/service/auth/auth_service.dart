@@ -5,14 +5,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthService {
   final String baseUrl =
-      'http://192.168.0.104:3000'; //'http://192.168.0.104:3000';// change local host this and server.js
+      'http://192.168.0.107:3000'; //'http://192.168.0.104:3000';// change local host this and server.js
   /*final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: ['email', 'profile'],
     serverClientId:
         '514641810836-mvq33esdbs4frldcmtbd9cpc3vtdifba.apps.googleusercontent.com',
   );*/
 
-  /// 🟢 Google Sign-In function
+  ///  Google Sign-In function
   /*
   Future<Map<String, dynamic>> signInWithGoogle() async {
     try {
@@ -134,26 +134,26 @@ class AuthService {
     }
   }
 */
-  /// 🟢 Token save karne ka function
+  ///  Token save karne ka function
   Future<void> saveToken(String token) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('token', token);
     await prefs.reload();
     print('Token saved: $token');
 
-    // 🟢 Save hone ke baad confirm karne ke liye
+    //  Save hone ke baad confirm karne ke liye
     final savedToken = await getToken();
     print('Saved token after storing: $savedToken');
   }
 
-  /// 🟢 Token fetch karne ka function
+  /// Token fetch karne ka function
   Future<String?> getToken() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('token');
       print('Fetched Token: $token');
 
-      // 🟢 Token null hua to thodi der ke liye retry karega
+      //  Token null hua to thodi der ke liye retry karega
       if (token == null) {
         print('Token null, retrying in 1 second...');
         await Future.delayed(Duration(seconds: 1));
@@ -169,20 +169,20 @@ class AuthService {
     }
   }
 
-  /// 🟢 Logout function (token clear karega)
+  ///  Logout function (token clear karega)
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('token');
     print('User logged out.');
   }
 
-  /// 🟢 Login status check karne ka function
+  /// Login status check karne ka function
   Future<bool> isLoggedIn() async {
     try {
       final token = await getToken();
       if (token == null) return false;
 
-      // Backend से Token Verify करें
+      // Backend se tooken verify karega
       final response = await http.post(
         Uri.parse('$baseUrl/verifyToken'),
         headers: {'Authorization': 'Bearer $token'},
@@ -207,7 +207,7 @@ class AuthService {
     return false;
   }
 */
-  /// 🟢 Token verify karega backend se
+  /// Token verify karega backend se
   Future<bool> verifyToken(String token) async {
     try {
       print('Verifying token with backend...');
@@ -233,7 +233,7 @@ class AuthService {
     return false;
   }
 
-  /// 🟢 Registration API call
+  ///  Registration API call
   Future<Map<String, dynamic>> register(String email, String password) async {
     final response = await http.post(
       Uri.parse('$baseUrl/register'),
@@ -254,7 +254,7 @@ class AuthService {
     return {'success': false, 'message': 'Registration failed'};
   }
 
-  /// 🟢 Login API call
+  ///  Login API call
   Future<Map<String, dynamic>> login(String email, String password) async {
     final response = await http.post(
       Uri.parse('$baseUrl/login'),

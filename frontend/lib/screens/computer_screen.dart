@@ -2,7 +2,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 
 import '../component/confetti_overlay.dart';
-import '../component/floating_menu.dart'; // ✅ Import floating menu
+import '../component/floating_menu.dart'; // Import floating menu
 import '../component/gradient_background.dart';
 import '../component/restart_overlay.dart';
 import '../game/dot_and_box_game.dart';
@@ -69,10 +69,10 @@ class _ComputerScreenState extends State<ComputerScreen> {
                                 ],
                               ),
                           'restartOverlay': (context, game) =>
-                              RestartOverlay(game), // ✅ Add this
+                              RestartOverlay(game), // Add this
 
                           //  'confetti': (context, game) =>
-                          //    ConfettiWinnerOverlay(game), // ✅ Add this
+                          //    ConfettiWinnerOverlay(game), // Add this
                         },
                       ),
                     ],
@@ -82,7 +82,7 @@ class _ComputerScreenState extends State<ComputerScreen> {
             ),
           ),
 
-          /// ✅ Floating Menu Imported
+          ///  Floating Menu Imported
           FloatingMenu(
             onRestart: restartGame,
             onBack: goBack,

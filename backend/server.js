@@ -179,7 +179,7 @@ app.post('/register', async (req, res) => {
   }
 
   try {
-    // 🟠 Pehle check karo ki email already exist karta hai ya nahi
+    //  Pehle check karo ki email already exist karta hai ya nahi
     const existingUser = await User.findOne({ email });
     if (existingUser) {
       console.log("Email already registered:", email);
@@ -199,7 +199,7 @@ app.post('/register', async (req, res) => {
   } catch (error) {
     console.error("Registration error:", error);
 
-    // 🔴 MongoDB duplicate key error
+    //  MongoDB duplicate key error
     if (error.code === 11000) {
       return res.status(409).json({ message: 'Email already registered' });
     }

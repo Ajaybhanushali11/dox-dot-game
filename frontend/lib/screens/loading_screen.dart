@@ -49,36 +49,30 @@ class _LoadingScreenState extends State<LoadingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        //   AudioHelper.playLineTapSound(true);
-      },
-      child: Scaffold(
-        backgroundColor:
-            Colors.white, // 🔹 Dark background to avoid white screen
-        body: Center(
-          child: isLoading
-              ? Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Image.asset(
-                      'assets/images/logo.png',
-                      width: 300,
-                      height: 300,
-                    ),
-                    SizedBox(height: 20),
-                    Text("Loading...",
-                        style: TextStyle(color: Colors.white, fontSize: 18)),
-                    SizedBox(height: 20),
-                    CircularProgressIndicator(
-                      valueColor:
-                          AlwaysStoppedAnimation<Color>(Colors.blue.shade900),
-                      strokeWidth: 5,
-                    ),
-                  ],
-                )
-              : Container(), // ✅ Hide UI once check is done
-        ),
+    return Scaffold(
+      backgroundColor: Colors.white, // 🔹 Dark background to avoid white screen
+      body: Center(
+        child: isLoading
+            ? Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Image.asset(
+                    'assets/images/logo.png',
+                    width: 300,
+                    height: 300,
+                  ),
+                  SizedBox(height: 20),
+                  Text("Loading...",
+                      style: TextStyle(color: Colors.white, fontSize: 18)),
+                  SizedBox(height: 20),
+                  CircularProgressIndicator(
+                    valueColor:
+                        AlwaysStoppedAnimation<Color>(Colors.blue.shade900),
+                    strokeWidth: 5,
+                  ),
+                ],
+              )
+            : Container(), // ✅ Hide UI once check is done
       ),
     );
   }

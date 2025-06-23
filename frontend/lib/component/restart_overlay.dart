@@ -1,4 +1,4 @@
-import 'dart:ui'; // 🔥 Blur effect ke liye
+import 'dart:ui'; //  Blur effect ke liye
 
 import 'package:animate_do/animate_do.dart';
 import 'package:flutter/material.dart';
@@ -14,25 +14,25 @@ class RestartOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.transparent, // ✅ Background Transparent Rakho
+      color: Colors.transparent, //  Background Transparent Rakho
       child: Stack(
         children: [
-          // 🔥 Blur Effect for Glassmorphism
+          //  Blur Effect for Glassmorphism
           BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10), // Blur Intensity
             child: Container(
-              color: Colors.black.withOpacity(0.3), // ✅ Semi-transparent layer
+              color: Colors.black.withOpacity(0.3), //  Semi-transparent layer
             ),
           ),
 
-          // 🎯 Game Over + Restart Button
+          //  Game Over + Restart Button
           Center(
             child: FadeInDown(
               duration: const Duration(milliseconds: 500),
               child: Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2), // ✅ Glass Effect
+                  color: Colors.white.withOpacity(0.2), //  Glass Effect
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                       color: Colors.white.withOpacity(0.3)), // Glass Border
@@ -51,7 +51,7 @@ class RestartOverlay extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
 
-                    // 🎯 Stylish Restart Button
+                    // Stylish Restart Button
                     BounceInUp(
                       duration: const Duration(milliseconds: 600),
                       child: ElevatedButton(
@@ -59,15 +59,15 @@ class RestartOverlay extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 30, vertical: 15),
                           backgroundColor:
-                              Colors.blue.shade400, // 💙 Stylish color
+                              Colors.blue.shade400, //  Stylish color
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
                         onPressed: () {
                           game.overlays
-                              .remove('restartOverlay'); // ✅ Hide overlay
-                          game.initializeGame(); // ✅ Restart game
+                              .remove('restartOverlay'); //  Hide overlay
+                          game.initializeGame(); //  Restart game
                         },
                         child: Text(
                           "🔄 Restart Game",
