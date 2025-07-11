@@ -4,25 +4,41 @@ import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:vector_math/vector_math_64.dart' as vmath;
 
 import '../component/audio_helper.dart';
 import '../component/ripple_effect.dart';
+import '../models/player.dart';
+import '../provider/player_provider.dart';
 import 'box.dart' show Box;
 import 'computer_ai.dart';
 import 'line.dart';
 
 class DotsAndBoxesGame extends FlameGame with TapDetector {
   final VoidCallback onUpdateUI;
+  bool isMultiplayerMode;
   bool isComputerMode;
   bool isPassAndPlayMode;
+  final String? roomId;
+  final IO.Socket? socket;
   final VoidCallback? onTutorialLineDrawn; //  Optional rakha hai
+  final BuildContext context; // Add this
 
-  DotsAndBoxesGame(
-    this.onUpdateUI, {
+Player? player1;
+Player? player2;
+  DotsAndBoxesGame( {
+    required this.onUpdateUI,
     this.onTutorialLineDrawn,
     required this.isComputerMode,
     this.isPassAndPlayMode = false,
+    this.isMultiplayerMode = false,
+    this.roomId,
+    this.socket,
+    required this.context,
+    this.player1,
+    this.player2,
     //  required this.onTutorialLineDrawn,
   });
   Offset? selectedDot; // Yeh store karega first dot
@@ -31,7 +47,13 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
   late List<vmath.Vector2> dots;
   late List<Line> lines;
+
+ // late Player player1; // ye edit krna he online mode ke liye
+  //late Player player2; // ye bhi edit krna he online mode ke liye
+
   List<Box> completedBoxes = [];
+
+  bool isMyTurn = true; //control local  vs remote plqyer turn 7/2
   bool isPlayer1Turn = true;
   bool isComputerTurn = false;
   bool isAITurn = false; // AI will take turns after Player
@@ -43,6 +65,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   int scorePlayer = 0;
   int scoreComputer = 0;
   ValueNotifier<int> scoreNotifier = ValueNotifier<int>(0); // Add this
+
 // DotsAndBoxesGame me add kro
   ValueNotifier<int> playerScoreNotifier = ValueNotifier(0);
   ValueNotifier<int> computerScoreNotifier = ValueNotifier(0);
@@ -156,13 +179,45 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     add(RestartEffect());
     //  triggerRipple(); // Ripple on Restart
     initializeGame();
+
     //  Restart game logic
+  }
+
+  void initializePlayersFromProvider() {
+    final provider = Provider.of<PlayerProvider>(context, listen: false);
+
+    player1 = provider.currentPlayer!;
+    if (isComputerMode) {
+      player2 = Player.computer();
+    } else {
+      player2 = provider.opponentPlayer ??
+          Player(
+            id: 'guest',
+            username: 'Guest',
+            profileImage: 'assets/images/default_avatar.png',
+            coins: 0,
+            diamonds: 0,
+            wins: 0,
+            losses: 0,
+            averageScore: 0.0,
+            level: 1,
+            xp: 0,
+            totalScore: 0,
+            gamesPlayed: 0,
+          );
+    }
   }
 
   @override
   Future<void> onLoad() async {
     super.onLoad();
     initializeGame();
+    initializePlayersFromProvider();
+
+    if (isMultiplayerMode) {
+      initializeSocket();
+    }
+    // ✅ RoomId already available via class property
     overlays.add("scoreOverlay"); //SCore Ui enable krna
     //  AudioManager.startBackgroundMusic(); //  Background music start
 //ye back ke liye he
@@ -170,9 +225,39 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   //jab game band hogi tab ye band ho jayega
 
   @override
+
   void onRemove() {
     // AudioManager.stopBackgroundMusic();
     super.onRemove();
+  }
+
+  void initializeSocket() {
+    if (socket == null || roomId == null) return;
+
+    socket!.onConnect((_) {
+      print('✅ Connected to Socket Server');
+      socket!.emit('join_room', roomId!);
+    });
+
+    socket!.on('receive_move', (data) {
+      final from = data['move']['from'];
+      final to = data['move']['to'];
+
+      final fromDot = vmath.Vector2(from['x'], from['y']);
+      final toDot = vmath.Vector2(to['x'], to['y']);
+
+      lines.add(Line(
+        start: fromDot,
+        end: toDot,
+        color: Colors.red,
+      ));
+
+      checkForCompletedBoxes("Opponent");
+      isMyTurn = true;
+      onUpdateUI();
+    });
+
+    socket!.onDisconnect((_) => print('❌ Disconnected from server'));
   }
 
   void initializeGame() {
@@ -234,75 +319,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 //  final Map<Box, double> animationTimers = {}; // Tracks elapsed time per step
 
   // ✅ 1. Pehle `update()` function (Game Logic update yahan hoga)
-  @override
-  /*void update(double dt) {
-    super.update(dt);
 
-    List<Box> boxesToStopAnimating = [];
-
-    for (final box in completedBoxes) {
-      if (!animatedBoxes.containsKey(box)) {
-        animatedBoxes[box] = 0; // Start animation only once
-        animationTimers[box] = 0.0;
-      }
-
-      if (animatedBoxes[box]! < 6) {
-        animationTimers[box] =
-            (animationTimers[box]! + dt).clamp(0, 0.5); // Prevent overflow
-
-        if (animationTimers[box]! >= 0.5) {
-          animatedBoxes[box] = (animatedBoxes[box]! + 1).clamp(0, 6);
-          animationTimers[box] = 0.0;
-        }
-      } else {
-        // ✅ Mark box to stop updating after animation is complete
-        boxesToStopAnimating.add(box);
-      }
-
-      print("Box: ${box.player}, Animation Step: ${animatedBoxes[box]}");
-    }
-
-    // ✅ Stop tracking boxes that finished animation
-    for (final box in boxesToStopAnimating) {
-      completedBoxes.remove(box);
-    }
-  }
-*/
-  /* void update(double dt) {
-    super.update(dt);
-    final List<Box> completed = [];
-
-    for (final box in completedBoxes) {
-      if (!animatedBoxes.containsKey(box)) {
-        animatedBoxes[box] = 0; // Start animation if not already in map
-        animationTimers[box] = 0.0;
-      }
-
-      // 🔄 Time increase karo
-      animationTimers[box] = animationTimers[box]! + dt;
-
-      // ⏳ 500ms (0.5 sec) ke baad animation step badhao
-      if (animationTimers[box]! >= 0.5) {
-        if (animatedBoxes[box]! < 6) {
-          animatedBoxes[box] =
-              animatedBoxes[box]! + 1; // Increase animation step
-        } else {
-          completed.add(box);
-        }
-        animationTimers[box] = 0.0; // **Loop animation reset** (optional)
-      }
-      // 🛠 Debugging Animation Steps
-      print("Box: ${box.player}, Animation Step: ${animatedBoxes[box]}");
-    }
-
-    // ✅ Remove boxes that have completed animation
-    for (final box in completed) {
-      animatedBoxes.remove(box);
-      animationTimers.remove(box); // 🛠 Debugging Animation Steps
-      print("Box: ${box.player}, Animation Step: ${animatedBoxes[box]}");
-    }
-  }
-*/
   @override
   void render(Canvas canvas) {
     super.render(canvas);
@@ -450,6 +467,9 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     if (isAITurn) return;
     if (!isGameActive) return; //  Tap ignore when game is over
 
+    if (isMultiplayerMode && !isMyTurn)
+      return; // 👈 Only allow if it's your turn
+
     final touchPoint = info.eventPosition.global;
     final nearestLine = _findNearestLine(touchPoint);
 
@@ -481,6 +501,18 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         });
       }
 */
+      if (isMultiplayerMode && socket != null && roomId != null) {
+        socket!.emit("make_move", {
+          'roomId': roomId,
+          'move': {
+            'from': {'x': nearestLine.start.x, 'y': nearestLine.start.y},
+            'to': {'x': nearestLine.end.x, 'y': nearestLine.end.y},
+          }
+        });
+
+        isMyTurn = false;
+      }
+
       if (!boxCompleted) {
         togglePlayerTurn();
       }
@@ -550,6 +582,12 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   }
 */
   void togglePlayerTurn() {
+    // ✅ Multiplayer Mode
+    if (isMultiplayerMode) {
+      turnMessage = isMyTurn ? "Your Turn" : "Opponent's Turn";
+      onUpdateUI();
+      return;
+    }
     if (isComputerMode) {
       if (!isPlayer1Turn) {
         // AI ka turn tha ab player khelega

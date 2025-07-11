@@ -1,10 +1,18 @@
 const mongoose = require('mongoose');
 
-const PlayerSchema = new mongoose.Schema({
-  username: { type: String, required: true, unique: true },
-  avatar: { type: String, default: 'default.png' },
-  gamesPlayed: { type: Number, default: 0 },
-  gamesWon: { type: Number, default: 0 },
+const playerSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  username: { type: String, required: true },
+  coins: { type: Number, default: 5000 },
+  diamonds: { type: Number, default: 25 },
+  wins: { type: Number, default: 0 },
+  losses: { type: Number, default: 0 },
+  averageScore: { type: Number, default: 0 },
+  level: { type: Number, default: 1 },
+  xp: { type: Number, default: 0 },
+  totalScore: { type: Number, default: 0 },
+gamesPlayed: { type: Number, default: 0 },
+
 });
 
-module.exports = mongoose.model('Player', PlayerSchema);
+module.exports = mongoose.model('Player', playerSchema);

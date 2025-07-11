@@ -1,9 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../component/animated_navigator.dart';
 import '../component/audio_helper.dart';
 import '../component/gradient_background.dart';
+import '../models/player.dart';
+import '../provider/player_provider.dart';
 import '../service/auth/auth_service.dart';
 import 'main_menu.dart';
 
@@ -38,9 +43,16 @@ class _LoginScreenState extends State<LoginScreen> {
         context,
         MaterialPageRoute(builder: (context) => MainMenu()),
       );*/
-      AnimatedNavigator.navigateWithFadeAndSlide(context, MainMenu());
-    } else {
-      print("No token found, login required.");
+      final player = await authService.getPlayer(); // SharedPrefs se player
+      if (player != null) {
+        AnimatedNavigator.navigateWithFadeAndSlide(
+            context,
+            MainMenu(
+                //  player: player,
+                ));
+      } else {
+        print("No token found, login required.");
+      }
     }
   }
 
@@ -64,8 +76,151 @@ class _LoginScreenState extends State<LoginScreen> {
     return passwordRegex.hasMatch(password);
   }
 
+  Future<void> savePlayer(Player player) async {
+    final prefs = await SharedPreferences.getInstance();
+    print('Saving player: ${player.toJson()}'); // Add this
+
+    // store the entire JSON string
+    await prefs.setString('player', jsonEncode(player.toJson()));
+  }
+
   // Login handle karne ka function
   void handleLogin() async {
+    setState(() {
+      emailError = null;
+      passwordError = null;
+      isLoading = true;
+    });
+
+    final email = emailController.text.trim();
+    final password = passwordController.text.trim();
+
+    // Input validation
+    if (!isValidEmail(email)) {
+      setState(() {
+        emailError = "Enter a valid email address.";
+        isLoading = false;
+      });
+      return;
+    }
+
+    if (password.isEmpty) {
+      setState(() {
+        passwordError = "Password cannot be empty.";
+        isLoading = false;
+      });
+      return;
+    }
+
+    if (!isValidPassword(password)) {
+      setState(() {
+        passwordError =
+            "Password must be at least 6 characters, with letters and numbers.";
+        isLoading = false;
+      });
+      return;
+    }
+
+    try {
+      final response = await authService.login(email, password, context);
+
+      if (response['success'] == true) {
+        final player = Player.fromJson(response['player']);
+        final token = response['token'];
+
+        await saveToken(token);
+        // Update PlayerProvider
+        Provider.of<PlayerProvider>(context, listen: false).setPlayer(player);
+
+        // Navigate to MainMenu
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => MainMenu()),
+          (route) => false,
+        );
+      } else {
+    // ⚠️ Show error if needed
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(response['message'])),
+    );
+  }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => isLoading = false);
+      }
+    }
+  }
+
+  /*void handleLogin() async {
+    setState(() {
+      emailError = null;
+      passwordError = null;
+      isLoading = true;
+    });
+
+    final email = emailController.text.trim();
+    final password = passwordController.text.trim();
+
+    // Input validation
+    if (!isValidEmail(email)) {
+      setState(() {
+        emailError = "Enter a valid email address.";
+        isLoading = false;
+      });
+      return;
+    }
+
+    if (password.isEmpty) {
+      setState(() {
+        passwordError = "Password cannot be empty.";
+        isLoading = false;
+      });
+      return;
+    }
+
+    if (!isValidPassword(password)) {
+      setState(() {
+        passwordError =
+            "Password must be at least 6 characters, with letters and numbers.";
+        isLoading = false;
+      });
+      return;
+    }
+
+    try {
+      print('Starting login process...');
+      final response = await authService.login(email, password);
+
+      if (response['success'] == true) {
+        final player = Player.fromJson(response['player']);
+        Provider.of<PlayerProvider>(context, listen: false).setPlayer(player);
+
+        print('Login successful, navigating to MainMenu');
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => MainMenu()),
+          (route) => false,
+        );
+      } else {
+        throw Exception(response['message'] ?? 'Login failed');
+      }
+    } catch (e) {
+      print('Login error caught: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => isLoading = false);
+      }
+    }
+  } 
+  
+  */
+
+  /*void handleLogin() async {
     setState(() {
       emailError = null;
       passwordError = null;
@@ -109,10 +264,20 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       if (response['message'] == 'Login successful') {
-        final String? token = response['token']; // Token extract kar rahe hain
-        if (token != null && token.isNotEmpty) {
-          await saveToken(token); // Token ko save kar rahe hain
-          AnimatedNavigator.navigateWithFadeAndSlide(context, MainMenu());
+     //   final String token = response['token']; // Token extract kar rahe hain
+      
+        final player = await Player.fromJson(response['player']);
+        //  if (token == null&& token.isNotEmpty) {
+        if (player ) {
+       //   await saveToken(token); // Token ko save kar rahe hain
+
+          await savePlayer(player);
+          Provider.of<PlayerProvider>(context, listen: false).setPlayer(player);
+          AnimatedNavigator.navigateWithFadeAndSlide(
+              context,
+              MainMenu(
+                  //  player: player,
+                  ));
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text("Login failed: Token not received")),
@@ -133,7 +298,7 @@ class _LoginScreenState extends State<LoginScreen> {
       });
     }
   }
-
+*/
   /*// Handle Google Sign-In
   Future<void> handleGoogleSignIn() async {
     print("🟡 Google Sign-In Button Clicked!");
@@ -165,7 +330,6 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-
         body: GradientBackground(
       centerColors: [
         Colors.white,

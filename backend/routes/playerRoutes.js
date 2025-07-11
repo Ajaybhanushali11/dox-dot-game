@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const Player = require('../models/player');
+const Player = require('../models/Player');
 
 router.get('/', (req, res) => {
   res.json({ message: 'This is the games player troute' });

@@ -1,8 +1,10 @@
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
 import '../game/dot_and_box_game.dart';
+import '../models/player.dart';
 
 class ScoreOverlay extends StatelessWidget {
   final DotsAndBoxesGame game;
@@ -11,43 +13,50 @@ class ScoreOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color activeColor = game.isPlayer1Turn ? Colors.green : Colors.redAccent;
-    String currentPlayer = game.isComputerMode
-        ? (game.isPlayer1Turn ? "Player" : "Computer")
-        : (game.isPlayer1Turn ? "Player 1" : "Player 2");
+    final bool isComputerMode = game.isComputerMode;
+    final Player player1 = game.player1!;
+    final Player player2 = game.player2!;
+    final bool isPlayer1Turn = game.isPlayer1Turn;
+
+    final String player1Name = player1.username;
+    final String player2Name = isComputerMode ? "Computer" : player2.username;
+
+    final String player1Image = player1.profileImage;
+    final String player2Image = isComputerMode
+        ? 'assets/images/computer_avatar.png'
+        : player2.profileImage;
 
     return Positioned(
       top: 20,
       left: 20,
       right: 20,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(16),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 20),
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: Colors.white.withOpacity(0.3)),
+              color: Colors.white.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.white.withOpacity(0.25)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _buildScoreTile(
-                  title: game.isComputerMode ? "Player" : "Player 1",
+                _buildPlayerBox(
+                  username: player1Name,
+                  imagePath: player1Image,
                   score: game.scorePlayer,
-                  isActive: game.isPlayer1Turn,
-                  activeColor: Colors.green,
+                  isActive: isPlayer1Turn,
+                  activeColor: Colors.greenAccent,
                 ),
-
-                // 🟢 Small Turn Indicator
-                _buildTurnIndicator(currentPlayer, activeColor),
-
-                _buildScoreTile(
-                  title: game.isComputerMode ? "Computer" : "Player 2",
+                _buildTurnText(isPlayer1Turn ? player1Name : player2Name),
+                _buildPlayerBox(
+                  username: player2Name,
+                  imagePath: player2Image,
                   score: game.scoreComputer,
-                  isActive: !game.isPlayer1Turn,
+                  isActive: !isPlayer1Turn,
                   activeColor: Colors.redAccent,
                 ),
               ],
@@ -58,55 +67,77 @@ class ScoreOverlay extends StatelessWidget {
     );
   }
 
-  //  Small Turn Indicator Box
-  Widget _buildTurnIndicator(String player, Color color) {
-    return Container(
-      padding: EdgeInsets.symmetric(vertical: 5, horizontal: 12),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.9),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(
-        player,
-        style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.bold,
-          color: Colors.white,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildScoreTile({
-    required String title,
+  Widget _buildPlayerBox({
+    required String username,
+    required String imagePath,
     required int score,
     required bool isActive,
     required Color activeColor,
   }) {
     return Column(
       children: [
+        Stack(
+          children: [
+            Container(
+              padding: EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isActive ? activeColor : Colors.transparent,
+                  width: 2,
+                ),
+              ),
+              child: CircleAvatar(
+                radius: 24,
+                backgroundImage: imagePath.isEmpty
+                    ? AssetImage('assets/images/profile_pic.png')
+                    : imagePath.startsWith('assets/')
+                        ? AssetImage(imagePath) as ImageProvider
+                        : FileImage(File(imagePath)),
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: 6),
         Text(
-          title,
+          username,
           style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
             color: Colors.white,
           ),
         ),
-        const SizedBox(height: 5),
+        SizedBox(height: 4),
         Container(
-          padding: EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: isActive ? activeColor.withOpacity(0.7) : Colors.white24,
+            color: Colors.black.withOpacity(0.3),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Text(
             "Score: $score",
             style: TextStyle(
-              fontSize: 18,
+              fontSize: 14,
               fontWeight: FontWeight.w700,
               color: Colors.white,
             ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTurnText(String currentPlayerName) {
+    return Column(
+      children: [
+        Icon(Icons.play_arrow_rounded, color: Colors.white70, size: 26),
+        SizedBox(height: 4),
+        Text(
+          "Turn\n$currentPlayerName",
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Colors.white60,
+            fontSize: 11,
           ),
         ),
       ],

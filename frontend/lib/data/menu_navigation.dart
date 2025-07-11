@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../component/animated_navigator.dart';
+import '../models/player.dart';
 import '../play_with_multiplayer.dart';
 import '../screens/computer_screen.dart';
 import '../screens/pass_and_play_screen.dart';
@@ -9,8 +10,11 @@ import '../screens/play_with_online_friends_screen.dart';
 // main center vala contqainer he
 class MenuNavigationHandler {
   final BuildContext context;
+  final Player player;
 
-  MenuNavigationHandler(this.context);
+  MenuNavigationHandler(this.context, {
+    required this.player,
+    });
 
   void navigate(String menuTitle) {
     switch (menuTitle) {
@@ -29,6 +33,7 @@ class MenuNavigationHandler {
             context,
             ComputerScreen(
               isComputerMode: true,
+             // player: player,
             ));
         print('this is a  play with computer ');
         break;
@@ -36,7 +41,8 @@ class MenuNavigationHandler {
         AnimatedNavigator.navigateWithFadeAndSlide(
             context,
             PassAndPlayScreen(
-              isComputerMode: false,
+              player: player,
+            //  isComputerMode: false,
             ));
         print('this is a pass & play');
         break;
@@ -45,9 +51,9 @@ class MenuNavigationHandler {
             context,
             PlayWithMultiplayer(
                 //  isComputerMode: false,
-
+player: player,
                 ));
-        print('this is a pass & play');
+        print('THis is a play with multiplayer');
         break;
       case 'PLAY WITH FRIENDS':
         AnimatedNavigator.navigateWithFadeAndSlide(
@@ -56,7 +62,7 @@ class MenuNavigationHandler {
                 //  isComputerMode: false,
 
                 ));
-        print('this is a pass & play');
+        print('THis is a play with online friends');
         break;
       default:
         // Default behavior if needed

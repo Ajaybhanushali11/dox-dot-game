@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../component/animated_navigator.dart';
 import '../service/auth/auth_service.dart';
 import '../service/auth/auth_toggle_screen.dart';
 import 'main_menu.dart';
@@ -35,11 +36,9 @@ class _LoadingScreenState extends State<LoadingScreen> {
 
   void _navigateToScreen(bool isValid) {
     //AudioHelper.playLineTapSound(true);
-    Navigator.pushReplacement(
+    AnimatedNavigator.navigateWithFadeAndSlide(
       context,
-      MaterialPageRoute(
-        builder: (context) => isValid ? MainMenu() : AuthToggleScreen(),
-      ),
+      isValid ? MainMenu() : AuthToggleScreen(),
     );
   }
   // Function to play tap sound when user taps anywhere on the screen

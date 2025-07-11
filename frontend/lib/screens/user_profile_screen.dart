@@ -1,29 +1,127 @@
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 
 import '../component/audio_helper.dart';
+import '../provider/player_provider.dart' show PlayerProvider;
 import '../service/auth/auth_service.dart';
 import '../service/auth/auth_toggle_screen.dart';
 
-class UserProfileScreen extends StatelessWidget {
-  final String username;
-  final String level;
-  final int coins;
-  final int diamonds;
-  final String profileImage;
-  final AuthService authService = AuthService(); // Create an instance
+class UserProfileScreen extends StatefulWidget {
+  // final Player player;
 
-  UserProfileScreen({
-    Key? key,
-    required this.username,
-    required this.level,
-    required this.coins,
-    required this.diamonds,
-    required this.profileImage,
-  }) : super(key: key);
-  final bool isPlayer1Turn =
-      true; // You can modify this value based on the actual game state
+  const UserProfileScreen({
+    super.key, // required Player player,
+    //required CircleAvatar child,
+    // required this.player, required username, required int level, required diamonds, required wins, required int coins, required int losses, required double averageScore, required int xp,
+  });
+
+  @override
+  State<UserProfileScreen> createState() => _UserProfileScreenState();
+}
+
+class _UserProfileScreenState extends State<UserProfileScreen> {
+  File? profileImage;
+  final AuthService authService = AuthService();
+
+  late TextEditingController _nameController;
+  late String currentUsername;
+  // final player =
+  //   Provider.of<PlayerProvider>(context, listen: false).currentPlayer;
+
+  @override
+  void initState() {
+    super.initState();
+
+    final player =
+        Provider.of<PlayerProvider>(context, listen: false).currentPlayer;
+    currentUsername = player!.username;
+    _nameController = TextEditingController(text: currentUsername);
+  }
+
+  Future<void> _pickImage() async {
+    final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (picked != null) {
+      setState(() => profileImage = File(picked.path));
+    }
+  }
+
+  void _showEditDialog() {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text("Edit Name"),
+        content: TextField(
+          controller: _nameController,
+          decoration: const InputDecoration(hintText: "Enter new name"),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text("Cancel")),
+          ElevatedButton(
+            onPressed: () {
+              setState(() => currentUsername = _nameController.text);
+              Navigator.pop(context);
+
+              // 👇 return updated name and image path to Header
+              Navigator.pop(context, {
+                'username': currentUsername,
+                'profileImage': profileImage?.path ?? ''
+              });
+            },
+            child: const Text("Save"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildXPBar(int xp, int leval) {
+    double xpPercentage = (xp % 100) / 100;
+    return Column(
+      children: [
+        Text("Level $leval", style: const TextStyle(color: Colors.white70)),
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: LinearProgressIndicator(
+            value: xpPercentage,
+            backgroundColor: Colors.white24,
+            color: Colors.amber,
+            minHeight: 8,
+          ),
+        ),
+        Text("${xp % 100} / 100 XP",
+            style: const TextStyle(fontSize: 12, color: Colors.white54)),
+      ],
+    );
+  }
+
+  Widget _buildStatCard(String title, String value, Color color) {
+    return Container(
+      width: 90,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withOpacity(0.3)),
+      ),
+      child: Column(
+        children: [
+          Text(title,
+              style: const TextStyle(fontSize: 14, color: Colors.white70)),
+          const SizedBox(height: 5),
+          Text(value,
+              style: TextStyle(
+                  fontSize: 20, fontWeight: FontWeight.bold, color: color)),
+        ],
+      ),
+    );
+  }
 
   void handleLogout(BuildContext context) async {
     //AudioHelper.playLineTapSound(true);
@@ -37,34 +135,34 @@ class UserProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final player =
+        Provider.of<PlayerProvider>(context, listen: false).currentPlayer;
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text("Profile", style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text("Profile",
+            style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
         leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
+        ),
+        actions: [
+          IconButton(icon: const Icon(Icons.edit), onPressed: _showEditDialog),
+          IconButton(
+            icon: const Icon(Icons.logout),
             onPressed: () {
               AudioHelper.playLineTapSound(true);
-              Navigator.pop(context);
+              handleLogout(context);
+              // TODO: handle logout
             },
-            icon: Icon(
-              Icons.arrow_back,
-              color: Colors.white,
-            )),
-        actions: [
-          IconButton(
-              icon: Icon(Icons.logout, color: Colors.white),
-              onPressed: () {
-                AudioHelper.playLineTapSound(true);
-                handleLogout(context);
-              }),
+          ),
         ],
       ),
       body: Stack(
         children: [
-          /// **Background Gradient**
           Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -74,8 +172,6 @@ class UserProfileScreen extends StatelessWidget {
               ),
             ),
           ),
-
-          /// **Glassmorphism Card**
           Positioned(
             top: MediaQuery.of(context).size.height * 0.15,
             left: 20,
@@ -85,64 +181,73 @@ class UserProfileScreen extends StatelessWidget {
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                 child: Container(
-                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 30),
+                  padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     color: Colors.white.withOpacity(0.15),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: Colors.white.withOpacity(0.3)),
                   ),
                   child: Column(
-                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      /// **Profile Avatar**
-                      CircleAvatar(
-                        radius: 50,
-                        backgroundColor: Colors.white,
-                        child: CircleAvatar(
-                          radius: 47,
-                          backgroundImage: AssetImage(profileImage),
-                        ),
-                      ),
-                      SizedBox(height: 15),
-                      Text(
-                        username,
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      Text(
-                        "Level $level",
-                        style: TextStyle(fontSize: 16, color: Colors.white70),
-                      ),
-                      SizedBox(height: 20),
-
-                      /// **Coins & Diamonds**
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      Stack(
                         children: [
-                          _buildStatCard(Icons.monetization_on, "Coins",
-                              coins.toString(), Colors.amber),
-                          _buildStatCard(Icons.diamond, "Diamonds",
-                              diamonds.toString(), Colors.blueAccent),
+                          CircleAvatar(
+                            radius: 50,
+                            backgroundColor: Colors.white,
+                            child: CircleAvatar(
+                              radius: 47,
+                              backgroundImage: profileImage != null
+                                  ? FileImage(profileImage!)
+                                  : const AssetImage(
+                                          'assets/images/profile_pic.png')
+                                      as ImageProvider,
+                            ),
+                          ),
+                          Positioned(
+                            bottom: 0,
+                            right: 0,
+                            child: GestureDetector(
+                              onTap: _pickImage,
+                              child: const CircleAvatar(
+                                radius: 15,
+                                backgroundColor: Colors.black54,
+                                child: Icon(Icons.edit,
+                                    color: Colors.white, size: 16),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
-                      SizedBox(height: 30),
-
-                      /// **Edit Profile & Back Button**
+                      const SizedBox(height: 12),
+                      Text(currentUsername,
+                          style: const TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white)),
+                      const SizedBox(height: 10),
+                      _buildXPBar(player!.level, player.xp),
+                      const SizedBox(height: 25),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
-                          /*  _buildButton(Icons.edit, "Edit Profile", Colors.green,
-                              () {
-                            // Edit Profile Functionality
-                          }),*/
-                          _buildButton(
-                              Icons.arrow_back, "Back to Home", Colors.red, () {
-                            AudioHelper.playLineTapSound(true);
-                            Navigator.pop(context);
-                          }),
+                          _buildStatCard(
+                              "Wins", player.wins.toString(), Colors.green),
+                          _buildStatCard(
+                              "Losses", player.losses.toString(), Colors.red),
+                          _buildStatCard(
+                              "Avg",
+                              player.averageScore.toStringAsFixed(1),
+                              Colors.orange),
+                        ],
+                      ),
+                      const SizedBox(height: 25),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          _buildStatCard(
+                              "Coins", player.coins.toString(), Colors.amber),
+                          _buildStatCard("Diamonds", player.diamonds.toString(),
+                              Colors.cyanAccent),
                         ],
                       ),
                     ],
@@ -152,48 +257,6 @@ class UserProfileScreen extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  /// **Stat Card for Coins & Diamonds**
-  Widget _buildStatCard(
-      IconData icon, String label, String value, Color color) {
-    return Container(
-      width: 130,
-      padding: EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.3)),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 30),
-          SizedBox(height: 5),
-          Text(label, style: TextStyle(fontSize: 16, color: Colors.white70)),
-          Text(
-            value,
-            style: TextStyle(
-                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// **Edit Profile & Back Button**
-  Widget _buildButton(
-      IconData icon, String label, Color color, VoidCallback onTap) {
-    return ElevatedButton.icon(
-      onPressed: onTap,
-      icon: Icon(icon, size: 20),
-      label: Text(label, style: TextStyle(fontSize: 14)),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: color,
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        padding: EdgeInsets.symmetric(horizontal: 15, vertical: 12),
       ),
     );
   }

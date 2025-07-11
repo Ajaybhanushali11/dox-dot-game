@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../component/animated_navigator.dart';
 import '../component/audio_helper.dart';
 import '../component/gradient_background.dart';
+import '../models/player.dart';
 import '../service/auth/auth_service.dart';
 import 'main_menu.dart';
 
@@ -55,6 +56,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
 
     if (response['success']) {
+          final player = response['player'] as Player;
+
       /* Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => MainMenu()),
@@ -87,8 +90,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         child: Center(
           child: Container(
             width: 350,
-            // height: 500,
-            padding: const EdgeInsets.all(20),
+            // height: 500,            padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: Colors.grey.shade100,
               borderRadius: BorderRadius.circular(20),

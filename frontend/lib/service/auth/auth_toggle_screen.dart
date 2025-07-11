@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../component/animated_navigator.dart';
+import '../../models/player.dart';
 import '../../screens/login_screen.dart';
 import '../../screens/main_menu.dart';
 import '../../screens/register_screen.dart';
@@ -28,9 +29,16 @@ class _AuthToggleScreenState extends State<AuthToggleScreen> {
       if (token != null && token.isNotEmpty) {
         bool isValidToken = await authService.verifyToken(token);
         if (isValidToken) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            AnimatedNavigator.navigateWithFadeAndSlide(context, MainMenu());
-          });
+          final Player? player = await authService.getPlayer();
+          if (player != null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              AnimatedNavigator.navigateWithFadeAndSlide(
+                  context,
+                  MainMenu(
+                   //m player: player,
+                  ));
+            });
+          }
         } else {
           _showSnackBar("Session expired. Please log in again.");
           await authService.logout();

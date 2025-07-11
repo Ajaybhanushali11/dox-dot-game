@@ -13,15 +13,120 @@ const cors = require('cors');
 
 const gameRoutes = require('./routes/gameRoutes');
 const playerRoutes = require('./routes/playerRoutes');
+const User = require('./models/user');
+const Game = require('./models/game');
+const Player = require('./models/Player');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server);
-
 
 app.use(express.json());
 app.use(bodyParser.json());
 app.use(cors());
+
+const io = new Server(server, {
+  cors: {
+    origin: "*",
+  },
+});
+
+let rooms = {};
+
+io.on("connection", (socket) => {
+  console.log("New client connected:", socket.id);
+
+  socket.on("create_room", (roomId) => {
+    rooms[roomId] = [socket.id];
+    socket.join(roomId);
+    console.log("Room created:", roomId);
+  });
+  socket.on("join_room", (roomId) => {
+  if (!rooms[roomId]) {
+    // Room doesn't exist, create it and join
+    rooms[roomId] = [socket.id];
+    socket.join(roomId);
+    console.log("Room created:", roomId);
+
+    // ✅ TEMP: Start game for testing with 1 player
+    io.to(roomId).emit("start_game", "Single player testing mode");
+  } else if (rooms[roomId].length === 1) {
+    // Second player joins
+    rooms[roomId].push(socket.id);
+    socket.join(roomId);
+    io.to(roomId).emit("start_game", "Both players connected");
+  } else {
+    // Room full
+    socket.emit("error", "Room full or not found");
+  }
+});
+
+  //ye code jab 2 player join krenge tab bhi ye hoga play
+/*
+  socket.on("join_room", (roomId) => {
+    if (rooms[roomId] && rooms[roomId].length === 1) {
+      rooms[roomId].push(socket.id);
+      socket.join(roomId);
+      io.to(roomId).emit("start_game", "Both players connected");
+    } else {
+      socket.emit("error", "Room full or not found");
+    }
+  });*/
+
+  socket.on("make_move", ({ roomId, move }) => {
+    socket.to(roomId).emit("receive_move", move);
+  });
+socket.on("game_over", async ({ roomId, winnerId, loserId, winnerScore, loserScore }) => {
+  console.log("Game Over:", roomId);
+
+  try {
+    // Winner update
+    const winner = await Player.findOne({ userId: winnerId });
+    if (winner) {
+      winner.wins += 1;
+      winner.coins += 10;
+      winner.xp += 20;
+      winner.totalScore += winnerScore;
+      winner.gamesPlayed += 1;
+      winner.averageScore = winner.totalScore / winner.gamesPlayed;
+      if (winner.xp >= 100) {
+        winner.level += 1;
+        winner.xp -= 100;
+      }
+      await winner.save();
+    }
+
+    // Loser update
+    const loser = await Player.findOne({ userId: loserId });
+    if (loser) {
+      loser.losses += 1;
+      loser.xp += 5;
+      loser.totalScore += loserScore;
+      loser.gamesPlayed += 1;
+      loser.averageScore = loser.totalScore / loser.gamesPlayed;
+      if (loser.xp >= 100) {
+        loser.level += 1;
+        loser.xp -= 100;
+      }
+      await loser.save();
+    }
+
+    io.to(roomId).emit("game_stats_updated", { success: true });
+  } catch (error) {
+    console.error("Error updating player stats:", error);
+  }
+});
+
+  socket.on("disconnect", () => {
+    console.log("Client disconnected:", socket.id);
+    for (const room in rooms) {
+      rooms[room] = rooms[room].filter((id) => id !== socket.id);
+      if (rooms[room].length === 0) delete rooms[room];
+    }
+  });
+});
+
+
+
 
 
 //const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
@@ -36,20 +141,7 @@ mongoose.connect('mongodb://localhost:27017/box_dot_game')
   .then(() => console.log('MongoDB connected!'))
   .catch((err) => console.error('MongoDB connection error:', err));
 
-const userSchema = new mongoose.Schema({
- name: { type: String, required: false },
-  email: { type: String, required: true ,unique: true },
-  password: { type: String, required: true },
- // picture: { type: String, required: true },
-//ye change
-  password: { 
-    type: String, 
-    required: function () { return this.authProvider === "local"; } // Required only for local users
-  },
-  //ye googlwe ka he 
-  authProvider: { type: String, default: "local" }, // "google" for Google Sign-In users
-});
-const User = mongoose.model('User', userSchema);
+
 const JWT_SECRET = process.env.JWT_SECRET;
 console.log("JWT_SECRET:", JWT_SECRET);
 
@@ -101,7 +193,19 @@ app.post('/login', async (req, res) => {
     const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '1d' });
 
     console.log("Generated Token:", token);
-    res.status(200).json({ message: 'Login successful', token: token });
+    res.status(200).json({ 
+      message: 'Login successful',
+       token: token,
+       player:{
+    username: user.username,
+    coins: user.coins,
+    diamonds: user.diamonds,
+    level: user.level,
+    wins: user.wins,
+    losses: user.losses,
+    xp: user.xp,
+    averageScore: user.averageScore
+      } });
 
   } catch (error) {
     console.error("Login error:", error);
@@ -136,7 +240,7 @@ app.post('/google-login', async (req, res) => {
        process.env.JWT_SECRET,
         { expiresIn: '7d' ,});
 
-    res.status(200).json({ success: true,      message: "Google Sign-In Successful",
+    es.status(200).json({ success: true,      message: "Google Sign-In Successful",
       token: jwtToken, user });
   } catch (error) {
     console.error("Google Sign-In Error:", error); // ✅ Log error for debugging
@@ -187,14 +291,34 @@ app.post('/register', async (req, res) => {
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const newUser = new User({ email, password: hashedPassword });
+    const newUser = new User({ email, password: hashedPassword, });
 
-    await newUser.save();
+   await newUser.save();
+   // console.log("New player created:", newPlayer);
+
+    
+    // ✅ Create Player stats along with User
+    const newPlayer = new Player({
+      userId: newUser._id, // Link player with user
+      username: email.split('@')[0],
+      wins: 0,
+      losses: 0,
+      averageScore: 0,
+      coins: 0,
+      diamonds: 0,
+      level: 1,
+      xp: 0,
+      totalScore: 0,
+      gamesPlayed: 0
+    });
+    await newPlayer.save();
+
     console.log("New user registered:", newUser);
+    console.log("New player created:", newPlayer);
 
     const token = jwt.sign({ userId: newUser._id }, JWT_SECRET, { expiresIn: '1d' });
 
-    res.status(201).json({ success: true, message: 'User registered successfully', token: token });
+    res.status(201).json({ success: true, message: 'User registered successfully', token: token ,player: newPlayer});
 
   } catch (error) {
     console.error("Registration error:", error);
@@ -218,6 +342,34 @@ io.on('connection', (socket) => {
     console.log('Player disconnected:', socket.id);
   });
 });
+
+app.get('/profile', async (req, res) => {
+  const authHeader = req.headers['authorization'];
+
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ message: 'Token required' });
+  }
+
+  const token = authHeader.split(' ')[1];
+
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    const userId = decoded.userId;
+
+    // ✅ Player data fetch karo userId se
+    const player = await Player.findOne({ userId });
+
+    if (!player) {
+      return res.status(404).json({ message: 'Player not found' });
+    }
+
+    res.status(200).json(player);
+  } catch (err) {
+    console.error('Profile error:', err);
+    return res.status(401).json({ message: 'Invalid token' });
+  }
+});
+
 
 const PORT = 3000;
 server.listen(PORT,() => {

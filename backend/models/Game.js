@@ -1,25 +1,16 @@
 const mongoose = require('mongoose');
 
-const GameSchema = new mongoose.Schema({
-  grid: {
-    type: Array, // 2D array representing the game grid
-    required: true,
-    default: Array(5).fill(Array(5).fill(null)), // Default 5x5 grid
-  },
-  players: [{
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Player',
-  }],
-  currentTurn: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Player',
-    required: true,
-  },
-  winner: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Player',
-    default: null,
-  },
+const gameSchema = new mongoose.Schema({
+  roomId: { type: String, required: true },
+  players: [
+    {
+      playerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Player' },
+      socketId: String,
+    }
+  ],
+  currentTurn: { type: Number, default: 0 }, // 0 for player 1, 1 for player 2
+  moves: [Object], // Store move history
+  winner: { type: mongoose.Schema.Types.ObjectId, ref: 'Player', default: null },
 });
 
-module.exports = mongoose.model('Game', GameSchema);
+module.exports = mongoose.model('Game', gameSchema);

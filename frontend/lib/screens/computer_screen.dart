@@ -1,94 +1,38 @@
-import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../component/confetti_overlay.dart';
-import '../component/floating_menu.dart'; // Import floating menu
-import '../component/gradient_background.dart';
-import '../component/restart_overlay.dart';
 import '../game/dot_and_box_game.dart';
-import '../ui/score_overlay.dart';
+import '../provider/player_provider.dart';
+import 'shared_game_screen.dart';
 
 class ComputerScreen extends StatefulWidget {
   final bool isComputerMode;
-
-  const ComputerScreen({super.key, required this.isComputerMode});
+//final Player player;
+  const ComputerScreen({
+    super.key,
+    required this.isComputerMode,
+    //required this.player,
+  });
 
   @override
-  _ComputerScreenState createState() => _ComputerScreenState();
+  State<ComputerScreen> createState() => _ComputerScreenState();
 }
 
 class _ComputerScreenState extends State<ComputerScreen> {
-  late DotsAndBoxesGame game;
-
-  @override
-  void initState() {
-    super.initState();
-    game = DotsAndBoxesGame(() {
-      setState(() {});
-    }, isComputerMode: true);
-  }
-
-  void restartGame() {
-    game.initializeGame();
-    game.overlays.remove('confettiWinnerOverlay');
-    game.overlays.remove('restartOverlay');
-  }
-
-  void goBack() {
-    Navigator.pop(context);
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.blue,
-      body: Stack(
-        children: [
-          GradientBackground(
-            centerColors: [Colors.white],
-            cornerColors: [Colors.blue.shade700, Colors.blue.shade700],
-            child: Column(
-              children: [
-                Expanded(
-                  child: Stack(
-                    children: [
-                      GameWidget<DotsAndBoxesGame>(
-                        game: game,
-                        overlayBuilderMap: {
-                          'scoreOverlay': (context, game) => ScoreOverlay(game),
-                          'confettiWinnerOverlay': (context, game) => Stack(
-                                children: [
-                                  ConfettiWinnerOverlay(
-                                    game,
-                                    winnerText: game
-                                        .winnerText, //m winnerText: game.winnerText,
+    final player = Provider.of<PlayerProvider>(context).currentPlayer;
+    final game = DotsAndBoxesGame(
+      onUpdateUI: () => {setState(() {})},
+      isComputerMode: true,
+      isPassAndPlayMode: false,
+      isMultiplayerMode: false,
+      player1:player, context: context,
+    );
 
-                                    //  key: ValueKey(game.winnerText),
-                                  ),
-                                  //  WinnerOverlay(winnerText: game.winnerText),
-                                ],
-                              ),
-                          'restartOverlay': (context, game) =>
-                              RestartOverlay(game), // Add this
-
-                          //  'confetti': (context, game) =>
-                          //    ConfettiWinnerOverlay(game), // Add this
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          ///  Floating Menu Imported
-          FloatingMenu(
-            onRestart: restartGame,
-            onBack: goBack,
-          ),
-        ],
-      ),
+    return SharedGameScreen(
+      game: game,
+     // player: player,
     );
   }
 }

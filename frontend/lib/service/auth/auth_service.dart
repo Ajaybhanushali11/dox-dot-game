@@ -1,11 +1,16 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../models/player.dart';
+import '../../provider/player_provider.dart';
 
 class AuthService {
   final String baseUrl =
-      'http://192.168.0.107:3000'; //'http://192.168.0.104:3000';// change local host this and server.js
+      'http://192.168.178.108:3000'; //'http://192.168.0.104:3000';// change local host this and server.js
   /*final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: ['email', 'profile'],
     serverClientId:
@@ -195,6 +200,28 @@ class AuthService {
     }
   }
 
+  Future<Player?> getUserProfile(String token) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/profile'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return Player.fromJson(data);
+      } else {
+        print("getUserProfile failed: ${response.statusCode}");
+      }
+    } catch (e) {
+      print("getUserProfile error: $e");
+    }
+    return null;
+  }
+
   /* Future<bool> isLoggedIn() async {
     try {
       final token = await getToken();
@@ -243,10 +270,23 @@ class AuthService {
 
     if (response.statusCode == 201) {
       final data = json.decode(response.body);
+
+      if (data['token'] == null) {
+        throw Exception('Token missing in response');
+      }
       final token = data['token'];
+      final playerJson = data['player'];
+
       if (token != null && token.isNotEmpty) {
         await saveToken(token);
-        return {'success': true, 'message': 'User registered successfully'};
+        final player = Player.fromJson(playerJson); // 👈 convert Map to Player
+        await savePlayer(player);
+        return {
+          'success': true,
+          'message': 'User registered successfully',
+          'player': player,
+          'token': token,
+        };
       } else {
         return {'success': false, 'message': 'Token missing in response'};
       }
@@ -254,8 +294,25 @@ class AuthService {
     return {'success': false, 'message': 'Registration failed'};
   }
 
+  Future<void> savePlayer(Player player) async {
+    final prefs = await SharedPreferences.getInstance();
+    prefs.setString('player', jsonEncode(player.toJson()));
+  }
+
+  Future<Player?> getPlayer() async {
+    final prefs = await SharedPreferences.getInstance();
+    final playerJson = prefs.getString('player');
+
+    if (playerJson != null) {
+      print('Loaded player: $playerJson'); // Add this
+
+      return Player.fromJson(jsonDecode(playerJson));
+    }
+    return null;
+  }
+
   ///  Login API call
-  Future<Map<String, dynamic>> login(String email, String password) async {
+  /*Future<Map<String, dynamic>> login(String email, String password) async {
     final response = await http.post(
       Uri.parse('$baseUrl/login'),
       headers: {'Content-Type': 'application/json'},
@@ -269,11 +326,78 @@ class AuthService {
       final token = data['token'];
       if (token != null && token.isNotEmpty) {
         await saveToken(token);
-        return {'success': true, 'message': 'Login successful', 'token': token};
+        final player = Player.fromJson(data['player']);
+        await savePlayer(player);
+        return {
+          'success': true,
+          'message': 'Login successful',
+          'token': token,
+          'player': player.toJson(),
+        };
       } else {
         return {'success': false, 'message': 'Token missing in response'};
       }
     }
     return {'success': false, 'message': 'Login failed'};
+  }
+}*/
+  Future<Map<String, dynamic>> login(
+    String email,
+    String password,
+    BuildContext context,
+  ) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/login'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': email, 'password': password}),
+      );
+
+      print('Login response status: ${response.statusCode}');
+      print('Login response body: ${response.body}');
+
+      final data = json.decode(response.body);
+
+      if (response.statusCode == 200) {
+        // Add null checks for critical fields
+        /* if (data['token'] == null) {
+          throw Exception('Token missing in response');
+        }*/
+        /* if (data['player']) {
+          print("⚠️ Warning: Player data missing in login response.");
+          return {
+            'success': true,
+            'message': 'Login successful (token only)',
+            'token': data['token'],
+          };
+        }*/
+
+        final token = data['token'] as String;
+        final playerData = data['player'] as Map<String, dynamic>;
+
+        final player = Player.fromJson(playerData);
+
+        await saveToken(token);
+        await savePlayer(player);
+
+        // ✅ Set player in provider
+        final playerProvider =
+            Provider.of<PlayerProvider>(context, listen: false);
+        playerProvider.setPlayer(player);
+        return {
+          'success': true,
+          'message': 'Login successful',
+          'token': token,
+          'player': player.toJson(),
+        };
+      } else {
+        // Handle error responses
+        final errorMsg = data['message'] ?? 'Login failed';
+        throw Exception(errorMsg);
+      }
+    } catch (e) {
+      print('Login error: $e');
+      rethrow;
+    }
   }
 }
