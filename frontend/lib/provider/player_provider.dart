@@ -8,7 +8,7 @@ class PlayerProvider extends ChangeNotifier {
   Player? _opponentPlayer;
   bool _isLoading = true;
   bool _isDevelopmentMode = false;
-  bool _isDisposed = false; // Track disposal state
+  bool isDisposed = false; // Track disposal state
 
   Player? get currentPlayer => _currentPlayer;
   Player? get opponentPlayer => _opponentPlayer;

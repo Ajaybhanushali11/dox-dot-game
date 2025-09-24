@@ -47,5 +47,11 @@
 		<true/>
 		<key>UIStatusBarHidden</key>
 		<false/>
+		<!-- bhai ye niche ki 3 line  mode ke liye set kiya he 
+		
+		 <key>UIUserInterfaceStyle</key>
+        <string>Light</string>
+  <key>UIViewControllerBasedStatusBarAppearance</key>
+-->
 	</dict>
 </plist>

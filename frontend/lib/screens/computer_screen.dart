@@ -22,7 +22,8 @@ class _ComputerScreenState extends State<ComputerScreen> {
   @override
   Widget build(BuildContext context) {
     final player = Provider.of<PlayerProvider>(context).currentPlayer;
-    final game = DotsAndBoxesGame(
+    final game =
+     DotsAndBoxesGame(
       onUpdateUI: () => {setState(() {})},
       isComputerMode: true,
       isPassAndPlayMode: false,

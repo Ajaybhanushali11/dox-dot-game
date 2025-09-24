@@ -14,7 +14,6 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Set this to false for production
   const bool isDevelopmentMode = true;
-
   SystemChrome.setPreferredOrientations(
       [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
   // Set this to false for production
@@ -68,13 +67,13 @@ class _MyAppState extends State<MyApp> {
         home: LoadingScreen()); //SplashScreen(),
     /* isLoggedIn
           ? MainMenu()
-          : AuthToggleScreen(), */ // Direct main menu agar token available ho
+          : AuthToggleScreen(), */ // Direct main menu  agar token available ho
   }
 }
 /*
 class OrientationTestPage extends StatelessWidget {
   @override
-  Widget build(BuildContext context) {m
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text("Orientation Test"),

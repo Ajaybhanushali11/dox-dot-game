@@ -12,9 +12,10 @@ class MenuNavigationHandler {
   final BuildContext context;
   final Player player;
 
-  MenuNavigationHandler(this.context, {
+  MenuNavigationHandler(
+    this.context, {
     required this.player,
-    });
+  });
 
   void navigate(String menuTitle) {
     switch (menuTitle) {
@@ -33,7 +34,7 @@ class MenuNavigationHandler {
             context,
             ComputerScreen(
               isComputerMode: true,
-             // player: player,
+              // player: player,
             ));
         print('this is a  play with computer ');
         break;
@@ -42,7 +43,7 @@ class MenuNavigationHandler {
             context,
             PassAndPlayScreen(
               player: player,
-            //  isComputerMode: false,
+              //  isComputerMode: false,
             ));
         print('this is a pass & play');
         break;
@@ -51,14 +52,15 @@ class MenuNavigationHandler {
             context,
             PlayWithMultiplayer(
                 //  isComputerMode: false,
-player: player,
+
+//player: player,
                 ));
         print('THis is a play with multiplayer');
         break;
       case 'PLAY WITH FRIENDS':
         AnimatedNavigator.navigateWithFadeAndSlide(
             context,
-            PlayWithOnlineFriendsScreen(
+            PlayWithFriend(
                 //  isComputerMode: false,
 
                 ));

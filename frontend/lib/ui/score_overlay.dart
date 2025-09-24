@@ -3,8 +3,10 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../component/animated_navigator.dart';
 import '../game/dot_and_box_game.dart';
 import '../models/player.dart';
+import '../screens/player_profile_overlay.dart';
 
 class ScoreOverlay extends StatelessWidget {
   final DotsAndBoxesGame game;
@@ -16,7 +18,7 @@ class ScoreOverlay extends StatelessWidget {
     final bool isComputerMode = game.isComputerMode;
     final Player player1 = game.player1!;
     final Player player2 = game.player2!;
-    final bool isPlayer1Turn = game.isPlayer1Turn;
+    final bool isLocalTurn = game.isLocalPlayerTurn;
 
     final String player1Name = player1.username;
     final String player2Name = isComputerMode ? "Computer" : player2.username;
@@ -25,6 +27,10 @@ class ScoreOverlay extends StatelessWidget {
     final String player2Image = isComputerMode
         ? 'assets/images/computer_avatar.png'
         : player2.profileImage;
+
+    // player1 active है जब वही local player है
+    final bool isPlayer1Active = isLocalTurn;
+    final bool isPlayer2Active = !isLocalTurn;
 
     return Positioned(
       top: 20,
@@ -44,19 +50,23 @@ class ScoreOverlay extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _buildPlayerBox(
-                  username: player1Name,
-                  imagePath: player1Image,
-                  score: game.scorePlayer,
-                  isActive: isPlayer1Turn,
-                  activeColor: Colors.greenAccent,
+                GestureDetector(
+                  child: _buildPlayerBox(
+                    context: context, //ye 12/7
+                    username: player1Name,
+                    imagePath: player1Image,
+                    score: game.scorePlayer,
+                    isActive: isPlayer1Active,
+                    activeColor: Colors.greenAccent,
+                  ),
                 ),
-                _buildTurnText(isPlayer1Turn ? player1Name : player2Name),
+                _buildTurnText(isLocalTurn ? player1Name : player2Name),
                 _buildPlayerBox(
+                  context: context,
                   username: player2Name,
                   imagePath: player2Image,
                   score: game.scoreComputer,
-                  isActive: !isPlayer1Turn,
+                  isActive: !isPlayer2Active,
                   activeColor: Colors.redAccent,
                 ),
               ],
@@ -68,6 +78,7 @@ class ScoreOverlay extends StatelessWidget {
   }
 
   Widget _buildPlayerBox({
+    required BuildContext context,
     required String username,
     required String imagePath,
     required int score,
@@ -87,13 +98,29 @@ class ScoreOverlay extends StatelessWidget {
                   width: 2,
                 ),
               ),
-              child: CircleAvatar(
-                radius: 24,
-                backgroundImage: imagePath.isEmpty
-                    ? AssetImage('assets/images/profile_pic.png')
-                    : imagePath.startsWith('assets/')
-                        ? AssetImage(imagePath) as ImageProvider
-                        : FileImage(File(imagePath)),
+              child: GestureDetector(
+                onTap: () {
+                  AnimatedNavigator.navigateWithFadeAndSlide(
+                      context,
+                      PlayerProfileOverlay(
+                        username: username,
+                        name: '',
+                        country: '',
+                        coins: 200,
+                        avatarUrl: '',
+                        onClose: () {
+                          Navigator.pop(context);
+                        },
+                      ));
+                },
+                child: CircleAvatar(
+                  radius: 24,
+                  backgroundImage: imagePath.isEmpty
+                      ? AssetImage('assets/images/profile_pic.png')
+                      : imagePath.startsWith('assets/')
+                          ? AssetImage(imagePath) as ImageProvider
+                          : FileImage(File(imagePath)),
+                ),
               ),
             ),
           ],

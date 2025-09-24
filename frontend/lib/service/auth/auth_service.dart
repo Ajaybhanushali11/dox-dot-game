@@ -10,7 +10,7 @@ import '../../provider/player_provider.dart';
 
 class AuthService {
   final String baseUrl =
-      'http://192.168.178.108:3000'; //'http://192.168.0.104:3000';// change local host this and server.js
+      'http://192.168.0.102:3000'; //'http://192.168.0.222:3000';// change local host this and server.js
   /*final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: ['email', 'profile'],
     serverClientId:
@@ -353,46 +353,30 @@ class AuthService {
         body: jsonEncode({'email': email, 'password': password}),
       );
 
-      print('Login response status: ${response.statusCode}');
-      print('Login response body: ${response.body}');
-
       final data = json.decode(response.body);
 
       if (response.statusCode == 200) {
-        // Add null checks for critical fields
-        /* if (data['token'] == null) {
-          throw Exception('Token missing in response');
-        }*/
-        /* if (data['player']) {
-          print("⚠️ Warning: Player data missing in login response.");
-          return {
-            'success': true,
-            'message': 'Login successful (token only)',
-            'token': data['token'],
-          };
-        }*/
+        if (data['token'] == null || data['player'] == null) {
+          throw Exception('Token or player data missing in response');
+        }
 
         final token = data['token'] as String;
         final playerData = data['player'] as Map<String, dynamic>;
-
         final player = Player.fromJson(playerData);
 
         await saveToken(token);
         await savePlayer(player);
 
-        // ✅ Set player in provider
-        final playerProvider =
-            Provider.of<PlayerProvider>(context, listen: false);
-        playerProvider.setPlayer(player);
+        Provider.of<PlayerProvider>(context, listen: false).setPlayer(player);
+
         return {
           'success': true,
           'message': 'Login successful',
-          'token': token,
-          'player': player.toJson(),
+          'player': player
         };
       } else {
-        // Handle error responses
-        final errorMsg = data['message'] ?? 'Login failed';
+        final errorMsg =
+            data['message'] ?? 'Login failed due to an unknown error.';
         throw Exception(errorMsg);
       }
     } catch (e) {

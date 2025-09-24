@@ -1,10 +1,8 @@
-import 'dart:convert';
+// frontend/lib/screens/login_screen.dart
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import '../component/animated_navigator.dart';
 import '../component/audio_helper.dart';
 import '../component/gradient_background.dart';
 import '../models/player.dart';
@@ -32,38 +30,29 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
-    checkToken(); // Check token on app start
+    checkTokenAndLogin();
   }
 
-  Future<void> checkToken() async {
+  Future<void> checkTokenAndLogin() async {
     final token = await authService.getToken();
-
     if (token != null && token.isNotEmpty) {
-      /* Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => MainMenu()),
-      );*/
-      final player = await authService.getPlayer(); // SharedPrefs se player
-      if (player != null) {
-        AnimatedNavigator.navigateWithFadeAndSlide(
-            context,
-            MainMenu(
-                //  player: player,
-                ));
-      } else {
-        print("No token found, login required.");
+      final isValid = await authService.verifyToken(token);
+      if (isValid) {
+        final player = await authService.getPlayer();
+        if (player != null) {
+          if (mounted) {
+            Provider.of<PlayerProvider>(context, listen: false)
+                .setPlayer(player);
+            Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(builder: (_) => MainMenu()),
+              (route) => false,
+            );
+          }
+        }
       }
     }
   }
 
-  // Token ko SharedPreferences me save karne ka function
-  Future<void> saveToken(String token) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('token', token);
-    print('Token saved: $token');
-  }
-
-  // Validate email
   bool isValidEmail(String email) {
     final RegExp emailRegex =
         RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
@@ -76,16 +65,9 @@ class _LoginScreenState extends State<LoginScreen> {
     return passwordRegex.hasMatch(password);
   }
 
-  Future<void> savePlayer(Player player) async {
-    final prefs = await SharedPreferences.getInstance();
-    print('Saving player: ${player.toJson()}'); // Add this
-
-    // store the entire JSON string
-    await prefs.setString('player', jsonEncode(player.toJson()));
-  }
-
-  // Login handle karne ka function
   void handleLogin() async {
+    if (isLoading) return;
+
     setState(() {
       emailError = null;
       passwordError = null;
@@ -95,7 +77,6 @@ class _LoginScreenState extends State<LoginScreen> {
     final email = emailController.text.trim();
     final password = passwordController.text.trim();
 
-    // Input validation
     if (!isValidEmail(email)) {
       setState(() {
         emailError = "Enter a valid email address.";
@@ -107,15 +88,6 @@ class _LoginScreenState extends State<LoginScreen> {
     if (password.isEmpty) {
       setState(() {
         passwordError = "Password cannot be empty.";
-        isLoading = false;
-      });
-      return;
-    }
-
-    if (!isValidPassword(password)) {
-      setState(() {
-        passwordError =
-            "Password must be at least 6 characters, with letters and numbers.";
         isLoading = false;
       });
       return;
@@ -125,226 +97,37 @@ class _LoginScreenState extends State<LoginScreen> {
       final response = await authService.login(email, password, context);
 
       if (response['success'] == true) {
-        final player = Player.fromJson(response['player']);
-        final token = response['token'];
-
-        await saveToken(token);
-        // Update PlayerProvider
+        final player = response['player'] as Player;
         Provider.of<PlayerProvider>(context, listen: false).setPlayer(player);
 
-        // Navigate to MainMenu
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => MainMenu()),
-          (route) => false,
-        );
-      } else {
-    // ⚠️ Show error if needed
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(response['message'])),
-    );
-  }
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => isLoading = false);
-      }
-    }
-  }
-
-  /*void handleLogin() async {
-    setState(() {
-      emailError = null;
-      passwordError = null;
-      isLoading = true;
-    });
-
-    final email = emailController.text.trim();
-    final password = passwordController.text.trim();
-
-    // Input validation
-    if (!isValidEmail(email)) {
-      setState(() {
-        emailError = "Enter a valid email address.";
-        isLoading = false;
-      });
-      return;
-    }
-
-    if (password.isEmpty) {
-      setState(() {
-        passwordError = "Password cannot be empty.";
-        isLoading = false;
-      });
-      return;
-    }
-
-    if (!isValidPassword(password)) {
-      setState(() {
-        passwordError =
-            "Password must be at least 6 characters, with letters and numbers.";
-        isLoading = false;
-      });
-      return;
-    }
-
-    try {
-      print('Starting login process...');
-      final response = await authService.login(email, password);
-
-      if (response['success'] == true) {
-        final player = Player.fromJson(response['player']);
-        Provider.of<PlayerProvider>(context, listen: false).setPlayer(player);
-
-        print('Login successful, navigating to MainMenu');
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => MainMenu()),
-          (route) => false,
-        );
-      } else {
-        throw Exception(response['message'] ?? 'Login failed');
-      }
-    } catch (e) {
-      print('Login error caught: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => isLoading = false);
-      }
-    }
-  } 
-  
-  */
-
-  /*void handleLogin() async {
-    setState(() {
-      emailError = null;
-      passwordError = null;
-      isLoading = true;
-    });
-
-    final email = emailController.text.trim();
-    final password = passwordController.text.trim();
-
-    // Input validation
-    if (!isValidEmail(email)) {
-      setState(() {
-        emailError = "Enter a valid email address.";
-        isLoading = false;
-      });
-      return;
-    }
-
-    if (password.isEmpty) {
-      setState(() {
-        passwordError = "Password cannot be empty.";
-        isLoading = false;
-      });
-      return;
-    }
-
-    if (!isValidPassword(password)) {
-      setState(() {
-        passwordError =
-            "Password must be at least 6 characters, with letters and numbers.";
-        isLoading = false;
-      });
-      return;
-    }
-
-    try {
-      // call login Api
-      final response = await authService.login(
-        email,
-        password,
-      );
-
-      if (response['message'] == 'Login successful') {
-     //   final String token = response['token']; // Token extract kar rahe hain
-      
-        final player = await Player.fromJson(response['player']);
-        //  if (token == null&& token.isNotEmpty) {
-        if (player ) {
-       //   await saveToken(token); // Token ko save kar rahe hain
-
-          await savePlayer(player);
-          Provider.of<PlayerProvider>(context, listen: false).setPlayer(player);
-          AnimatedNavigator.navigateWithFadeAndSlide(
-              context,
-              MainMenu(
-                  //  player: player,
-                  ));
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Login failed: Token not received")),
+        // Navigation is a crucial step after successful login.
+        if (mounted) {
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => MainMenu()),
+            (route) => false,
           );
         }
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(response['message'] as String)),
-        );
       }
-    } on Exception catch (e) {
+    } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Login failed: ${e.toString()}")),
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
       );
     } finally {
-      setState(() {
-        isLoading = false;
-      });
-    }
-  }
-*/
-  /*// Handle Google Sign-In
-  Future<void> handleGoogleSignIn() async {
-    print("🟡 Google Sign-In Button Clicked!");
-
-    var result = await authService.signInWithGoogle();
-    print("🔵 Google Sign-In Result: $result");
-
-    if (result['success']) {
-      final String? token = result['token'];
-      print("✅ Google JWT Token Received: $token");
-
-      if (token != null && token.isNotEmpty) {
-        await saveToken(token);
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => MainMenu()),
-        );
+      if (mounted) {
+        setState(() => isLoading = false);
       }
-    } else {
-      print("❌ Google Sign-In Failed: ${result['message']}");
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result['message'])),
-      );
     }
   }
-*/
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
         body: GradientBackground(
-      centerColors: [
-        Colors.white,
-        //const Color.fromRGBO(100, 181, 246, 1)
-      ], // Center Color
-      cornerColors: [
-        //  Colors.blue.shade800,
-        // Colors.blue.shade800,
-        Colors.blue.shade800,
-        Colors.blue.shade800,
-      ],
+      centerColors: [Colors.white],
+      cornerColors: [Colors.blue.shade800, Colors.blue.shade800],
       child: Center(
         child: Container(
           width: 350,
-          // height: 500,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             color: Colors.grey.shade100,
@@ -375,14 +158,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ),
-
-                    // colorBlendMode: BlendMode.darken,
-                    // color: Colors.black,
                   ),
-
                   const SizedBox(height: 20),
-
-                  // Email TextField
                   Container(
                     padding:
                         const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
@@ -403,8 +180,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 15),
-
-                  // Password TextField
                   Container(
                     padding:
                         const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
@@ -426,8 +201,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-
-                  // Login Button
                   isLoading
                       ? const CircularProgressIndicator(
                           valueColor:
@@ -450,8 +223,6 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                   const SizedBox(height: 20),
-
-                  // Register Button
                   TextButton(
                     onPressed: () {
                       AudioHelper.playLineTapSound(true);

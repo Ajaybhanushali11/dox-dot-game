@@ -4,7 +4,7 @@
 // Menu data (the list of menu items)
 /*
 final List<MenuItem> menuData = [
-  MenuItem(
+  MenuItem(main
     icon: Icons.public,
     title: 'Play',
     subtitle: 'Play globally',

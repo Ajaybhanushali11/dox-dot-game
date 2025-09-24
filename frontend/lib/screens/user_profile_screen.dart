@@ -199,7 +199,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                               backgroundImage: profileImage != null
                                   ? FileImage(profileImage!)
                                   : const AssetImage(
-                                          'assets/images/profile_pic.png')
+                                          'assets/images/default_avatar.png')
                                       as ImageProvider,
                             ),
                           ),

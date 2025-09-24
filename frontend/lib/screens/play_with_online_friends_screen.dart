@@ -1,62 +1,114 @@
-/*// lib/screens/play_online_screen.dart
-
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:socket_io_client/socket_io_client.dart' as IO;
 
-import '../game_provider/game_provider.dart';
-import 'carousel_screen.dart'; // Assuming CarouselScreen is a separate widget
+import '../game/dot_and_box_game.dart';
+import 'create_join_room_screen.dart';
+import 'shared_game_screen.dart';
+import 'waiting_screen.dart';
 
-class PlayWithOnlineFriendsScreen extends StatelessWidget {
-  const PlayWithOnlineFriendsScreen({super.key});
+class PlayWithFriend extends StatefulWidget {
+  const PlayWithFriend({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
-    // Accessing the GameProvider to get the game items
-    final gameProvider = Provider.of<GameProvider>(context);
-
-    // Convert the gameItems to List<Map<String, String>> for the CarouselScreen
-    List<Map<String, String>> carouselItems =
-        gameProvider.gameItems.map((game) {
-      return {
-        'title': game.title,
-        'prize': game.prize,
-        'players': game.players,
-        'entryFee': game.entryFee,
-        'color': game.color,
-      };
-    }).toList();
-
-    return SafeArea(
-      child: Scaffold(
-        backgroundColor: Colors.grey[100],
-        body: Column(
-          children: [
-            // Header Section
-            // Add your header widget here (like HeaderSection)
-            Expanded(
-              child: CarouselScreen(
-                carouselItems: carouselItems,
-                // Pass the correct data to CarouselScreen
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  _PlayWithFriendState createState() => _PlayWithFriendState();
 }
-*/
-import 'package:flutter/material.dart';
 
-class PlayWithOnlineFriendsScreen extends StatelessWidget {
-  const PlayWithOnlineFriendsScreen({super.key});
+class _PlayWithFriendState extends State<PlayWithFriend> {
+  late IO.Socket socket;
+  bool _waiting = false;
+  String _roomId = '';
+  final int entryFee = 100;
+
+  @override
+  void initState() {
+    super.initState();
+    socket = IO.io(
+      'http://192.168.0.107:3000',
+      IO.OptionBuilder()
+          .setTransports(['websocket'])
+          .disableAutoConnect()
+          .enableForceNew()
+          .build(),
+    )..connect();
+
+    socket.on('connect', (_) => print('Socket connected'));
+
+    socket.on('start_game', (data) {
+      final room = data['roomId'] ?? _roomId;
+      final game = DotsAndBoxesGame(
+        socket: socket,
+        roomId: room,
+        onUpdateUI: () => setState(() {}),
+        isMultiplayerMode: true,
+        isComputerMode: false,
+        isPassAndPlayMode: false,
+        context: context,
+      );
+
+      /// yha baki he edit krna iss me
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => SharedGameScreen(
+            game: game,
+            showFloatingMenu: true,
+            isGradientBackground: false,
+          ),
+        ),
+      );
+    });
+
+    socket.on('error', (msg) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      setState(() => _waiting = false);
+    });
+  }
+
+  void _createRoom() {
+    final code = DateTime.now().millisecondsSinceEpoch.toString().substring(7);
+    socket.emit('join_room', code);
+    setState(() {
+      _waiting = true;
+      _roomId = code;
+    });
+  }
+
+  void _joinRoom(String code) {
+    socket.emit('join_room', code);
+    setState(() {
+      _waiting = true;
+      _roomId = code;
+    });
+  }
+
+  void _cancel() {
+    socket.emit('leave_room', _roomId);
+    setState(() => _waiting = false);
+  }
+
+  void _share() {
+    // TODO: Implement sharing, e.g., using share_plus package
+    print('Share this code: $_roomId');
+  }
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(
-        child: Text('Play With Online Friends Screen'),
-      ),
-    );
+    return _waiting
+        ? WaitingScreenUI(
+            roomId: _roomId,
+            entryFee: entryFee,
+            onShare: _share,
+            onCancel: _cancel,
+          )
+        : CreateJoinRoomScreen(
+            onCreate: (_) => _createRoom(),
+            onJoin: _joinRoom,
+          );
+  }
+
+  @override
+  void dispose() {
+    socket.dispose();
+    super.dispose();
   }
 }
