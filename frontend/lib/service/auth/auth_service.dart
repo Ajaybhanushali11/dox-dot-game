@@ -10,7 +10,7 @@ import '../../provider/player_provider.dart';
 
 class AuthService {
   final String baseUrl =
-      'http://192.168.0.102:3000'; //'http://192.168.0.222:3000';// change local host this and server.js
+      'http://192.168.0.103:3000'; //'http://192.168.0.222:3000';// change local host this and server.js
   /*final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: ['email', 'profile'],
     serverClientId:

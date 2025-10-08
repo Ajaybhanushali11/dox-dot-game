@@ -257,6 +257,83 @@ app.post("/register", async (req, res) => {
     res.status(500).json({ message: "Server error", error: error.message });
   }
 });
+
+//new code add 10/8
+// server.js (ADDITION: Game Logic Functions)
+
+const GRID_SIZE = 5; // Must match Dart's gridSize
+const SPACING = 100; // Must match Dart's spacing
+const TOLERANCE = 0.001; // For safe float comparison
+
+// Helper: Safely check if a line exists (essential for float accuracy)
+function isLineDrawn(roomLines, p1, p2) {
+  return roomLines.some((line) => {
+    const coordsEqual = (c1, c2) => Math.abs(c1 - c2) < TOLERANCE;
+
+    // Check p1-p2 (Forward)
+    const matchForward =
+      coordsEqual(line.from.x, p1.x) &&
+      coordsEqual(line.from.y, p1.y) &&
+      coordsEqual(line.to.x, p2.x) &&
+      coordsEqual(line.to.y, p2.y);
+
+    // Check p2-p1 (Reverse)
+    const matchReverse =
+      coordsEqual(line.from.x, p2.x) &&
+      coordsEqual(line.from.y, p2.y) &&
+      coordsEqual(line.to.x, p1.x) &&
+      coordsEqual(line.to.y, p1.y);
+
+    return matchForward || matchReverse;
+  });
+}
+
+// The core box completion checker (REPLACE the existing placeholder function)
+/*function checkForBoxCompletion(room, move) {
+  let newBoxCompleted = false;
+  const allLines = room.lines;
+  const playerId = move.playerId;
+
+  // Initialize completedBoxes tracker
+  if (!room.completedBoxes) {
+    room.completedBoxes = [];
+  }
+
+  for (let i = 0; i < GRID_SIZE - 1; i++) {
+    for (let j = 0; j < GRID_SIZE - 1; j++) {
+      const cornerX = i * SPACING;
+      const cornerY = j * SPACING;
+
+      const boxIdentifier = `${cornerX},${cornerY}`;
+
+      // Check if this box has already been scored
+      if (room.completedBoxes.includes(boxIdentifier)) {
+        continue;
+      }
+
+      // Define the 4 corner points
+      const topLeft = { x: cornerX, y: cornerY };
+      const topRight = { x: cornerX + SPACING, y: cornerY };
+      const bottomLeft = { x: cornerX, y: cornerY + SPACING };
+      const bottomRight = { x: cornerX + SPACING, y: cornerY + SPACING };
+
+      // Check if all four sides are drawn
+      const side1 = isLineDrawn(allLines, topLeft, topRight);
+      const side2 = isLineDrawn(allLines, topRight, bottomRight);
+      const side3 = isLineDrawn(allLines, bottomRight, bottomLeft);
+      const side4 = isLineDrawn(allLines, bottomLeft, topLeft);
+
+      if (side1 && side2 && side3 && side4) {
+        // Box is completed!
+        room.scores[playerId] = (room.scores[playerId] || 0) + 1; // Update score
+        room.completedBoxes.push(boxIdentifier); // Mark as scored
+        newBoxCompleted = true;
+      }
+    }
+  }
+
+  return newBoxCompleted;
+} // new code add 10/8
 // this code is older but it works
 //23/9
 
@@ -285,84 +362,86 @@ io.on("connection", (socket) => {
     }
   });
 
-  // Matchmaking system
-  socket.on("join_match", () => {
-    console.log("join_match called by:", socket.id);
+  // server.js (Inside io.on("connection", ...) - REPLACE the existing socket.on("join_match", ...))
+  // server.js (Inside io.on("connection", ...) - REPLACE the existing join_match)
+
+  socket.on("join_match", (data) => {
+    // ... (ID extraction and room creation logic remains the same) ...
+    const localUserId = data?.userId || socket.id;
+    socket.userData = { userId: localUserId };
+
+    console.log("Matchmaking attempt: User ID:", localUserId);
 
     if (waiting.length > 0) {
-      const peer = waiting.shift();
-      const roomId = `room-${socket.id}-${peer.id}`;
+      const peerSocket = waiting.shift();
+      const peerUserId = peerSocket.userData?.userId || peerSocket.id;
+
+      const roomId = `room-${localUserId}-${peerUserId}`;
 
       rooms[roomId] = {
-        players: [socket.id, peer.id],
-        currentPlayer: socket.id,
+        players: [localUserId, peerUserId],
+        currentPlayer: localUserId, // Player 1 (The Joiner) starts the game
         lines: [],
-        scores: { [socket.id]: 0, [peer.id]: 0 },
+        scores: { [localUserId]: 0, [peerUserId]: 0 },
+        completedBoxes: [],
         createdAt: Date.now(),
       };
 
       socket.join(roomId);
-      peer.join(roomId);
+      peerSocket.join(roomId);
 
+      // 1. Send Start Game message
       io.to(roomId).emit("start_game", {
         roomId,
         opponent: {
-          id: peer.id,
-          username: `P-${peer.id.slice(0, 4)}`,
+          id: peerUserId,
+          username:
+            peerSocket.userData?.username || `P-${peerUserId.slice(0, 4)}`,
         },
       });
+
+      // 2. ✅ CRITICAL ADDITION: Immediately broadcast the starting turn
+      io.to(roomId).emit("turn_update", {
+        currentPlayer: rooms[roomId].currentPlayer, // Broadcasts the starting player (localUserId)
+      });
     } else {
+      socket.userData = { userId: localUserId };
       waiting.push(socket);
       socket.emit("waiting");
     }
   });
-
-  // Add this new, correct function
+  // server.js (Inside io.on("connection", ...) - REPLACE the existing socket.on("make_move", ...))
+  //10/8
   socket.on("make_move", ({ roomId, move }) => {
-    const room = rooms[roomId];
+    const room = rooms[roomId]; // Step 1: Validate the player's turn.
 
-    // Step 1: Validate the player's turn.
     if (!room || room.currentPlayer !== move.playerId) {
-      return socket.emit("invalid_turn", {
-        currentPlayer: room.currentPlayer,
-      });
-    }
+      return socket.emit("move_error", { error: "It is not your turn" });
+    } // Step 2: Validate the line to prevent duplicates (using robust helper).
 
-    // Step 2: Validate the line to prevent duplicates.
-    const isDuplicate = room.lines.some(
-      (line) =>
-        (line.from.x === move.from.x &&
-          line.from.y === move.from.y &&
-          line.to.x === move.to.x &&
-          line.to.y === move.to.y) ||
-        (line.from.x === move.to.x &&
-          line.from.y === move.to.y &&
-          line.to.x === move.from.x &&
-          line.to.y === move.from.y)
-    );
+    const isDuplicate = isLineDrawn(room.lines, move.from, move.to);
     if (isDuplicate) {
       return socket.emit("move_error", { error: "Line already drawn" });
-    }
+    } // Step 3: If the move is valid, update the server's state.
 
-    // Step 3: If the move is valid, update the server's state.
-    room.lines.push(move);
-    const boxCompleted = checkForBoxCompletion(room, move);
+    room.lines.push(move); // Server runs the game logic and updates room.scores internally
+    const boxCompleted = checkForBoxCompletion(room, move); // Step 4: Broadcast the move to all players in the room.
 
-    // Step 4: Broadcast the move to all players in the room.
     io.to(roomId).emit("receive_move", {
       move: move,
       playerId: move.playerId,
       boxCompleted: boxCompleted,
-    });
+      scores: room.scores, // Send updated scores
+    }); // Step 5: If no box was completed, change the turn.
 
-    // Step 5: If no box was completed, change the turn.
     if (!boxCompleted) {
-      room.currentPlayer = room.players.find((id) => id !== move.playerId);
+      const nextPlayerId = room.players.find((id) => id !== move.playerId);
+      room.currentPlayer = nextPlayerId; // CRITICAL: Send turn update to tell clients whose turn it is now.
       io.to(roomId).emit("turn_update", {
         currentPlayer: room.currentPlayer,
       });
     }
-  });
+  }); //10/8
   // Game completion
   socket.on(
     "game_over",
@@ -438,12 +517,95 @@ io.on("connection", (socket) => {
 //23/9
 //uper code is working
 // ... existing imports and code ...
-
+/*
 // Helper function to check box completion
 function checkForBoxCompletion(room, move) {
   // Implement your box completion logic here
   // Return true if box was completed
   return false;
+}
+*/ //*/
+// line mismatch ka issu he
+//uper vale code me// server.js (REPLACE the existing checkForBoxCompletion function)
+
+function checkForBoxCompletion(room, move) {
+  let newBoxCompleted = false;
+  const allLines = room.lines;
+  const playerId = move.playerId;
+
+  // We rely on the fact that isLineDrawn uses TOLERANCE.
+  if (!room.completedBoxes) {
+    room.completedBoxes = [];
+  }
+
+  // 💡 Iterate over all drawn lines (current and previous) to check for box closures.
+  // This is more robust than iterating over theoretical grid points.
+  for (const line of allLines) {
+    const start = line.start;
+    const end = line.end;
+
+    // Determine the line type (with tolerance)
+    const isHorizontal = Math.abs(start.y - end.y) < TOLERANCE;
+    const isVertical = Math.abs(start.x - end.x) < TOLERANCE;
+
+    // Ensure we check two potential boxes for every line: one on the left/above, one on the right/below.
+
+    // ===================================
+    // 1. Check for Boxes formed by this line
+    // ===================================
+
+    if (isHorizontal) {
+      // Check Box BELOW the line (Top edge)
+      const topLeft = { x: Math.min(start.x, end.x), y: start.y };
+      const bottomRight = { x: Math.max(start.x, end.x), y: start.y + SPACING };
+
+      const boxIdentifier = `${topLeft.x},${topLeft.y}`;
+
+      if (!room.completedBoxes.includes(boxIdentifier)) {
+        const topRight = { x: bottomRight.x, y: topLeft.y };
+        const bottomLeft = { x: topLeft.x, y: bottomRight.y };
+
+        const side2 = isLineDrawn(allLines, topRight, bottomRight); // Right side
+        const side3 = isLineDrawn(allLines, bottomRight, bottomLeft); // Bottom side
+        const side4 = isLineDrawn(allLines, bottomLeft, topLeft); // Left side
+
+        if (side2 && side3 && side4) {
+          room.scores[playerId] = (room.scores[playerId] || 0) + 1;
+          room.completedBoxes.push(boxIdentifier);
+          newBoxCompleted = true;
+        }
+      }
+
+      // (Optional: Add logic to check box ABOVE if needed, but often unnecessary complexity)
+    }
+
+    if (isVertical) {
+      // Check Box TO THE RIGHT of the line (Left edge)
+      const topLeft = { x: start.x, y: Math.min(start.y, end.y) };
+      const bottomRight = { x: start.x + SPACING, y: Math.max(start.y, end.y) };
+
+      const boxIdentifier = `${topLeft.x},${topLeft.y}`;
+
+      if (!room.completedBoxes.includes(boxIdentifier)) {
+        const topRight = { x: bottomRight.x, y: topLeft.y };
+        const bottomLeft = { x: topLeft.x, y: bottomRight.y };
+
+        const side1 = isLineDrawn(allLines, topLeft, topRight); // Top side
+        const side2 = isLineDrawn(allLines, topRight, bottomRight); // Right side
+        const side4 = isLineDrawn(allLines, bottomLeft, topLeft); // Left side (already exists)
+
+        if (side1 && side2 && side4) {
+          room.scores[playerId] = (room.scores[playerId] || 0) + 1;
+          room.completedBoxes.push(boxIdentifier);
+          newBoxCompleted = true;
+        }
+      }
+
+      // (Optional: Add logic to check box TO THE LEFT if needed)
+    }
+  }
+
+  return newBoxCompleted;
 }
 
 app.use("/api/games", gameRoutes);

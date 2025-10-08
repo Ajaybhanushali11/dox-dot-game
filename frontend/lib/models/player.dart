@@ -78,7 +78,9 @@ class Player {
       totalScore: json['totalScore'],
       gamesPlayed: json['gamesPlayed'],
     );
-  }*/factory Player.fromJson(Map<String, dynamic> json) {
+  }*/
+  /*//10/8
+  factory Player.fromJson(Map<String, dynamic> json) {
   return Player(
     id: json['_id'] ?? '',
     username: json['username'] ?? 'Guest',
@@ -94,7 +96,34 @@ class Player {
     gamesPlayed: json['gamesPlayed'] ?? 0,
   );
 }
+*/ // Player class (REPLACE the existing factory Player.fromJson block)
 
+  factory Player.fromJson(Map<String, dynamic> json) {
+    // CRITICAL FIX: Try to get 'id' first (from socket payload), then fallback to '_id' (from MongoDB/Login)
+    final String playerId =
+        (json['id'] as String?) ?? // Try permanent/socket ID field
+            (json['_id'] as String?) ?? // Try MongoDB's default ID field
+            'guest'; // Fallback
+
+    return Player(
+      id: playerId,
+
+      // ✅ FIX: opponent object mein baaki fields missing hote hain,
+      // isliye hum unhe safe defaults de rahe hain.
+      username: json['username'] ?? 'Guest',
+      profileImage: json['profileImage'] ?? 'assets/images/default_avatar.png',
+      coins: json['coins'] ?? 0,
+      diamonds: json['diamonds'] ?? 0,
+      wins: json['wins'] ?? 0,
+      losses: json['losses'] ?? 0,
+      // Ensure averageScore is parsed to double correctly
+      averageScore: (json['averageScore'] as num? ?? 0).toDouble(),
+      level: json['level'] ?? 1,
+      xp: json['xp'] ?? 0,
+      totalScore: json['totalScore'] ?? 0,
+      gamesPlayed: json['gamesPlayed'] ?? 0,
+    );
+  }
 
   Map<String, dynamic> toJson() {
     return {

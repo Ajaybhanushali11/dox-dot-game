@@ -48,7 +48,10 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
   String? _opponentId;
 
-  bool isLocalPlayerTurn = true;
+  //bool isLocalPlayerTurn = true;
+  // ❌ OLD: bool isLocalPlayerTurn = true;
+// ✅ NEW FIX: Assume it's NOT our turn until the server says so.
+  bool isLocalPlayerTurn = false;
 
   DotsAndBoxesGame({
     required this.onUpdateUI,
@@ -608,8 +611,57 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   }
 
 // Initialize socket connection before multiplayer setup
+// DotsAndBoxesGame.dart (REPLACE the entire _setupMultiplayer method)
 
   void _setupMultiplayer() {
+    // 1. Critical Check: Ensure essential data and player objects are present
+    if (socket == null ||
+        roomId == null ||
+        roomId!.isEmpty ||
+        player1 == null ||
+        player2 == null) {
+      // We require player1 and player2 objects which contain the necessary IDs.
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              "Game room not properly initialized or player data missing!")));
+      return;
+    }
+
+    // 2. CRITICAL FIX: Set Local and Opponent IDs directly from the instance variables.
+    // player1 and player2 were passed from _PlayWithMultiplayerState and contain the correct IDs.
+    _localPlayerId = player1!.id;
+    _opponentId = player2!
+        .id; // ✅ This uses the opponent ID which should now be non-null.
+
+    // Add this simple connection check
+    if (!socket!.connected) {
+      socket!.connect();
+    }
+
+    print('🔁 Multiplayer setup: local=$_localPlayerId, opp=$_opponentId');
+
+    // Initialize socket listeners
+    _initializeSocketListeners();
+
+    // Request server to determine starting player (This uses the correct IDs now)
+    socket!.emit('request_starting_player', {
+      'roomId': roomId,
+      'playerIds': [_localPlayerId, _opponentId],
+    });
+
+    socket!.on('move_rejected', (data) {
+      // ... (existing move_rejected logic) ...
+      if (lines.isNotEmpty &&
+          lines.last.start.x == data['from']['x'] &&
+          lines.last.start.y == data['from']['y']) {
+        lines.removeLast();
+        onUpdateUI();
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Invalid move: ${data['reason']}")));
+    });
+  }
+  /* void _setupMultiplayer() {
     // Add this at the start
 
     // ये नया कोड ADD करो
@@ -661,7 +713,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
           SnackBar(content: Text("Invalid move: ${data['reason']}")));
     });
   }
-
+*/ //10/8
 /*  void _initializeSocketListeners() {
 
     print('📡 Setting up socket listeners');
@@ -1740,6 +1792,12 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
       return;
 
     }*/ // Improved multiplayer turn check
+    // 💡 ADDED: Multiplayer turn check - if it's not your turn, stop immediately.
+    if (isMultiplayerMode && !isLocalPlayerTurn) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text("Wait for your turn!")));
+      return;
+    } //10/8
 
     // Check socket connection
     if (isMultiplayerMode && !socket!.connected) {
@@ -1761,6 +1819,16 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     if (nearestLine == null || lineExists(nearestLine.start, nearestLine.end)) {
       return;
     }
+
+    if (isMultiplayerMode) {
+      // ✅ CRITICAL CHANGE: Only send the request. The server adds the line.
+      handleMultiplayerMove(nearestLine);
+
+      // 💡 OPTIONAL: You can add a temporary, semi-transparent line here for
+      // responsiveness, but ensure you remove it if the server sends 'move_error'.
+
+      return; // Stop execution here and wait for server response!
+    } //10/8
 
     // Add line immediately for responsiveness
 
@@ -1785,7 +1853,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     }
 
     if (isMultiplayerMode) {
-      handleMultiplayerMove(nearestLine, boxCompleted);
+      handleMultiplayerMove(nearestLine);
     } else if (!boxCompleted) {
       togglePlayerTurn();
     }
@@ -1829,7 +1897,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
 // --- Corrected _handleMultiplayerMove method ---
 
-  void handleMultiplayerMove(Line line, bool boxCompleted) {
+  void handleMultiplayerMove(Line line) {
     // 1. Validate it's our turn before sending
 
     if (!isLocalPlayerTurn) {
@@ -1847,7 +1915,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         'to': {'x': line.end.x, 'y': line.end.y},
         'playerId': _localPlayerId,
       },
-      'boxCompleted': boxCompleted,
+      //'boxCompleted': boxCompleted,
     };
 
 // 3. Send to server
