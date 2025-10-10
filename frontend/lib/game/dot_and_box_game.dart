@@ -122,6 +122,10 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
   int scoreComputer = 0;
 
+  // 🛑 CRITICAL FIX: Add offsetX and offsetY as class members
+  double offsetX = 0.0;
+  double offsetY = 0.0;
+
   ValueNotifier<int> scoreNotifier = ValueNotifier<int>(0); // Add this
 
 // DotsAndBoxesGame me add kro
@@ -147,270 +151,6 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     return Offset(vector.x, vector.y);
   }
 
-/* void handleTap(Offset position) {
-
-    if (!isGameActive) return;
-
-
-
-    // Add this multiplayer-specific check
-
-    if (isMultiplayerMode) {
-
-      if (!socket!.connected) {
-
-        ScaffoldMessenger.of(context)
-
-            .showSnackBar(SnackBar(content: Text("Connecting to server...")));
-
-        return;
-
-      }
-
-      if (!isLocalPlayerTurn) {
-
-        ScaffoldMessenger.of(context)
-
-            .showSnackBar(SnackBar(content: Text("Wait for your turn!")));
-
-        return;
-
-      }
-
-    }
-
-
-
-    final tappedDot = findClosestDot(position);
-
-    if (tappedDot == null) return;
-
-
-
-    if (selectedDot == null) {
-
-      selectedDot = tappedDot;
-
-      onUpdateUI(); // Visual feedback
-
-      return;
-
-    }
-
-
-
-    final start = offsetToVector2(selectedDot!);
-
-    final end = offsetToVector2(tappedDot);
-
-
-
-    if (isValidLine(start, end) && !lineExists(start, end)) {
-
-      // Changed this section for multiplayer compatibility
-
-      final newLine = Line(
-
-        start: start,
-
-        end: end,
-
-        color: isMultiplayerMode
-
-            ? localLineColor
-
-            : (isLocalPlayerTurn ? Colors.green : Colors.red),
-
-      );
-
-
-
-      lines.add(newLine); // Immediate local feedback
-
-
-
-      bool boxCompleted = checkForCompletedBoxes(isMultiplayerMode
-
-          ? "P1"
-
-          : (isComputerMode
-
-              ? (isLocalPlayerTurn ? "P" : "C")
-
-              : (isLocalPlayerTurn ? "P1" : "P2")));
-
-
-
-      if (isMultiplayerMode) {
-
-        // Only emit move after local validation
-
-        socket!.emit('make_move', {
-
-          'roomId': roomId,
-
-          'move': {
-
-            'from': {'x': start.x, 'y': start.y},
-
-            'to': {'x': end.x, 'y': end.y},
-
-            'playerId': _localPlayerId,
-
-          },
-
-          'boxCompleted': boxCompleted,
-
-        });
-
-
-
-        if (!boxCompleted) {
-
-          isLocalPlayerTurn = false;
-
-          turnMessage = "Opponent's turn";
-
-        }
-
-      } else if (!boxCompleted) {
-
-        togglePlayerTurn(); // Original logic for other modes
-
-      }
-
-
-
-      AudioHelper.playLineTapSound(isLocalPlayerTurn);
-
-      onUpdateUI();
-
-    }
-
-
-
-    selectedDot = null;
-
-  }
-
-*/
-
-/*void handleTap(Offset position) {
-
-    if (!isGameActive) return;
-
-    if (isMultiplayerMode && !_isLocalPlayerTurn) {
-
-      ScaffoldMessenger.of(context)
-
-          .showSnackBar(SnackBar(content: Text("Wait for your turn!")));
-
-      return;
-
-    }
-
-    final tapped = findClosestDot(position);
-
-    if (tapped == null) return;
-
-    if (selectedDot == null) {
-
-      selectedDot = tapped;
-
-    } else {
-
-      final start = offsetToVector2(selectedDot!);
-
-      final end = offsetToVector2(tapped);
-
-      if (isValidLine(start, end) && !lineExists(start, end)) {
-
-        if (isMultiplayerMode) {
-
-          _handleMultiplayerMove(start, end);
-
-        } else if (isComputerMode) {
-
-          _handleComputerTurn(start, end);
-
-        } else if (isPassAndPlayMode) {
-
-          _handlePassAndPlayTurn(start, end);
-
-        }
-
-      }
-
-      selectedDot = null;
-
-    }
-
-  }
-
-*/
-
-/*void handleTap(Offset position) {
-
-    if (!isGameActive) return;
-
-    final tappedDot = findClosestDot(position);
-
-
-
-    if (tappedDot != null) {
-
-      if (selectedDot == null) {
-
-        selectedDot = tappedDot;
-
-      } else {
-
-        if (isValidLine(
-
-            offsetToVector2(selectedDot!), offsetToVector2(tappedDot))) {
-
-          addLine(selectedDot!, tappedDot);
-
-
-
-          /*  if (onTutorialLineDrawn != null) {
-
-            onTutorialLineDrawn!();
-
-            // 🔽 Move to next hand guide position if tutorialDotPairs exists
-
-            if (tutorialDotPairs.length >= 2 &&
-
-                Offset(selectedDot!.dx, selectedDot!.dy) ==
-
-                    tutorialDotPairs[0] &&
-
-                Offset(tappedDot.dx, tappedDot.dy) == tutorialDotPairs[1]) {
-
-             
-
-              // Hide or move hand after successful tutorial step
-
-              handPosition = null; // Or update to next step if multi-step
-
-            }
-
-          }*/
-
-        }
-
-
-
-        selectedDot = null;
-
-      }
-
-    }
-
-  }
-
-  */
-
   Offset? findClosestDot(Offset position) {
     const double threshold = 25.0;
 
@@ -422,66 +162,6 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
     return null;
   }
-
-//
-
-//
-
-// ye nicher vala code he jisme hmne alldots deawline lka use kiya he but dublication ke karan me use commnet kr rhs h u
-
-/*// Closest dot dhoondhne ke liye
-
-  Offset? findClosestDot(Offset position) {
-
-    const double threshold = 25.0;
-
-
-
-    for (final dot in allDots) {
-
-      if ((dot - position).distance <= threshold) {
-
-        return dot;
-
-      }
-
-    }
-
-
-
-    return null;
-
-  }
-
-*/
-
-// Line add karo
-/*void addLine(Offset start, Offset end) {
-  drawnLines.add([
-    Offset(start.dx, start.dy),
-    Offset(end.dx, end.dy),
-
-    ]);
-
-    //  String currentPlayer=isPlayer1Turn?"P1":"P2";
-
-    print(" Turn: ${isPlayer1Turn ? "Player 1" : "Player 2 or Computer"}");
-
-
-
-    AudioHelper.playLineTapSound(isPlayer1Turn);
-
-    // Safely invoke the function only if it's not null
-
-    // onTutorialLineDrawn?.call();
-
-
-
-    // Yahan ham chahe to UI refresh ya score update bhi kar sakta hai
-
-  }
-
-*/
 
   void addLine(Offset start, Offset end) {
     if (!isGameActive || (isMultiplayerMode && !isLocalPlayerTurn)) return;
@@ -661,434 +341,6 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
           SnackBar(content: Text("Invalid move: ${data['reason']}")));
     });
   }
-  /* void _setupMultiplayer() {
-    // Add this at the start
-
-    // ये नया कोड ADD करो
-
-    if (socket == null || roomId == null || roomId!.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Game room not properly initialized!")));
-
-      return;
-    }
-
-    final provider = Provider.of<PlayerProvider>(context, listen: false);
-
-    _localPlayerId = provider.currentPlayer?.id;
-    _opponentId = provider.opponentPlayer?.id;
-
-    // Add this simple connection check
-
-    if (!socket!.connected) {
-      socket!.connect();
-    }
-
-    print('🔁 Multiplayer setup: local=$_localPlayerId, opp=$_opponentId');
-// Initialize socket listeners
-
-    _initializeSocketListeners();
-
-// Request server to determine starting player
-
-    socket!.emit('request_starting_player', {
-      'roomId': roomId,
-      'playerIds': [_localPlayerId, _opponentId],
-    });
-
-    // Determine starting player
-
-    //  _isLocalPlayerTurn = _localPlayerId!.compareTo(_opponentId!) < 0;
-
-    socket!.on('move_rejected', (data) {
-      // Remove the last line if server rejects it
-
-      if (lines.isNotEmpty &&
-          lines.last.start.x == data['from']['x'] &&
-          lines.last.start.y == data['from']['y']) {
-        lines.removeLast();
-        onUpdateUI();
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Invalid move: ${data['reason']}")));
-    });
-  }
-*/ //10/8
-/*  void _initializeSocketListeners() {
-
-    print('📡 Setting up socket listeners');
-
- // Connection status
-
-  socket!.on('connect', (_) {
-
-    print('✅ Socket connected');
-
-    turnMessage = _isLocalPlayerTurn ? "Your turn" : "Opponent's turn";
-
-    onUpdateUI();
-
-  });
-
-    // Handle connection errors
-
-    socket!.on('error', (err) {
-
-      print('❌ Socket error: $err');
-
-      turnMessage = "Connection error";
-
-      onUpdateUI();
-
-    });
-
-    // Handle disconnections
-
-    socket!.on('disconnect', (_) {
-
-      print('🔌 Socket disconnected');
-
-      turnMessage = "Reconnecting...";
-
-      onUpdateUI();
-
-      _reconnectSocket();
-
-    });
-
-
-
-    // Handle incoming moves with proper state locking
-
-    socket!.on('receive_move', (data) {
-
-      if (!isGameActive) return;
-
-
-
-      final move = data['move'];
-
-      final boxCompleted = data['boxCompleted'] ?? false;
-
-
-
-      // Just modify the state directly
-
-      lines.add(Line(
-
-        start: Vector2(move['from']['x'], move['from']['y']),
-
-        end: Vector2(move['to']['x'], move['to']['y']),
-
-        color: _opponentLineColor,
-
-      ));
-
-
-
-      if (!boxCompleted) {
-
-        _isLocalPlayerTurn = true;
-
-        turnMessage = "Your turn";
-
-      }
-
-
-
-      // Flame will automatically re-render
-
-      onUpdateUI(); // If you have custom UI updates
-
-    });
-
-
-
-    // Enhanced turn update handling
-
-    socket!.on('turn_update', (data) {
-
-      _isLocalPlayerTurn = data['currentPlayer'] == _localPlayerId;
-
-      turnMessage = _isLocalPlayerTurn ? "Your turn" : "Opponent's turn";
-
-      onUpdateUI();
-
-    });
-
-
-
-    // Add game state synchronization
-
-    socket!.on('game_state', (data) {
-
-      lines = (data['lines'] as List)
-
-          .map((l) => Line(
-
-                start: Vector2(l['from']['x'], l['from']['y']),
-
-                end: Vector2(l['to']['x'], l['to']['y']),
-
-                color: l['playerId'] == _localPlayerId
-
-                    ? _localLineColor
-
-                    : _opponentLineColor,
-
-              ))
-
-          .toList();
-
-      onUpdateUI();
-
-    });
-
-  }
-
-*/
-
-//ye niche vala code use krna ham is me alag kiye the initializesocket ko initializesocketlistner me dal ke combine kr diya he
-
-  /* void _initializeSocketListeners() {
-
-    print('📡 Socket listeners being set up');
-
-
-
-    socket!.on('move_acknowledged', (data) {
-
-      if (data['valid'] == false) {
-
-        // Revert invalid move
-
-        lines.removeLast();
-
-        _isLocalPlayerTurn = true;
-
-        turnMessage = "Invalid move - try again";
-
-        onUpdateUI();
-
-        return;
-
-      }
-
-
-
-      // Only update turn if no box was completed
-
-      if (!data['completedBox']) {
-
-        _isLocalPlayerTurn = false;
-
-        turnMessage = "Opponent's turn";
-
-      }
-
-
-
-      onUpdateUI();
-
-    });
-
-    // Handle incoming moves
-
-    socket!.on('receive_move', (data) {
-
-      print('⬅️ Received receive_move: $data');
-
-      print('🔁 BEFORE adding, lines.count = ${lines.length}');
-
-
-
-      final move = data['move'];
-
-      lines.add(Line(
-
-        start: Vector2(move['from']['x'], move['from']['y']),
-
-        end: Vector2(move['to']['x'], move['to']['y']),
-
-        color: _opponentLineColor,
-
-      ));
-
-      print("    After add: lines.length = ${lines.length}");
-
-
-
-      _isLocalPlayerTurn = true;
-
-
-
-      turnMessage = "Your turn!";
-
-      onUpdateUI();
-
-
-
-      // checkForCompletedBoxes(_isLocalPlayerTurn ? 'P1' : 'P2');
-
-      //checkGameOver();
-
-    });
-
-
-
-    // Handle turn updates
-
-    socket!.on('turn_update', (data) {
-
-      _isLocalPlayerTurn = data['currentPlayer'] == _localPlayerId;
-
-      turnMessage = _isLocalPlayerTurn ? "Your turn!" : "Opponent's turn!";
-
-      onUpdateUI();
-
-    });
-
-
-
-    // Handle disconnections
-
-    socket!.onDisconnect((_) {
-
-      turnMessage = "Opponent disconnected!";
-
-      isGameActive = false;
-
-      onUpdateUI();
-
-    });
-
-  }
-
-*/
-
-//7/14
-
-  //bhai niche vale code me turning ka issow he multiplayer me to dhyan se
-
-//
-
-/*
-
-  @override
-
- Future<void> onLoad() async {
-
-    super.onLoad();
-
-    initializeGame();
-
-    initializePlayersFromProvider();
-
-
-
-    if (isMultiplayerMode) {
-
-      _setupMultiplayer();
-
-      // initializeSocket();
-
-    }
-
-    // ✅ RoomId already available via class property
-
-    overlays.add("scoreOverlay"); //SCore Ui enable krna
-
-    //  AudioManager.startBackgroundMusic(); //  Background music start
-
-//ye back ke liye he
-
-  }
-
-
-
-  void _setupMultiplayer() {
-
-    final provider = Provider.of<PlayerProvider>(context, listen: false);
-
-    _localPlayerId = provider.currentPlayer?.id;
-
-    _opponentId = provider.opponentPlayer?.id;
-
-
-
-
-
-    // Simple way to determine who starts first
-
-    _isLocalPlayerTurn = _localPlayerId!.compareTo(_opponentId!) < 0;
-
-    socket!.on('receive_move', (data) {
-
-      final move = data['move'];
-
-      lines.add(Line(
-
-        start: vmath.Vector2(move['from']['x'], move['from']['y']),
-
-        end: vmath.Vector2(move['to']['x'], move['to']['y']),
-
-        color: _opponentLineColor, // ensure this is used
-
-      ));
-
-      _isLocalPlayerTurn = true;
-
-      onUpdateUI();
-
-    });
-
-
-
-    socket!.on('turn_update', (data) {
-
-      _isLocalPlayerTurn = data['currentPlayer'] == _localPlayerId;
-
-      onUpdateUI();
-
-    });
-
-  }
-
-  /*socket!.on('receive_move', (data) {
-
-      final move = data['move'];
-
-      drawnLines.add([
-
-        Offset(move['from']['x'], move['from']['y']),
-
-        Offset(move['to']['x'], move['to']['y']),
-
-      ]);
-
-      //checkForCompletedBoxes("Opponent");
-
-      _isLocalPlayerTurn = true;
-
-      onUpdateUI();
-
-    });
-
-    socket!.on('turn_update', (data) {
-
-      _isLocalPlayerTurn = data['currentPlayer'] == _localPlayerId;
-
-      onUpdateUI();
-
-    });
-
-  }*/
-
-
-
-  //jab game band hogi tab ye band ho jayega
-
-*/
 
   @override
   void onRemove() {
@@ -1096,89 +348,6 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
     super.onRemove();
   }
-
-/* void initializeSocket() {
-    if (!isMultiplayerMode) return;
-
-    // Listen for opponent moves
-
-    socket?.on('receive_move', (moveData) {
-
-      print('✅ Opponent move received: $moveData');
-
-
-
-      applyOpponentMove(moveData);
-
-      _isLocalPlayerTurn = true;
-
-      turnMessage = "Your turn!";
-
-      onUpdateUI(); // update the UI after applying
-
-    });
-
-
-
-    socket?.on('turn_update', (data) {
-
-      _isLocalPlayerTurn = data['currentPlayer'] == _localPlayerId;
-
-      turnMessage = _isLocalPlayerTurn ? "Your Turn" : "Opponent's Turn";
-
-      onUpdateUI();
-
-    });
-
-    socket?.onDisconnect((_) => print('❌ Disconnected from server'));
-
-  }
-
-*/
-
-/*oid _submitMove(Line line, bool boxCompleted) {
-
-    // Local update first
-
-    lines.add(line);
-
-    onUpdateUI();
-
-
-
-    // Server update
-
-    socket!.emit('make_move', {
-
-      'roomId': roomId,
-
-      'move': {
-
-        'from': {'x': line.start.x, 'y': line.start.y},
-
-        'to': {'x': line.end.x, 'y': line.end.y},
-
-      },
-
-      'playerId': _localPlayerId,
-
-      'completedBox': boxCompleted,
-
-    });
-
-
-
-    if (!boxCompleted) {
-
-      _isLocalPlayerTurn = false;
-
-      turnMessage = "Opponent's turn";
-
-      onUpdateUI();
-
-    }
-
-  }*/
 
   void applyOpponentMove(Map<String, dynamic> moveData) {
     final line = Line(
@@ -1201,52 +370,6 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
       print('Line already exists - ignoring duplicate move');
     }
   }
-
-//
-
-// nicevala code kro use 28/7
-
-/* void applyOpponentMove(Map<String, dynamic> moveData) {
-
-    print('✅ applyOpponentMove called with: $moveData');
-
-
-
-    // Customize this based on how you're representing moves
-
-    final from = moveData['from'];
-
-    final to = moveData['to'];
-
-    print('Coordinates received – from: $from, to: $to');
-
-
-
-    final fromDot = Vector2(from['x'], from['y']);
-
-    final toDot = Vector2(to['x'], to['y']);
-
-
-
-    // Add the line to your list of lines
-
-    lines.add(Line(start: fromDot, end: toDot, color: opponentLineColor));
-
-    print('➕ Line added — total now: ${lines.length}');
-
-
-
-    onUpdateUI();
-
-    // Re-check boxes, switch turn, etc.
-
-    checkForCompletedBoxes("Opponent");
-
-    isMyTurn = true;
-
-  }
-
-*/
 
   void initializeGame() {
     isGameActive = true;
@@ -1291,11 +414,11 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
 */
 
-    double offsetX = (size.x - boardWidth //(gridSize - 1) * spacing
+    offsetX = (size.x - boardWidth //(gridSize - 1) * spacing
 
         ) /
         2; //yha se with hota he left right
-    double offsetY = (size.y - boardHeight //(gridSize - 1) * spacing
+    offsetY = (size.y - boardHeight //(gridSize - 1) * spacing
         ) /
         2; //yha se hight hota he uper niche
 
@@ -1516,136 +639,6 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     }*/
   }
 
-  /*void onTapDown(TapDownInfo info) {
-
- 
-
-    if (isAITurn) return;
-
-    if (!isGameActive) return; //  Tap ignore when game is over
-
-
-
-    if (isMultiplayerMode && !isMyTurn)
-
-      return; // 👈 Only allow if it's your turn
-
-
-
-    final touchPoint = info.eventPosition.global;
-
-    final nearestLine = _findNearestLine(touchPoint);
-
-
-
-    if (nearestLine != null &&
-
-        !lineExists(nearestLine.start, nearestLine.end)) {
-
-      Color lineColor = isPlayer1Turn ? Colors.green : Colors.red;
-
-      lines.add(Line(
-
-        start: nearestLine.start,
-
-        end: nearestLine.end,
-
-        color: lineColor,
-
-      ));
-
-
-
-      bool boxCompleted;
-
-      if (isComputerMode) {
-
-        boxCompleted = checkForCompletedBoxes(isPlayer1Turn ? 'P' : 'C');
-
-      } else {
-
-        boxCompleted = checkForCompletedBoxes(isPlayer1Turn ? 'P1' : 'P2');
-
-      }
-
-
-
-      //  Only play tap sound if box is NOT completed
-
-      if (!boxCompleted) {
-
-        AudioHelper.playLineTapSound(isPlayer1Turn);
-
-      }
-
-
-
-      /* //  Box Complete Sound
-
-      if (boxCompleted) {
-
-        Future.delayed(Duration(milliseconds: 50), () {
-
-          AudioHelper.playBoxCompleteSound(isPlayer1Turn);
-
-        });
-
-      }
-
-*/
-
-      if (isMultiplayerMode && socket != null && roomId != null) {
-
-        socket!.emit("make_move", {
-
-          'roomId': roomId,
-
-          'move': {
-
-            'from': {'x': nearestLine.start.x, 'y': nearestLine.start.y},
-
-            'to': {'x': nearestLine.end.x, 'y': nearestLine.end.y},
-
-          }
-
-        });
-
-
-
-        isMyTurn = false;
-
-      }
-
-
-
-      if (!boxCompleted) {
-
-        togglePlayerTurn();
-
-      }
-
-    }
-
-
-
-    checkGameOver();
-
-  }
-
- */
-
-//
-
-//
-
-// uper vala code main he to use kuch mat kr na
-
-//
-
-//
-
-// Helper to decide tag correctly based on mode
-
   bool handleBoxCompletion() {
     final tag = isComputerMode
         ? (isLocalPlayerTurn ? 'P' : 'C')
@@ -1654,130 +647,6 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
             : (isLocalPlayerTurn ? 'P1' : 'P2')); //paas and paas
     return checkForCompletedBoxes(tag);
   }
-
-/* void onTapDown(TapDownInfo info) {
-
-    if (isAITurn || !isGameActive) return;
-
-    if (isMultiplayerMode && !_isLocalPlayerTurn) {
-
-      print('✋ Ignoring tap—Not your turn');
-
-      return;
-
-    }
-
-
-
-    final tapOffset = info.eventPosition.global;
-
-    final tapPoint = vmath.Vector2(tapOffset.x, tapOffset.y);
-
-    final nearestLine = _findNearestLine(tapPoint);
-
-
-
-    if (nearestLine == null || lineExists(nearestLine.start, nearestLine.end))
-
-      return;
-
-
-
-    lines.add(Line(
-
-      start: nearestLine.start,
-
-      end: nearestLine.end,
-
-      color: isMultiplayerMode
-
-          ? _localLineColor
-
-          : (isPlayer1Turn ? Colors.green : Colors.red),
-
-    ));
-
-
-
-    bool boxCompleted = _handleBoxCompletion();
-
-    if (!boxCompleted) {
-
-      AudioHelper.playLineTapSound(isPlayer1Turn);
-
-    } else {
-
-      // Optional: Add box complete sound here if needed
-
-      AudioHelper.playBoxCompleteSound(isPlayer1Turn || _isLocalPlayerTurn);
-
-    }
-
-
-
-    //  onUpdateUI();
-
-    print('👈 tap detected, nearestLine=$nearestLine');
-
-
-
-    if (isMultiplayerMode) {
-
-      socket!.emit('make_move', {
-
-        'roomId': roomId,
-
-        'move': {
-
-          'from': {'x': nearestLine.start.x, 'y': nearestLine.start.y},
-
-          'to': {'x': nearestLine.end.x, 'y': nearestLine.end.y},
-
-          'playerId': _localPlayerId,
-
-        },
-
-        'boxCompleted': boxCompleted,
-
-      });
-
-      if (!boxCompleted) {
-
-        _isLocalPlayerTurn = false;
-
-        turnMessage = "Opponent's Turn";
-
-        socket!.emit('turn_update', {
-
-          'roomId': roomId,
-
-          'currentPlayer': _opponentId,
-
-        });
-
-      }
-
-    } else {
-
-      if (!boxCompleted) togglePlayerTurn();
-
-    }
-
-
-
-    checkGameOver();
-
-
-
-    onUpdateUI();
-
-  }
-
-*/ ///uper vala code 17/7
-
-//
-
-//
 
 // --- Code to ADD to  ---
   void onTapDown(TapDownInfo info) {
@@ -1905,7 +774,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
           .showSnackBar(SnackBar(content: Text("Wait for your turn!")));
       return;
     }
-
+/*
 // 2. Create the move object
 
     final moveData = {
@@ -1916,6 +785,16 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         'playerId': _localPlayerId,
       },
       //'boxCompleted': boxCompleted,
+    };
+*/
+    final moveData = {
+      'roomId': roomId,
+      'move': {
+// 🛑 CRITICAL FIX: Remove the screen offset (offsetX, offsetY)
+        'from': {'x': line.start.x - offsetX, 'y': line.start.y - offsetY},
+        'to': {'x': line.end.x - offsetX, 'y': line.end.y - offsetY},
+        'playerId': _localPlayerId,
+      },
     };
 
 // 3. Send to server
@@ -1937,7 +816,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 // Add this new, correct function
 
   // --- Corrected _initializeSocketListeners method ---
-
+/*//10/10 nichevala code me hm server ke liye edit kr rhe he  vo witchout server ke sath se but is working
   void _initializeSocketListeners() {
     print('📡 Setting up socket listeners');
 
@@ -1990,51 +869,82 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
           .showSnackBar(SnackBar(content: Text("Error: ${data['error']}")));
     });
   }
-// Add this to your socket initialization
-
-  /*void _initializeSocketListeners() {
-
-    socket!.on('receive_move', (data) {
-
-      // Only process opponent moves
-
-      if (data['playerId'] != _localPlayerId) {
-
-        final line = Line(
-
-          start: Vector2(data['move']['from']['x'], data['move']['from']['y']),
-
-          end: Vector2(data['move']['to']['x'], data['move']['to']['y']),
-
-          color: opponentLineColor,
-
-        );
-
-
-
-        if (!lineExists(line.start, line.end)) {
-
-          lines.add(line);
-
-          if (!data['boxCompleted']) {
-
-            isLocalPlayerTurn = true;
-
-            turnMessage = "Your turn";
-
-          }
-
-          onUpdateUI();
-
-        }
-
-      }
-
-    });
-
-  }
-
 */
+
+//this code is connect in a server to box and scorebord
+// DotsAndBoxesGame.dart (Inside DotsAndBoxesGame class)
+
+  void _initializeSocketListeners() {
+    print('📡 Setting up socket listeners');
+
+    socket!.on('receive_move', (data) {
+      print('⬅️ Received receive_move event: $data');
+      if (!isGameActive) return;
+
+      final moveData = data['move'];
+      final playerId = data['playerId'];
+      final boxCompleted = data['boxCompleted'] ?? false;
+
+      // 🛑 FIX 1: Server से Scores प्राप्त करें
+      final serverScores = Map<String, int>.from(data['scores'] ?? {});
+
+      // 🛑 CRITICAL FIX: Add OFFSET BACK when defining lineStart/lineEnd (1/3)
+      // //10/10
+      final lineStart = vmath.Vector2(
+          moveData['from']['x'] + offsetX, // <--- Add Offset
+          moveData['from']['y'] + offsetY // <--- Add Offset
+          );
+      final lineEnd = vmath.Vector2(
+          moveData['to']['x'] + offsetX, // <--- Add Offset
+          moveData['to']['y'] + offsetY // <--- Add Offset
+          );
+
+      if (lineExists(lineStart, lineEnd)) {
+        print('Line already exists, ignoring duplicate move from server.');
+        return;
+      }
+
+      final line = Line(
+        start: lineStart,
+        end: lineEnd,
+        color:
+            (playerId == _localPlayerId) ? localLineColor : opponentLineColor,
+      );
+      lines.add(line); // Line added here from server response.
+
+      // 🛑 FIX 2A: Score को सर्वर के डेटा से अपडेट करें
+      scorePlayer = serverScores[_localPlayerId] ?? scorePlayer;
+      scoreComputer = serverScores[_opponentId] ?? scoreComputer;
+
+      playerScoreNotifier.value = scorePlayer;
+      computerScoreNotifier.value = scoreComputer;
+
+      // 🛑 FIX 2B: Box Completion को हैंडल करें
+      if (boxCompleted) {
+        // checkForCompletedBoxes को केवल Box UI में 'P1'/'P2' टेक्स्ट डालने के लिए कॉल करें।
+        // स्कोरिंग का काम यह फ़ंक्शन नहीं करेगा (हमने लोकल स्कोरिंग लॉजिक हटा दिया है)।
+        checkForCompletedBoxes(playerId == _localPlayerId ? 'P1' : 'P2');
+        AudioHelper.playBoxCompleteSound(playerId == _localPlayerId);
+      } else {
+        AudioHelper.playLineTapSound(playerId == _localPlayerId);
+      }
+      checkGameOver();
+
+      onUpdateUI();
+    });
+
+    socket!.on('turn_update', (data) {
+      isLocalPlayerTurn = data['currentPlayer'] == _localPlayerId;
+      turnMessage = isLocalPlayerTurn ? "Your Turn" : "Opponent's Turn";
+      onUpdateUI();
+    });
+
+    socket!.on('move_error', (data) {
+      print('❌ Server move error: ${data['error']}');
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text("Error: ${data['error']}")));
+    });
+  }
 
   void reconnectSocket() {
     int retries = 0;
@@ -2058,513 +968,6 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
       }
     });
   }
-
-// Add this reconnection method
-/*void _reconnectSocket() {
-
-    int retries = 0;
-
-    const maxRetries = 5;
-
-    const retryDelay = Duration(seconds: 2);
-
-
-
-    Future.doWhile(() async {
-
-      if (retries >= maxRetries) return false;
-
-
-
-      await Future.delayed(retryDelay);
-
-      try {
-
-        if (!socket!.connected) {
-
-          await socket!.connect();
-
-        }
-
-
-
-        // Rejoin the room
-
-        socket!.emit('rejoin_room', {
-
-          'roomId': roomId,
-
-          'playerId': _localPlayerId,
-
-        });
-
-
-
-        print('✅ Reconnected to server');
-
-        turnMessage = _isLocalPlayerTurn ? "Your turn" : "Opponent's turn";
-
-        onUpdateUI();
-
-        return false; // Stop retrying
-
-      } catch (err) {
-
-        retries++;
-
-        print('🔄 Retry $retries/$maxRetries failed: $err');
-
-        return true; // Continue retrying
-
-      }
-
-    }).then((_) {
-
-      if (retries >= maxRetries) {
-
-        print('❌ Failed to reconnect after $maxRetries attempts');
-
-        turnMessage = "Connection lost";
-
-        onUpdateUI();
-
-      }
-
-    });
-
-  }
-
-*/
-
-  // render method में यही logic रहेगा जितना पहले था
-
-// /// ////
-
-// बाकी सभी methods और socket setup जैसा आपने पहले implement किया
-
-  /* void onTapDown(TapDownInfo info)
-
-    // 1. Basic guards
-
-    if (isAITurn || !isGameActive) return;
-
-
-
-    // For multiplayer, ensure it's your turn
-
-    if (isMultiplayerMode && !_isLocalPlayerTurn) {
-
-      print('✋ Ignoring tap—Not your turn');
-
-      return;
-
-    }
-
-
-
-    // 2. Find nearest valid line
-
-    final tapOffset = info.eventPosition.global;
-
-    final tapPoint = vmath.Vector2(tapOffset.x, tapOffset.y);
-
-    final nearestLine = _findNearestLine(tapPoint);
-
-    if (nearestLine == null || lineExists(nearestLine.start, nearestLine.end))
-
-      return;
-
-
-
-    // 3. Draw locally
-
-    lines.add(
-
-      Line(
-
-        start: nearestLine.start,
-
-        end: nearestLine.end,
-
-        color: isMultiplayerMode
-
-            ? _localLineColor
-
-            : (isPlayer1Turn ? Colors.green : Colors.red),
-
-      ),
-
-    );
-
-
-
-    // Check completion and play sound if needed
-
-    bool boxCompleted;
-
-    if (isComputerMode) {
-
-      boxCompleted = checkForCompletedBoxes(isPlayer1Turn ? 'P' : 'C');
-
-    } else {
-
-      final tag = isMultiplayerMode
-
-          ? (_isLocalPlayerTurn ? 'P1' : 'P2')
-
-          : (isPlayer1Turn ? 'P1' : 'P2');
-
-      boxCompleted = checkForCompletedBoxes(tag);
-
-    }
-
-    if (!boxCompleted) AudioHelper.playLineTapSound(isPlayer1Turn);
-
-
-
-    onUpdateUI();
-
-    print('👈 tap detected, nearestLine=$nearestLine');
-
-
-
-    // 4. Multiplayer actions
-
-    if (isMultiplayerMode) {
-
-      print(
-
-          '➡️ Emitting make_move: room=$roomId, from=${nearestLine.start}, to=${nearestLine.end}');
-
-
-
-      socket!.emit('make_move', {
-
-        'roomId': roomId,
-
-        'move': {
-
-          'from': {'x': nearestLine.start.x, 'y': nearestLine.start.y},
-
-          'to': {'x': nearestLine.end.x, 'y': nearestLine.end.y},
-
-          'playerId': _localPlayerId,
-
-        },
-
-      });
-
-      if (!boxCompleted) {
-
-        print('➡️ Emitting turn_update to opponent $_opponentId');
-
-
-
-        socket!.emit('turn_update', {
-
-          'roomId': roomId,
-
-          'currentPlayer': _opponentId,
-
-        });
-
-
-
-        // Update local turn state
-
-        _isLocalPlayerTurn = false;
-
-        turnMessage = "Opponent's Turn";
-
-        // onUpdateUI();
-
-      }
-
-    } else {
-
-      // 5. Offline / AI / pass-and-play
-
-      if (!boxCompleted) togglePlayerTurn();
-
-    }
-
-
-
-    // 6. Finally, check game over:
-
-    checkGameOver();
-
-  }
-
-*/
-
-//@override
-
-/*void onTapDown(TapDownInfo info) {
-
-    // 1. Ignore taps if AI, game over, or not our turn
-
-    if (isAITurn ||
-
-        !isGameActive ||
-
-        (isMultiplayerMode && !_isLocalPlayerTurn)) {
-
-      return;
-
-    }
-
-
-
-    // 2. Find valid line to draw
-
-    final touch = info.eventPosition.global;
-
-    final nearest = _findNearestLine(vmath.Vector2(touch.x, touch.y));
-
-    if (nearest == null || lineExists(nearest.start, nearest.end)) return;
-
-
-
-    // 3. Add line
-
-    lines.add(Line(
-
-      start: nearest.start,
-
-      end: nearest.end,
-
-      color: isMultiplayerMode
-
-          ? (_isLocalPlayerTurn ? _localLineColor : _opponentLineColor)
-
-          : (isComputerMode
-
-              ? (isPlayer1Turn ? Colors.green : Colors.red)
-
-              : (isPlayer1Turn ? Colors.green : Colors.red)),
-
-    ));
-
-
-
-    bool boxCompleted;
-
-    if (isComputerMode) {
-
-      boxCompleted = checkForCompletedBoxes(isPlayer1Turn ? 'P' : 'C');
-
-    } else {
-
-      boxCompleted = checkForCompletedBoxes(isPlayer1Turn ? 'P1' : 'P2');
-
-    }
-
-
-
-    if (!boxCompleted) AudioHelper.playLineTapSound(isPlayer1Turn);
-
-    onUpdateUI(); // render update
-
-
-
-    // 4. Emit move & pass turn (multiplayer only)
-
-    if (isMultiplayerMode) {
-
-      socket!.emit('make_move', {
-
-        'roomId': roomId,
-
-        'move': {
-
-          'from': {'x': nearest.start.x, 'y': nearest.start.y},
-
-          'to': {'x': nearest.end.x, 'y': nearest.end.y},
-
-          'playerId': _localPlayerId,
-
-        }
-
-      });
-
-      socket!.emit('turn_update', {
-
-        'roomId': roomId,
-
-        'currentPlayer': _opponentId,
-
-      });
-
-
-
-      _isLocalPlayerTurn = false;
-
-      turnMessage = "Opponent's Turn";
-
-    }
-
-
-
-    // 5. Local turn switching (AI or pass-and-play)
-
-    if (!boxCompleted && !isMultiplayerMode) {
-
-      togglePlayerTurn();
-
-    }
-
-
-
-    checkGameOver();
-
-  }
-
-*/
-
-/* void onTapDown(TapDownInfo info) {
-
-    if (isAITurn) return;
-
-    if (!isGameActive) return; //  Tap ignore when game is over
-
-
-
-    if (isMultiplayerMode && !_isLocalPlayerTurn) {
-
-      // !isGameActive ||
-
-      print('✋ Ignoring tap because not my turn');
-
-
-
-      return; // 👈 Only allow if it's your turn
-
-    }
-
-    final touchPoint = info.eventPosition.global;
-
-    final nearestLine = _findNearestLine(touchPoint);
-
-
-
-    if (nearestLine != null &&
-
-        !lineExists(nearestLine.start, nearestLine.end)) {
-
-      //  Color lineColor = isPlayer1Turn ? Colors.green : Colors.red;
-
-      lines.add(Line(
-
-        start: nearestLine.start,
-
-        end: nearestLine.end,
-
-        color: _localLineColor,
-
-        // lineColor,
-
-      ));
-
-      //onUpdateUI(); //7/13
-
-
-
-      bool boxCompleted;
-
-      if (isComputerMode) {
-
-        boxCompleted = checkForCompletedBoxes(isPlayer1Turn ? 'P' : 'C');
-
-      } else {
-
-        boxCompleted = checkForCompletedBoxes(isPlayer1Turn ? 'P1' : 'P2');
-
-      }
-
-
-
-      //  Only play tap sound if box is NOT completed
-
-      if (!boxCompleted) {
-
-        AudioHelper.playLineTapSound(isPlayer1Turn);
-
-      }
-
-
-
-      /* //  Box Complete Sound
-
-      if (boxCompleted) {
-
-        Future.delayed(Duration(milliseconds: 50), () {
-
-          AudioHelper.playBoxCompleteSound(isPlayer1Turn);
-
-        });
-
-      }
-
-
-
-*/
-
-      onUpdateUI();
-
-
-
-      //  if (isMultiplayerMode && socket != null && roomId != null) {
-
-      if (isMultiplayerMode) {
-
-        socket!.emit("make_move", {
-
-          'roomId': roomId,
-
-          'move': {
-
-            'from': {'x': nearestLine.start.x, 'y': nearestLine.start.y},
-
-            'to': {'x': nearestLine.end.x, 'y': nearestLine.end.y},
-
-            'playerId':_localPlayerId,
-
-          }f
-
-        });
-
-        socket!.emit("turn_update", {
-
-          'roomId': roomId,
-
-          'currentPlayer': _opponentId,
-
-        });
-
-        _isLocalPlayerTurn = false; // update turn state locally
-
-        turnMessage = "Opponent's Turn";
-
-        isMyTurn = false;
-
-      }
-
-
-
-      if (boxCompleted) {
-
-        togglePlayerTurn();
-
-      }
-
-    }
-
-
-
-    checkGameOver();
-
-  }*/
 
   Line? findNearestLine(vmath.Vector2 point) {
     double threshold = spacing * 0.3;
@@ -2595,7 +998,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
     double dy = (dot1.y - dot2.y).abs();
 
-    const double tolerance = 1.0; // Small margin of error
+    const double tolerance = 5.0; // Small margin of error
     return (dot1.x == dot2.x &&
             (dy - spacing).abs() <
                 tolerance) || // Fix: Condition me ek tolerance factor add kre
@@ -2604,54 +1007,6 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         (dot1.y == dot2.y &&
             (dx - spacing).abs() < tolerance); // Horizontal line check
   }
-
-/*
-
-  void togglePlayerTurn() {
-
-    if (isComputerMode) {
-
-      if (!isPlayer1Turn) {
-
-        // AI ka turn ab player khelega
-
-        isPlayer1Turn = true;
-
-        isAITurn = false; // Ai ab nhi khelega
-
-
-
-        turnMessage = "Player 1's Turn";
-
-        onUpdateUI();
-
-      } else {
-
-//player ka turn ab ai ka tur
-
-        isPlayer1Turn = false;
-
-        isAITurn = true; //ai active
-
-
-
-        Future.delayed(Duration(milliseconds: 500), () {
-
-          _handleComputerTurn();
-
-        });
-
-      }
-
-    } else {
-
-      _handlePassAndPlayTurn();
-
-    }
-
-  }
-
-*/
 
 // 1. ये नई मेथड togglePlayerTurn() के ऊपर डालें
 
@@ -2778,7 +1133,9 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     return false; // No valid move left
   }
 
-  bool checkForCompletedBoxes(String player) {
+  // ye code perfect he
+//10/10  me multiplayr ke box me thora issu he
+  /* bool checkForCompletedBoxes(String player) {
     if (!isGameActive) return false; // Prevent moves if game is inactive
     bool boxCompleted = false;
 
@@ -2887,108 +1244,97 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
       return false; //  Turn switches
     }
   }
-
-/*
-
-  void checkGameOver() {
-
-    if (completedBoxes.length == (gridSize - 1) * (gridSize - 1)) {
-
-      String winner;
-
-      String finalScoreText;
-
-      if (isComputerMode) {
-
-        if (scorePlayer > scoreComputer) {
-
-          winner = "🎉 Player Win!";
-
-        } else if (scoreComputer > scorePlayer) {
-
-          winner = "🤖 Computer Wins!";
-
-        } else {
-
-          winner = "🤝 It's a Draw!";
-
-        }
-
-        finalScoreText =
-
-            "Final Score:\nPlayer: $scorePlayer\nComputer: $scoreComputer\n\n$winner";
-
-      } else {
-
-        // In Pass-and-Play mode, use "Player 1" and "Player 2"
-
-        if (scorePlayer > scoreComputer) {
-
-          winner = "🎉 Player 1 Wins!";
-
-        } else if (scoreComputer > scorePlayer) {
-
-          winner = "🎉 Player 2 Wins!";
-
-        } else {
-
-          winner = "🤝 It's a Draw!";
-
-        }
-
-
-
-        finalScoreText =
-
-            "Final Score:\nPlayer 1: $scorePlayer\nPlayer 2: $scoreComputer\n\n$winner";
-
-      }
-
-
-
-      showDialog(
-
-        context: buildContext!,
-
-        builder: (context) {
-
-          return AlertDialog(
-
-            title: Text("Game Over"),
-
-            content: Text(finalScoreText),
-
-            actions: [
-
-              TextButton(
-
-                onPressed: () {
-
-                  Navigator.pop(context);
-
-                  initializeGame(); // Reset game
-
-                },
-
-                child: Text("Play Again"),
-
-              ),
-
-            ],
-
-          );
-
-        },
-
-      );
-
-    }
-
-  }
-
-}
-
 */
+  //uper vala code thik  he mini issu he
+
+  bool checkForCompletedBoxes(String player) {
+    if (!isGameActive) return false;
+    bool boxCompleted = false;
+
+    print(" Checking for completed boxes...");
+
+    // 🛑 FIX 1: Determine the correct tag based on the current mode and turn
+    String boxOwnerTag;
+    if (isMultiplayerMode) {
+// Multiplayer: The 'player' argument is the correct tag ('P1' or 'P2') sent by the receiver.
+      boxOwnerTag = player;
+    } else if (isComputerMode) {
+      // Computer Mode: Based on local turn state (P or C)
+      boxOwnerTag = isLocalPlayerTurn ? 'P' : 'C';
+    } else {
+      // Pass and Play Mode: Based on local turn state (P1 or P2)
+      boxOwnerTag = isLocalPlayerTurn ? 'P1' : 'P2';
+    }
+
+    for (int i = 0; i < gridSize - 1; i++) {
+      for (int j = 0; j < gridSize - 1; j++) {
+        vmath.Vector2 topLeft = dots[i * gridSize + j];
+        vmath.Vector2 topRight = dots[i * gridSize + j + 1];
+        vmath.Vector2 bottomLeft = dots[(i + 1) * gridSize + j];
+        vmath.Vector2 bottomRight = dots[(i + 1) * gridSize + j + 1];
+        if (lineExists(topLeft, topRight) &&
+            lineExists(topRight, bottomRight) &&
+            lineExists(bottomRight, bottomLeft) &&
+            lineExists(bottomLeft, topLeft)) {
+          vmath.Vector2 boxCenter = vmath.Vector2(
+              (topLeft.x + bottomRight.x) / 2, (topLeft.y + bottomRight.y) / 2);
+
+// Improved Box Duplication Check
+          bool alreadyExists = completedBoxes.any((box) {
+            double dx = (box.center.x - boxCenter.x).abs();
+            double dy = (box.center.y - boxCenter.y).abs();
+            return dx < 0.001 && dy < 0.001;
+          });
+
+          if (!alreadyExists) {
+            Color boxColor = (boxOwnerTag == 'P' || boxOwnerTag == 'P1')
+                ? Colors.green
+                : Colors.red;
+
+            completedBoxes.add(Box(
+              topLeft: topLeft,
+              bottomRight: bottomRight,
+              center: boxCenter,
+              player: boxOwnerTag, // ✅ Use the mode-specific, correct tag
+              color: boxColor,
+              borderRadius: 12.0,
+              innerPadding: spacing * 0.2,
+            ));
+            print(
+                " Box Completed at (${boxCenter.x}, ${boxCenter.y}) by $boxOwnerTag");
+
+            // 🛑 FIX 2: Score Update Logic (Only run for non-multiplayer modes)
+            // Multiplayer score is handled by the server's receive_move handler
+            if (!isMultiplayerMode) {
+              if (boxOwnerTag == 'P' || boxOwnerTag == 'P1') {
+                scorePlayer++;
+                playerScoreNotifier.value = scorePlayer;
+              } else {
+                scoreComputer++;
+                computerScoreNotifier.value = scoreComputer;
+              }
+            }
+            // 🛑 END FIX 2
+
+            AudioHelper.playBoxCompleteSound(
+                boxOwnerTag == 'P1' || boxOwnerTag == 'P');
+            boxCompleted = true;
+          }
+        }
+      }
+    }
+
+    print(" Total Completed Boxes: ${completedBoxes.length}");
+    // onUpdateUI();
+
+    if (boxCompleted) {
+      print(" Box completed! Player gets another turn.");
+      return true;
+    } else {
+      print("❌ No box completed. Switching turn.");
+      return false;
+    }
+  }
 
   void checkGameOver() {
     if (completedBoxes.length == (gridSize - 1) * (gridSize - 1)) {

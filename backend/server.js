@@ -35,12 +35,14 @@ let rooms = {};
 const waiting = [];
 
 // Improved room management
-function createRoom(roomId, player1) {
+// Improved room management (Updated to handle two players)
+function createRoom(roomId, player1Id, player2Id) {
   rooms[roomId] = {
-    players: [player1],
-    currentPlayer: player1.id,
+    players: [player1Id, player2Id],
+    currentPlayer: player1Id, // player1 starts the game
     lines: [],
-    scores: { [player1.id]: 0 },
+    scores: { [player1Id]: 0, [player2Id]: 0 },
+    completedBoxes: [], // Added for box tracking
     createdAt: Date.now(),
   };
 }
@@ -55,7 +57,7 @@ function isValidMove(roomId, move) {
 // ✅ CORS Enable Karo (Local Network ke liye)
 app.use(
   cors({
-    origin: ["http://192.168.0.102:3000"], // ✅ Yaha IP dalna zaroori hai
+    origin: ["http://192.168.0.106:3000"], // ✅ Yaha IP dalna zaroori hai
     credentials: true,
   })
 );
@@ -225,8 +227,8 @@ app.post("/register", async (req, res) => {
       wins: 0,
       losses: 0,
       averageScore: 0,
-      coins: 0,
-      diamonds: 0,
+      coins: 5000,
+      diamonds: 10,
       level: 1,
       xp: 0,
       totalScore: 0,
@@ -260,24 +262,22 @@ app.post("/register", async (req, res) => {
 
 //new code add 10/8
 // server.js (ADDITION: Game Logic Functions)
-
+// server.js (Core Game Logic Functions)
 const GRID_SIZE = 5; // Must match Dart's gridSize
-const SPACING = 100; // Must match Dart's spacing
-const TOLERANCE = 0.001; // For safe float comparison
+const SPACING = 100; // Must match Dart's spacing (Essential for synchronization)
+const TOLERANCE = 5; // For safe float comparison
 
 // Helper: Safely check if a line exists (essential for float accuracy)
 function isLineDrawn(roomLines, p1, p2) {
   return roomLines.some((line) => {
-    const coordsEqual = (c1, c2) => Math.abs(c1 - c2) < TOLERANCE;
+    const coordsEqual = (c1, c2) => Math.abs(c1 - c2) < TOLERANCE; // Check p1-p2 (Forward)
 
-    // Check p1-p2 (Forward)
     const matchForward =
       coordsEqual(line.from.x, p1.x) &&
       coordsEqual(line.from.y, p1.y) &&
       coordsEqual(line.to.x, p2.x) &&
-      coordsEqual(line.to.y, p2.y);
+      coordsEqual(line.to.y, p2.y); // Check p2-p1 (Reverse)
 
-    // Check p2-p1 (Reverse)
     const matchReverse =
       coordsEqual(line.from.x, p2.x) &&
       coordsEqual(line.from.y, p2.y) &&
@@ -333,7 +333,7 @@ function isLineDrawn(roomLines, p1, p2) {
   }
 
   return newBoxCompleted;
-} // new code add 10/8
+} */ // new code add 10/8
 // this code is older but it works
 //23/9
 
@@ -362,57 +362,131 @@ io.on("connection", (socket) => {
     }
   });
 
-  // server.js (Inside io.on("connection", ...) - REPLACE the existing socket.on("join_match", ...))
-  // server.js (Inside io.on("connection", ...) - REPLACE the existing join_match)
+  // 💡 IMPORTANT: Made the function 'async' to use 'await' for DB call
+  socket.on("join_match", async (data) => {
+    console.log("LOG: join_match received."); // <--- New Log here
 
-  socket.on("join_match", (data) => {
-    // ... (ID extraction and room creation logic remains the same) ...
-    const localUserId = data?.userId || socket.id;
-    socket.userData = { userId: localUserId };
+    const localUserId = data?.userId;
 
-    console.log("Matchmaking attempt: User ID:", localUserId);
+    // --- 1. Fetch Local Player Profile ---
+    // If you're allowing guests, you can skip this, but for logged-in users, it's essential
+    if (!localUserId) {
+      console.log("LOG: ERROR - User ID missing in join_match data.");
 
+      return socket.emit("error", "User ID missing for matchmaking.");
+    }
+
+    // 🛑 CRITICAL FIX: Ensure localUserId is converted to MongoDB ObjectId
+    // This solves the 'Profile not found' error when the user ID is a string.
+    let objectIdUserId;
+    try {
+      objectIdUserId = new mongoose.Types.ObjectId(localUserId);
+    } catch (e) {
+      console.error(`LOG: ERROR - Invalid UserId format: ${localUserId}`);
+      return socket.emit("error", "Invalid user ID format.");
+    } // Fetch profile to get the correct username
+    /* // Fetch profile to get the correct username
+    const localPlayerProfile = await Player.findOne({ userId: localUserId });
+*/
+    // ✅ FIX APPLIED: You must use the objectIdUserId variable here!
+    const localPlayerProfile = await Player.findOne({ userId: objectIdUserId });
+
+    if (!localPlayerProfile) {
+      console.error(`Profile not found for userId: ${localUserId}`);
+      return socket.emit("error", "Player profile not found for matchmaking.");
+    }
+
+    // Store the fetched data for later use (e.g., if this socket waits)
+    socket.userData = {
+      userId: localUserId,
+      username: localPlayerProfile.username || `P-${localUserId.slice(0, 4)}`,
+    };
+
+    console.log(
+      `Matchmaking attempt: User ID: ${localUserId}, Username: ${socket.userData.username}`
+    );
+
+    // --- 2. Matchmaking Logic ---
     if (waiting.length > 0) {
       const peerSocket = waiting.shift();
-      const peerUserId = peerSocket.userData?.userId || peerSocket.id;
+
+      // Peer data is already stored in userData when they started waiting
+      const peerUserId = peerSocket.userData.userId;
+      const peerUsername = peerSocket.userData.username;
+
+      // 🛑 CRITICAL DUPLICATE ID CHECK
+      if (peerUserId === localUserId) {
+        console.error(
+          `LOG: ERROR - Duplicate ID found! ${localUserId}. Re-queueing self.`
+        );
+        // Re-queue the player who was waiting, and tell the new player about the error.
+        waiting.push(peerSocket);
+        return socket.emit(
+          "error",
+          "Error: You are already in the queue or logged in elsewhere."
+        );
+      }
+      console.log(
+        `LOG: MATCH FOUND! Players: ${socket.userData.username} vs ${peerUsername}`
+      );
 
       const roomId = `room-${localUserId}-${peerUserId}`;
 
-      rooms[roomId] = {
-        players: [localUserId, peerUserId],
-        currentPlayer: localUserId, // Player 1 (The Joiner) starts the game
-        lines: [],
-        scores: { [localUserId]: 0, [peerUserId]: 0 },
-        completedBoxes: [],
-        createdAt: Date.now(),
-      };
+      // --- 3. Room Creation (No change here) ---
+
+      createRoom(roomId, localUserId, peerUserId); // Room created here
 
       socket.join(roomId);
       peerSocket.join(roomId);
 
-      // 1. Send Start Game message
-      io.to(roomId).emit("start_game", {
+      // --- 4. CRITICAL FIX: Send specific 'start_game' event to EACH player ---
+
+      // A. Send Start Game message to the LOCAL player (The second joiner)
+      socket.emit("start_game", {
         roomId,
         opponent: {
           id: peerUserId,
-          username:
-            peerSocket.userData?.username || `P-${peerUserId.slice(0, 4)}`,
+          username: peerUsername,
         },
+        youStart: false, // Optional: You can add this flag if needed
       });
 
-      // 2. ✅ CRITICAL ADDITION: Immediately broadcast the starting turn
+      // B. Send Start Game message to the PEER player (The one waiting)
+      peerSocket.emit("start_game", {
+        roomId,
+        opponent: {
+          id: localUserId,
+          username: socket.userData.username,
+        },
+        youStart: true, // Optional: You can add this flag if needed
+      });
+
+      // --- 5. Broadcast the starting turn (No change here) ---
       io.to(roomId).emit("turn_update", {
-        currentPlayer: rooms[roomId].currentPlayer, // Broadcasts the starting player (localUserId)
+        currentPlayer: rooms[roomId].currentPlayer,
       });
     } else {
-      socket.userData = { userId: localUserId };
+      console.log(
+        `LOG: Waiting for opponent. ${
+          socket.userData.username
+        } (ID: ${localUserId.slice(-4)}) added to queue.`
+      );
+
+      // Player is waiting
       waiting.push(socket);
-      socket.emit("waiting");
+      socket.emit("waiting", { username: socket.userData.username });
     }
   });
   // server.js (Inside io.on("connection", ...) - REPLACE the existing socket.on("make_move", ...))
   //10/8
   socket.on("make_move", ({ roomId, move }) => {
+    // 🛑 FIX 1: Add the check for isValidMove
+    if (!isValidMove(roomId, move)) {
+      console.log("Invalid move received:", move);
+      return socket.emit("move_error", {
+        error: "Move data is incomplete or invalid.",
+      });
+    }
     const room = rooms[roomId]; // Step 1: Validate the player's turn.
 
     if (!room || room.currentPlayer !== move.playerId) {
@@ -526,82 +600,51 @@ function checkForBoxCompletion(room, move) {
 }
 */ //*/
 // line mismatch ka issu he
-//uper vale code me// server.js (REPLACE the existing checkForBoxCompletion function)
+//uper vale code me
+
+// server.js (REPLACE the entire function checkForBoxCompletion)
 
 function checkForBoxCompletion(room, move) {
   let newBoxCompleted = false;
   const allLines = room.lines;
   const playerId = move.playerId;
+  const boxSize = GRID_SIZE - 1; // 4x4 boxes
 
-  // We rely on the fact that isLineDrawn uses TOLERANCE.
   if (!room.completedBoxes) {
     room.completedBoxes = [];
   }
 
-  // 💡 Iterate over all drawn lines (current and previous) to check for box closures.
-  // This is more robust than iterating over theoretical grid points.
-  for (const line of allLines) {
-    const start = line.start;
-    const end = line.end;
+  // Iterate over every possible ssbox on the grid
+  for (let i = 0; i < boxSize; i++) {
+    for (let j = 0; j < boxSize; j++) {
+      // Define the box's top-left coordinate (e.g., 0, 100, 200...)
+      const cornerX = i * SPACING;
+      const cornerY = j * SPACING;
 
-    // Determine the line type (with tolerance)
-    const isHorizontal = Math.abs(start.y - end.y) < TOLERANCE;
-    const isVertical = Math.abs(start.x - end.x) < TOLERANCE;
+      const boxIdentifier = `${cornerX},${cornerY}`;
 
-    // Ensure we check two potential boxes for every line: one on the left/above, one on the right/below.
-
-    // ===================================
-    // 1. Check for Boxes formed by this line
-    // ===================================
-
-    if (isHorizontal) {
-      // Check Box BELOW the line (Top edge)
-      const topLeft = { x: Math.min(start.x, end.x), y: start.y };
-      const bottomRight = { x: Math.max(start.x, end.x), y: start.y + SPACING };
-
-      const boxIdentifier = `${topLeft.x},${topLeft.y}`;
-
-      if (!room.completedBoxes.includes(boxIdentifier)) {
-        const topRight = { x: bottomRight.x, y: topLeft.y };
-        const bottomLeft = { x: topLeft.x, y: bottomRight.y };
-
-        const side2 = isLineDrawn(allLines, topRight, bottomRight); // Right side
-        const side3 = isLineDrawn(allLines, bottomRight, bottomLeft); // Bottom side
-        const side4 = isLineDrawn(allLines, bottomLeft, topLeft); // Left side
-
-        if (side2 && side3 && side4) {
-          room.scores[playerId] = (room.scores[playerId] || 0) + 1;
-          room.completedBoxes.push(boxIdentifier);
-          newBoxCompleted = true;
-        }
+      if (room.completedBoxes.includes(boxIdentifier)) {
+        continue;
       }
 
-      // (Optional: Add logic to check box ABOVE if needed, but often unnecessary complexity)
-    }
+      // Define the 4 corner points (relying on isLineDrawn's tolerance)
+      const topLeft = { x: cornerX, y: cornerY };
+      const topRight = { x: cornerX + SPACING, y: cornerY };
+      const bottomLeft = { x: cornerX, y: cornerY + SPACING };
+      const bottomRight = { x: cornerX + SPACING, y: cornerY + SPACING };
 
-    if (isVertical) {
-      // Check Box TO THE RIGHT of the line (Left edge)
-      const topLeft = { x: start.x, y: Math.min(start.y, end.y) };
-      const bottomRight = { x: start.x + SPACING, y: Math.max(start.y, end.y) };
+      // Check if all four sides are drawn using the robust isLineDrawn helper
+      const side1_Top = isLineDrawn(allLines, topLeft, topRight);
+      const side2_Right = isLineDrawn(allLines, topRight, bottomRight);
+      const side3_Bottom = isLineDrawn(allLines, bottomRight, bottomLeft);
+      const side4_Left = isLineDrawn(allLines, bottomLeft, topLeft);
 
-      const boxIdentifier = `${topLeft.x},${topLeft.y}`;
-
-      if (!room.completedBoxes.includes(boxIdentifier)) {
-        const topRight = { x: bottomRight.x, y: topLeft.y };
-        const bottomLeft = { x: topLeft.x, y: bottomRight.y };
-
-        const side1 = isLineDrawn(allLines, topLeft, topRight); // Top side
-        const side2 = isLineDrawn(allLines, topRight, bottomRight); // Right side
-        const side4 = isLineDrawn(allLines, bottomLeft, topLeft); // Left side (already exists)
-
-        if (side1 && side2 && side4) {
-          room.scores[playerId] = (room.scores[playerId] || 0) + 1;
-          room.completedBoxes.push(boxIdentifier);
-          newBoxCompleted = true;
-        }
+      if (side1_Top && side2_Right && side3_Bottom && side4_Left) {
+        // Box is completed!
+        room.scores[playerId] = (room.scores[playerId] || 0) + 1; // Update score
+        room.completedBoxes.push(boxIdentifier); // Mark as scored
+        newBoxCompleted = true;
       }
-
-      // (Optional: Add logic to check box TO THE LEFT if needed)
     }
   }
 
@@ -641,5 +684,5 @@ app.get("/profile", async (req, res) => {
 
 const PORT = 3000;
 server.listen(PORT, () => {
-  console.log(`Server running on http://192.168.0.102:${PORT}`);
+  console.log(`Server running on http://192.168.0.106:${PORT}`);
 });

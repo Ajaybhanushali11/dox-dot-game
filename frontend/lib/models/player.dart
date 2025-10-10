@@ -98,35 +98,39 @@ class Player {
 }
 */ // Player class (REPLACE the existing factory Player.fromJson block)
 
-  factory Player.fromJson(Map<String, dynamic> json) {
-    // CRITICAL FIX: Try to get 'id' first (from socket payload), then fallback to '_id' (from MongoDB/Login)
-    final String playerId =
-        (json['id'] as String?) ?? // Try permanent/socket ID field
-            (json['_id'] as String?) ?? // Try MongoDB's default ID field
-            'guest'; // Fallback
+ factory Player.fromJson(Map<String, dynamic> json) {
+    // 🛑 CRITICAL FIX: Ensure 'userId' is checked FIRST.
+    // This forces the Player object to use the true linked User ID for matchmaking.
+    final String playerId = 
+        (json['userId'] as String?) ?? // 🎯 PRIORITY 1: Get the true linking ID
+        (json['_id'] as String?) ??    // PRIORITY 2: Fallback to document ID
+        (json['id'] as String?) ??     // PRIORITY 3: Fallback 
+        'guest'; // Fallback
+
+    // Safely extract the numeric value for averageScore
+    final num averageScoreValue = json['averageScore'] as num? ?? 0;
 
     return Player(
-      id: playerId,
+        id: playerId, // ✅ FIXED: Now correctly stores the User ID
 
-      // ✅ FIX: opponent object mein baaki fields missing hote hain,
-      // isliye hum unhe safe defaults de rahe hain.
-      username: json['username'] ?? 'Guest',
-      profileImage: json['profileImage'] ?? 'assets/images/default_avatar.png',
-      coins: json['coins'] ?? 0,
-      diamonds: json['diamonds'] ?? 0,
-      wins: json['wins'] ?? 0,
-      losses: json['losses'] ?? 0,
-      // Ensure averageScore is parsed to double correctly
-      averageScore: (json['averageScore'] as num? ?? 0).toDouble(),
-      level: json['level'] ?? 1,
-      xp: json['xp'] ?? 0,
-      totalScore: json['totalScore'] ?? 0,
-      gamesPlayed: json['gamesPlayed'] ?? 0,
+        username: json['username'] ?? 'Guest',
+        profileImage: json['profileImage'] ?? 'assets/images/default_avatar.png',
+        coins: json['coins'] ?? 0,
+        diamonds: json['diamonds'] ?? 0,
+        wins: json['wins'] ?? 0,
+        losses: json['losses'] ?? 0,
+        averageScore: averageScoreValue.toDouble(),
+        level: json['level'] ?? 1,
+        xp: json['xp'] ?? 0,
+        totalScore: json['totalScore'] ?? 0,
+        gamesPlayed: json['gamesPlayed'] ?? 0,
     );
-  }
-
+}
   Map<String, dynamic> toJson() {
     return {
+      // 🛑 FIX: Send the stored ID (which is the true User ID) as 'userId' to align with the server schema.
+      'userId':
+          id, // Send the true User ID back to the server in the correct field.
       '_id': id,
       'username': username,
       'profileImage': profileImage,

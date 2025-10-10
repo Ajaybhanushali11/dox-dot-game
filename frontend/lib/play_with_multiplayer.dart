@@ -511,7 +511,7 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
 
     // 2. Socket Initialization
     socket = IO.io(
-      'http://192.168.0.103:3000', // YOUR SERVER IP
+      'http://192.168.0.106:3000', // YOUR SERVER IP
       IO.OptionBuilder()
           .setTransports(kIsWeb ? ['polling'] : ['websocket'])
           .enableAutoConnect()
