@@ -45,13 +45,19 @@ function createRoom(roomId, player1Id, player2Id) {
     completedBoxes: [], // Added for box tracking
     createdAt: Date.now(),
   };
-}
+} /*
 // Add this at the top of your server.js
 function isValidMove(roomId, move) {
   // Basic validation - expand as needed
   return !!roomId && !!move && !!move.from && !!move.to && !!move.playerId;
 }
-
+*/
+function isValidMove(roomId, move) {
+  if (!roomId || !move || !move.from || !move.to || !move.playerId) {
+    return false;
+  }
+  return true;
+}
 //const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 // ✅ CORS Enable Karo (Local Network ke liye)
@@ -265,7 +271,8 @@ app.post("/register", async (req, res) => {
 // server.js (Core Game Logic Functions)
 const GRID_SIZE = 5; // Must match Dart's gridSize
 const SPACING = 100; // Must match Dart's spacing (Essential for synchronization)
-const TOLERANCE = 5; // For safe float comparison
+const TOLERANCE = 20;
+// For safe float comparison
 
 // Helper: Safely check if a line exists (essential for float accuracy)
 function isLineDrawn(roomLines, p1, p2) {
@@ -479,8 +486,15 @@ io.on("connection", (socket) => {
   });
   // server.js (Inside io.on("connection", ...) - REPLACE the existing socket.on("make_move", ...))
   //10/8
-  socket.on("make_move", ({ roomId, move }) => {
+  /* socket.on("make_move", ({ roomId, move }) => {
     // 🛑 FIX 1: Add the check for isValidMove
+    console.log("❌ INVALID MOVE - Basic validation failed:");
+    console.log("  RoomId:", roomId);
+    console.log("  Move:", JSON.stringify(move, null, 2));
+    console.log("  From exists:", !!move?.from);
+    console.log("  To exists:", !!move?.to);
+    console.log("  PlayerId exists:", !!move?.playerId);
+
     if (!isValidMove(roomId, move)) {
       console.log("Invalid move received:", move);
       return socket.emit("move_error", {
@@ -489,14 +503,39 @@ io.on("connection", (socket) => {
     }
     const room = rooms[roomId]; // Step 1: Validate the player's turn.
 
-    if (!room || room.currentPlayer !== move.playerId) {
-      return socket.emit("move_error", { error: "It is not your turn" });
-    } // Step 2: Validate the line to prevent duplicates (using robust helper).
+    // Room existence check
+    if (!room) {
+      console.log("❌ ROOM NOT FOUND - Available rooms:", Object.keys(rooms));
+      return socket.emit("move_error", { error: "Room not found" });
+    }
 
+    // Turn validation
+    if (room.currentPlayer !== move.playerId) {
+      console.log(
+        "❌ WRONG TURN - Current player:",
+        room.currentPlayer,
+        "Moving player:",
+        move.playerId
+      );
+      console.log("  Room players:", room.players);
+      return socket.emit("move_error", { error: "It is not your turn" });
+    }
+    // Step 2: Validate the line to prevent duplicates (using robust helper).
+
+    // ✅ SOLUTION: Duplicate check with logging
     const isDuplicate = isLineDrawn(room.lines, move.from, move.to);
     if (isDuplicate) {
+      console.log("❌ DUPLICATE LINE - Existing lines:", room.lines.length);
+      console.log("  Attempted line:", { from: move.from, to: move.to });
+
+      // Debug: Show all existing lines
+      room.lines.forEach((line, index) => {
+        console.log(`  Line ${index}:`, { from: line.from, to: line.to });
+      });
+
       return socket.emit("move_error", { error: "Line already drawn" });
-    } // Step 3: If the move is valid, update the server's state.
+    }
+    // Step 3: If the move is valid, update the server's state.
 
     room.lines.push(move); // Server runs the game logic and updates room.scores internally
     const boxCompleted = checkForBoxCompletion(room, move); // Step 4: Broadcast the move to all players in the room.
@@ -515,8 +554,110 @@ io.on("connection", (socket) => {
         currentPlayer: room.currentPlayer,
       });
     }
-  }); //10/8
+  }); */ //10/8
   // Game completion
+  socket.on("make_move", ({ roomId, move }) => {
+    console.log("\n=== 🎯 MAKE_MOVE EVENT START ===");
+    console.log("📦 Received move data:");
+    console.log("  RoomId:", roomId);
+    console.log("  PlayerId:", move.playerId);
+    console.log("  From:", JSON.stringify(move.from));
+    console.log("  To:", JSON.stringify(move.to));
+
+    // 🛑 STEP 1: Basic validation
+    if (!isValidMove(roomId, move)) {
+      console.log("❌ BASIC VALIDATION FAILED");
+      console.log("  RoomId valid:", !!roomId);
+      console.log("  Move object exists:", !!move);
+      console.log("  From exists:", !!move?.from);
+      console.log("  To exists:", !!move?.to);
+      console.log("  PlayerId exists:", !!move?.playerId);
+
+      return socket.emit("move_error", {
+        error: "Move data is incomplete or invalid.",
+      });
+    }
+    console.log("✅ Basic validation passed");
+
+    // 🛑 STEP 2: Room validation
+    const room = rooms[roomId];
+    if (!room) {
+      console.log("❌ ROOM NOT FOUND");
+      console.log("  Available rooms:", Object.keys(rooms));
+      return socket.emit("move_error", { error: "Room not found" });
+    }
+    console.log("✅ Room found - Players:", room.players);
+
+    // 🛑 STEP 3: Turn validation
+    if (room.currentPlayer !== move.playerId) {
+      console.log("❌ WRONG TURN");
+      console.log("  Current player should be:", room.currentPlayer);
+      console.log("  But moving player is:", move.playerId);
+      console.log("  All players in room:", room.players);
+      return socket.emit("move_error", { error: "It is not your turn" });
+    }
+    console.log("✅ Turn validation passed");
+
+    // 🛑 STEP 4: Duplicate line check
+    const isDuplicate = isLineDrawn(room.lines, move.from, move.to);
+    if (isDuplicate) {
+      console.log("❌ DUPLICATE LINE DETECTED");
+      console.log("  Attempted line - From:", move.from, "To:", move.to);
+      console.log("  Total existing lines:", room.lines.length);
+
+      // Show matching lines for debugging
+      room.lines.forEach((line, index) => {
+        const isMatch = isLineDrawn([line], move.from, move.to);
+        if (isMatch) {
+          console.log(`  💥 Matching line ${index}:`, {
+            from: line.from,
+            to: line.to,
+          });
+        }
+      });
+
+      return socket.emit("move_error", { error: "Line already drawn" });
+    }
+    console.log("✅ No duplicate lines found");
+
+    // ✅ STEP 5: Add the move to room
+    console.log("➕ Adding move to room lines...");
+    room.lines.push(move);
+    console.log("✅ Move added - Total lines now:", room.lines.length);
+
+    // ✅ STEP 6: Check for box completion
+    console.log("🔍 Checking for box completion...");
+    const boxCompleted = checkForBoxCompletion(room, move);
+    console.log("📦 Box completion result:", boxCompleted);
+    console.log("📊 Updated scores:", room.scores);
+
+    // ✅ STEP 7: Broadcast the move to all players
+    console.log("📢 Broadcasting move to room:", roomId);
+    io.to(roomId).emit("receive_move", {
+      move: move,
+      playerId: move.playerId,
+      boxCompleted: boxCompleted,
+      scores: room.scores,
+    });
+    console.log("✅ Move broadcasted successfully");
+
+    // ✅ STEP 8: Change turn if no box was completed
+    if (!boxCompleted) {
+      const nextPlayerId = room.players.find((id) => id !== move.playerId);
+      room.currentPlayer = nextPlayerId;
+
+      console.log("🔄 Changing turn to:", nextPlayerId);
+
+      io.to(roomId).emit("turn_update", {
+        currentPlayer: room.currentPlayer,
+      });
+      console.log("✅ Turn updated");
+    } else {
+      console.log("🎉 Box completed! Player gets another turn:", move.playerId);
+    }
+
+    console.log("=== ✅ MAKE_MOVE EVENT COMPLETED ===\n");
+  });
   socket.on(
     "game_over",
     async ({ roomId, winnerId, loserId, winnerScore, loserScore }) => {
@@ -605,6 +746,8 @@ function checkForBoxCompletion(room, move) {
 // server.js (REPLACE the entire function checkForBoxCompletion)
 
 function checkForBoxCompletion(room, move) {
+  console.log("🎯 Checking boxes for move by player:", move.playerId);
+
   let newBoxCompleted = false;
   const allLines = room.lines;
   const playerId = move.playerId;
@@ -644,6 +787,7 @@ function checkForBoxCompletion(room, move) {
         room.scores[playerId] = (room.scores[playerId] || 0) + 1; // Update score
         room.completedBoxes.push(boxIdentifier); // Mark as scored
         newBoxCompleted = true;
+        console.log(`  🎉 BOX COMPLETED at [${i},${j}] by ${playerId}`);
       }
     }
   }

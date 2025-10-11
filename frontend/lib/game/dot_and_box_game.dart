@@ -458,8 +458,9 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
 // ✅ 1. Pehle `update()` function (Game Logic update yahan hoga)
 
-  @override
-  void render(Canvas canvas) {
+  // @override
+  ///---------------- multiplay mode issu
+  /* void render(Canvas canvas) {
     super.render(canvas);
     print("🖊️ Render invoked, linesCount=${lines.length}");
 
@@ -531,8 +532,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
             color: Colors.white, //  Text color
 
             fontSize:
-                (box.bottomRight.x - box.topLeft.x) / 3.5, //  Dynamic size
-
+                (box.bottomRight.x - box.topLeft.x) / 2.5, //  Dysnamic size
             fontWeight: FontWeight.bold,
             shadows: [
               Shadow(
@@ -547,11 +547,10 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 //  Box Center Position
 
       final center = Offset(
-        (box.topLeft.x + box.bottomRight.x) / 2 - textPainter.width / 2,
-        (box.topLeft.y + box.bottomRight.y) / 2 -
-            textPainter.height / 2 +
-            4, //  Shift text slightly down
-      );
+          (box.topLeft.x + box.bottomRight.x) / 2 - textPainter.width / 2,
+          (box.topLeft.y + box.bottomRight.y) / 2 - textPainter.height / 2 // +
+          // 4, //  Shift text slightly down
+          );
 //  Draw Player's Letter at Center
 
       textPainter.paint(canvas, center);
@@ -637,6 +636,112 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
       canvas.drawLine(tutorialDotPairs[0], tutorialDotPairs[1], hintPaint);
 
     }*/
+  }
+*/
+  /////----------------11/10
+  ///
+  @override
+  void render(Canvas canvas) {
+    super.render(canvas);
+
+    print(
+        "🖊️ RENDER START - Lines: ${lines.length}, Boxes: ${completedBoxes.length}, Dots: ${dots.length}");
+
+    // 1. Draw completed boxes FIRST
+    for (final box in completedBoxes) {
+      print(
+          "  🎨 Rendering box for player: ${box.player} at (${box.topLeft.x},${box.topLeft.y})");
+
+      // Outer Box with shadow
+      final RRect outerRRect = RRect.fromRectAndRadius(
+        Rect.fromPoints(box.topLeft.toOffset(), box.bottomRight.toOffset()),
+        Radius.circular(12.0),
+      );
+
+      final shadowPaint = Paint()
+        ..color = Colors.black.withOpacity(0.3)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 6.0);
+      canvas.drawRRect(outerRRect, shadowPaint);
+
+      final outerPaint = Paint()..color = Colors.white;
+      canvas.drawRRect(outerRRect, outerPaint);
+
+      // Inner colored box
+      final double padding = 10.0;
+      final Rect innerRect = Rect.fromCenter(
+        center: Offset(
+          (box.topLeft.x + box.bottomRight.x) / 2,
+          (box.topLeft.y + box.bottomRight.y) / 2,
+        ),
+        width: (box.bottomRight.x - box.topLeft.x) - (padding * 2),
+        height: (box.bottomRight.y - box.topLeft.y) - (padding * 2),
+      );
+
+      final RRect innerRRect = RRect.fromRectAndRadius(
+        innerRect,
+        Radius.circular(8.0),
+      );
+
+      final Paint innerPaint = Paint()..color = box.color;
+      canvas.drawRRect(innerRRect, innerPaint);
+
+      // Player text
+      final textPainter = TextPainter(
+        text: TextSpan(
+          text: box.player,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: (box.bottomRight.x - box.topLeft.x) / 2.5,
+            fontWeight: FontWeight.bold,
+            shadows: [
+              Shadow(
+                blurRadius: 3.0,
+                color: Colors.black.withOpacity(0.5),
+                offset: Offset(1, 1),
+              )
+            ],
+          ),
+        ),
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.ltr,
+      );
+
+      textPainter.layout();
+      final centerX =
+          (box.topLeft.x + box.bottomRight.x) / 2 - textPainter.width / 2;
+      final centerY =
+          (box.topLeft.y + box.bottomRight.y) / 2 - textPainter.height / 2;
+      textPainter.paint(canvas, Offset(centerX, centerY));
+    }
+
+    // 2. Draw lines
+    for (final line in lines) {
+      final linePaint = Paint()
+        ..color = line.color
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round;
+
+      canvas.drawLine(line.start.toOffset(), line.end.toOffset(), linePaint);
+    }
+
+    // 3. Draw dots on top
+    for (final dot in dots) {
+      // Outer dot
+      canvas.drawCircle(
+        Offset(dot.x, dot.y),
+        10,
+        Paint()..color = Colors.black.withOpacity(0.15),
+      );
+
+      // Inner dot
+      canvas.drawCircle(
+        Offset(dot.x, dot.y),
+        5,
+        Paint()..color = Colors.black,
+      );
+    }
+
+    print("✅ RENDER COMPLETED");
   }
 
   bool handleBoxCompletion() {
@@ -764,9 +869,97 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     onUpdateUI();
   }
 
+  /* void handleMultiplayerMove(Line line) {
+    if (!isLocalPlayerTurn) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text("Wait for your turn!")));
+      return;
+    }
+
+    // ✅ FIX: Convert to exact grid positions before sending
+    final exactStart = findExactGridPosition(line.start.toOffset());
+    final exactEnd = findExactGridPosition(line.end.toOffset());
+
+    // Remove offset for server
+    final serverStartX = exactStart.dx - offsetX;
+    final serverStartY = exactStart.dy - offsetY;
+    final serverEndX = exactEnd.dx - offsetX;
+    final serverEndY = exactEnd.dy - offsetY;
+
+    print('✅ SENDING EXACT COORDINATES:');
+    print(
+        '  Local -> From: (${exactStart.dx}, ${exactStart.dy}) To: (${exactEnd.dx}, ${exactEnd.dy})');
+    print(
+        '  Server -> From: ($serverStartX, $serverStartY) To: ($serverEndX, $serverEndY)');
+
+    final moveData = {
+      'roomId': roomId,
+      'move': {
+        'from': {'x': serverStartX, 'y': serverStartY},
+        'to': {'x': serverEndX, 'y': serverEndY},
+        'playerId': _localPlayerId,
+      },
+    };
+
+    socket!.emit('make_move', moveData);
+  }
+*/
+  void handleMultiplayerMove(Line line) {
+    if (!isLocalPlayerTurn) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text("Wait for your turn!")));
+      return;
+    }
+
+    // 1. Calculate raw offset-free values (Absolute screen pixel - Centering Offset)
+    final double rawStartX = line.start.x - offsetX;
+    final double rawStartY = line.start.y - offsetY;
+    final double rawEndX = line.end.x - offsetX;
+    final double rawEndY = line.end.y - offsetY;
+
+    // 🛑 CRITICAL FIX: Round to the nearest multiple of SPACING (100)
+    // This cleans the floating point data to the server's exact expected grid values (0, 100, 200...).
+    final double roundedStartX = (rawStartX / spacing).round() * spacing;
+    final double roundedStartY = (rawStartY / spacing).round() * spacing;
+    final double roundedEndX = (rawEndX / spacing).round() * spacing;
+    final double roundedEndY = (rawEndY / spacing).round() * spacing;
+
+    // Debug logging to confirm clean values are being sent
+    print('✅ SENDING CLEANED MOVE:');
+    print(
+        '  Start: (${roundedStartX.toStringAsFixed(2)}, ${roundedStartY.toStringAsFixed(2)})');
+
+    final moveData = {
+      'roomId': roomId,
+      'move': {
+        // ✅ Send the CLEANED, rounded coordinates
+        'from': {'x': roundedStartX, 'y': roundedStartY},
+        'to': {'x': roundedEndX, 'y': roundedEndY},
+        'playerId': _localPlayerId,
+      },
+    };
+
+    socket!.emit('make_move', moveData);
+  }
+
+// ✅ NEW: Find exact grid position from tap
+  Offset findExactGridPosition(Offset position) {
+    double minDistance = double.infinity;
+    Offset nearestDot = position;
+
+    for (final dot in dots) {
+      final distance = (dot.toOffset() - position).distance;
+      if (distance < minDistance) {
+        minDistance = distance;
+        nearestDot = dot.toOffset();
+      }
+    }
+
+    return nearestDot;
+  }
 // --- Corrected _handleMultiplayerMove method ---
 
-  void handleMultiplayerMove(Line line) {
+  /* void handleMultiplayerMove(Line line) {
     // 1. Validate it's our turn before sending
 
     if (!isLocalPlayerTurn) {
@@ -774,9 +967,13 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
           .showSnackBar(SnackBar(content: Text("Wait for your turn!")));
       return;
     }
-/*
+    // Debug logging
+    print(
+        '🔄 SENDING - Local: (${line.start.x}, ${line.start.y}) -> (${line.end.x}, ${line.end.y})');
+    print(
+        '🔄 SENDING - Server: (${line.start.x - offsetX}, ${line.start.y - offsetY}) -> (${line.end.x - offsetX}, ${line.end.y - offsetY})');
 // 2. Create the move object
-
+/*
     final moveData = {
       'roomId': roomId,
       'move': {
@@ -785,8 +982,8 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         'playerId': _localPlayerId,
       },
       //'boxCompleted': boxCompleted,
-    };
-*/
+    };*/
+
     final moveData = {
       'roomId': roomId,
       'move': {
@@ -812,7 +1009,53 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
 // We'll trust the 'receive_move' event for all updates.
   }
+*/
+//------------------------------------------------//
+/*
+  void handleMultiplayerMove(Line line) {
+// 1. Validate it's our turn before sending
+    if (!isLocalPlayerTurn) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text("Wait for your turn!")));
+      return;
+    }
 
+    // 1. Calculate offset-free values
+    final double rawStartX = line.start.x - offsetX;
+    final double rawStartY = line.start.y - offsetY;
+    final double rawEndX = line.end.x - offsetX;
+    final double rawEndY = line.end.y - offsetY;
+
+    // 🛑 CRITICAL FIX: Round to the nearest multiple of SPACING (100)
+    final double roundedStartX = (rawStartX / spacing).round() * spacing;
+    final double roundedStartY = (rawStartY / spacing).round() * spacing;
+    final double roundedEndX = (rawEndX / spacing).round() * spacing;
+    final double roundedEndY = (rawEndY / spacing).round() * spacing;
+
+    // Debug logging to show the clean values being sent
+    print('✅ SENDING CLEANED MOVE:');
+    print(
+        '  Start: (${roundedStartX.toStringAsFixed(2)}, ${roundedStartY.toStringAsFixed(2)})');
+    print(
+        '  End:   (${roundedEndX.toStringAsFixed(2)}, ${roundedEndY.toStringAsFixed(2)})');
+
+    // 2. Create the move object with rounded coordinates
+    final moveData = {
+      'roomId': roomId,
+      'move': {
+// ✅ Send the CLEANED, rounded coordinates to the server
+        'from': {'x': roundedStartX, 'y': roundedStartY},
+        'to': {'x': roundedEndX, 'y': roundedEndY},
+
+        'playerId': _localPlayerId,
+      },
+    };
+
+    // 3. Send to server
+    socket!.emit('make_move', moveData);
+  }
+*/
+  ///---------------------------
 // Add this new, correct function
 
   // --- Corrected _initializeSocketListeners method ---
@@ -873,8 +1116,8 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
 //this code is connect in a server to box and scorebord
 // DotsAndBoxesGame.dart (Inside DotsAndBoxesGame class)
-
-  void _initializeSocketListeners() {
+//---------------------------------
+  /*void _initializeSocketListeners() {
     print('📡 Setting up socket listeners');
 
     socket!.on('receive_move', (data) {
@@ -898,6 +1141,8 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
           moveData['to']['x'] + offsetX, // <--- Add Offset
           moveData['to']['y'] + offsetY // <--- Add Offset
           );
+      print(
+          '🔄 RECEIVING - Local: (${lineStart.x}, ${lineStart.y}) -> (${lineEnd.x}, ${lineEnd.y})');
 
       if (lineExists(lineStart, lineEnd)) {
         print('Line already exists, ignoring duplicate move from server.');
@@ -945,6 +1190,94 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
           .showSnackBar(SnackBar(content: Text("Error: ${data['error']}")));
     });
   }
+*/ // this code working proper ly
+//-------------------------------------
+  //  this code working
+  void _initializeSocketListeners() {
+    print('📡 Setting up socket listeners');
+
+    socket!.on('receive_move', (data) {
+      print('⬅️ Received receive_move event: $data');
+      if (!isGameActive) return;
+
+      final moveData = data['move'];
+      final playerId = data['playerId'];
+      final boxCompleted = data['boxCompleted'] ?? false;
+      final serverScores = Map<String, int>.from(data['scores'] ?? {});
+
+      // ❌ PROBLEM: ये floating point coordinates को direct use कर रहा है
+      // ✅ FIX: Exact grid coordinates में convert करें
+      final lineStart = convertServerToExactGridPosition(
+          moveData['from']['x'], moveData['from']['y']);
+      final lineEnd = convertServerToExactGridPosition(
+          moveData['to']['x'], moveData['to']['y']);
+
+      print('🔄 COORDINATE CONVERSION:');
+      print(
+          '  Server -> From: (${moveData['from']['x']}, ${moveData['from']['y']})');
+      print('  Server -> To: (${moveData['to']['x']}, ${moveData['to']['y']})');
+      print('  Local  -> From: (${lineStart.x}, ${lineStart.y})');
+      print('  Local  -> To: (${lineEnd.x}, ${lineEnd.y})');
+
+      if (lineExists(lineStart, lineEnd)) {
+        print('⚠️ Line already exists, ignoring duplicate move from server.');
+        return;
+      }
+
+      final line = Line(
+        start: lineStart,
+        end: lineEnd,
+        color:
+            (playerId == _localPlayerId) ? localLineColor : opponentLineColor,
+      );
+      lines.add(line);
+
+      // Update scores
+      scorePlayer = serverScores[_localPlayerId] ?? scorePlayer;
+      scoreComputer = serverScores[_opponentId] ?? scoreComputer;
+      playerScoreNotifier.value = scorePlayer;
+      computerScoreNotifier.value = scoreComputer;
+
+      print(
+          '📊 Scores updated - Player: $scorePlayer, Opponent: $scoreComputer');
+
+      if (boxCompleted) {
+        print('🎯 Server reported box completion, checking locally...');
+        final localBoxCompleted =
+            checkForCompletedBoxes(playerId == _localPlayerId ? 'P1' : 'P2');
+        print(
+            '📦 Local box completion: $localBoxCompleted, Total boxes: ${completedBoxes.length}');
+        AudioHelper.playBoxCompleteSound(playerId == _localPlayerId);
+      } else {
+        AudioHelper.playLineTapSound(playerId == _localPlayerId);
+      }
+
+      checkGameOver();
+      onUpdateUI();
+    });
+    socket!.on('turn_update', (data) {
+      isLocalPlayerTurn = data['currentPlayer'] == _localPlayerId;
+      turnMessage = isLocalPlayerTurn ? "Your Turn" : "Opponent's Turn";
+      onUpdateUI();
+    });
+
+    socket!.on('move_error', (data) {
+      print('❌ Server move error: ${data['error']}');
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text("Error: ${data['error']}")));
+    });
+  }
+
+// ✅ NEW: Convert server coordinates to exact grid positions
+  vmath.Vector2 convertServerToExactGridPosition(
+      double serverX, double serverY) {
+    // Server coordinates are without offset, convert to exact grid multiples
+    final double gridX = (serverX / spacing).round() * spacing;
+    final double gridY = (serverY / spacing).round() * spacing;
+
+    // Add offset for local rendering
+    return vmath.Vector2(gridX + offsetX, gridY + offsetY);
+  }
 
   void reconnectSocket() {
     int retries = 0;
@@ -988,11 +1321,26 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   }
 
   bool lineExists(vmath.Vector2 start, vmath.Vector2 end) {
+    const double tolerance = 2.0; // Reduced tolerance for exact matching
+
+    return lines.any((line) {
+      final matchForward = (line.start - start).length < tolerance &&
+          (line.end - end).length < tolerance;
+
+      final matchReverse = (line.start - end).length < tolerance &&
+          (line.end - start).length < tolerance;
+
+      return matchForward || matchReverse;
+    });
+  }
+
+/*
+  bool lineExists(vmath.Vector2 start, vmath.Vector2 end) {
     return lines.any((line) =>
         (line.start == start && line.end == end) ||
         (line.start == end && line.end == start));
   }
-
+*/
   bool isValidLine(vmath.Vector2 dot1, vmath.Vector2 dot2) {
     double dx = (dot1.x - dot2.x).abs();
 
@@ -1246,23 +1594,20 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   }
 */
   //uper vala code thik  he mini issu he
-
   bool checkForCompletedBoxes(String player) {
     if (!isGameActive) return false;
     bool boxCompleted = false;
 
-    print(" Checking for completed boxes...");
+    print("🔍 Checking for completed boxes for: $player");
+    print(
+        "  Current lines: ${lines.length}, Completed boxes: ${completedBoxes.length}");
 
-    // 🛑 FIX 1: Determine the correct tag based on the current mode and turn
     String boxOwnerTag;
     if (isMultiplayerMode) {
-// Multiplayer: The 'player' argument is the correct tag ('P1' or 'P2') sent by the receiver.
       boxOwnerTag = player;
     } else if (isComputerMode) {
-      // Computer Mode: Based on local turn state (P or C)
       boxOwnerTag = isLocalPlayerTurn ? 'P' : 'C';
     } else {
-      // Pass and Play Mode: Based on local turn state (P1 or P2)
       boxOwnerTag = isLocalPlayerTurn ? 'P1' : 'P2';
     }
 
@@ -1272,18 +1617,20 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         vmath.Vector2 topRight = dots[i * gridSize + j + 1];
         vmath.Vector2 bottomLeft = dots[(i + 1) * gridSize + j];
         vmath.Vector2 bottomRight = dots[(i + 1) * gridSize + j + 1];
-        if (lineExists(topLeft, topRight) &&
-            lineExists(topRight, bottomRight) &&
-            lineExists(bottomRight, bottomLeft) &&
-            lineExists(bottomLeft, topLeft)) {
-          vmath.Vector2 boxCenter = vmath.Vector2(
-              (topLeft.x + bottomRight.x) / 2, (topLeft.y + bottomRight.y) / 2);
 
-// Improved Box Duplication Check
+        // Check all four sides
+        bool topLine = lineExists(topLeft, topRight);
+        bool rightLine = lineExists(topRight, bottomRight);
+        bool bottomLine = lineExists(bottomRight, bottomLeft);
+        bool leftLine = lineExists(bottomLeft, topLeft);
+
+        print(
+            "  Box [$i,$j] - Top: $topLine, Right: $rightLine, Bottom: $bottomLine, Left: $leftLine");
+
+        if (topLine && rightLine && bottomLine && leftLine) {
+          // ✅ FIX: Use proper box identification (not just center)
           bool alreadyExists = completedBoxes.any((box) {
-            double dx = (box.center.x - boxCenter.x).abs();
-            double dy = (box.center.y - boxCenter.y).abs();
-            return dx < 0.001 && dy < 0.001;
+            return box.topLeft == topLeft && box.bottomRight == bottomRight;
           });
 
           if (!alreadyExists) {
@@ -1294,46 +1641,35 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
             completedBoxes.add(Box(
               topLeft: topLeft,
               bottomRight: bottomRight,
-              center: boxCenter,
-              player: boxOwnerTag, // ✅ Use the mode-specific, correct tag
+              center: vmath.Vector2((topLeft.x + bottomRight.x) / 2,
+                  (topLeft.y + bottomRight.y) / 2),
+              player: boxOwnerTag,
               color: boxColor,
               borderRadius: 12.0,
               innerPadding: spacing * 0.2,
             ));
+
+            print("🎉 BOX COMPLETED at [$i,$j] by $boxOwnerTag");
             print(
-                " Box Completed at (${boxCenter.x}, ${boxCenter.y}) by $boxOwnerTag");
+                "  Position: (${topLeft.x},${topLeft.y}) to (${bottomRight.x},${bottomRight.y})");
 
-            // 🛑 FIX 2: Score Update Logic (Only run for non-multiplayer modes)
-            // Multiplayer score is handled by the server's receive_move handler
-            if (!isMultiplayerMode) {
-              if (boxOwnerTag == 'P' || boxOwnerTag == 'P1') {
-                scorePlayer++;
-                playerScoreNotifier.value = scorePlayer;
-              } else {
-                scoreComputer++;
-                computerScoreNotifier.value = scoreComputer;
-              }
-            }
-            // 🛑 END FIX 2
-
+            // Play sound and mark completion
             AudioHelper.playBoxCompleteSound(
                 boxOwnerTag == 'P1' || boxOwnerTag == 'P');
             boxCompleted = true;
+
+            // ✅ CRITICAL: Immediately update UI
+            onUpdateUI();
+          } else {
+            print("📌 Box [$i,$j] already exists in completedBoxes");
           }
         }
       }
     }
 
-    print(" Total Completed Boxes: ${completedBoxes.length}");
-    // onUpdateUI();
-
-    if (boxCompleted) {
-      print(" Box completed! Player gets another turn.");
-      return true;
-    } else {
-      print("❌ No box completed. Switching turn.");
-      return false;
-    }
+    print(
+        "📦 Box check completed - New: $boxCompleted, Total: ${completedBoxes.length}");
+    return boxCompleted;
   }
 
   void checkGameOver() {
