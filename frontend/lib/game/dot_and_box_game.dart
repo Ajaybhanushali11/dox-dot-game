@@ -1,9 +1,11 @@
 import 'dart:math';
+import 'package:flame/extensions.dart';
 
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
+import 'package:flame/events.dart';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:vector_math/vector_math_64.dart' as vmath;
@@ -16,7 +18,7 @@ import 'box.dart' show Box;
 import 'computer_ai.dart';
 import 'line.dart';
 
-class DotsAndBoxesGame extends FlameGame with TapDetector {
+class DotsAndBoxesGame extends FlameGame with TapCallbacks {
   final VoidCallback onUpdateUI;
 
   bool isMultiplayerMode;
@@ -86,7 +88,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
   }*/
 
-  Offset? selectedDot; // Yeh store karega first dot
+  //Offset? selectedDot; // Yeh store karega first dot
 
   // List<Offset> allDots = []; // Sabhi dots ki list
 
@@ -151,6 +153,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     return Offset(vector.x, vector.y);
   }
 
+/*
   Offset? findClosestDot(Offset position) {
     const double threshold = 25.0;
 
@@ -162,7 +165,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
     return null;
   }
-
+*/
   void addLine(Offset start, Offset end) {
     if (!isGameActive || (isMultiplayerMode && !isLocalPlayerTurn)) return;
     final line = Line(
@@ -351,8 +354,14 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
   void applyOpponentMove(Map<String, dynamic> moveData) {
     final line = Line(
-      start: Vector2(moveData['from']['x'], moveData['from']['y']),
-      end: Vector2(moveData['to']['x'], moveData['to']['y']),
+      start: vmath.Vector2(
+        moveData['from']['x'].toDouble(),
+        moveData['from']['y'].toDouble(),
+      ),
+      end: vmath.Vector2(
+        moveData['to']['x'].toDouble(),
+        moveData['to']['y'].toDouble(),
+      ),
       color: opponentLineColor,
     );
 
@@ -640,6 +649,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 */
   /////----------------11/10
   ///
+
   @override
   void render(Canvas canvas) {
     super.render(canvas);
@@ -654,7 +664,10 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
 
       // Outer Box with shadow
       final RRect outerRRect = RRect.fromRectAndRadius(
-        Rect.fromPoints(box.topLeft.toOffset(), box.bottomRight.toOffset()),
+        Rect.fromPoints(
+          Offset(box.topLeft.x, box.topLeft.y),
+          Offset(box.bottomRight.x, box.bottomRight.y),
+        ),
         Radius.circular(12.0),
       );
 
@@ -721,7 +734,14 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
         ..strokeWidth = 4
         ..strokeCap = StrokeCap.round;
 
-      canvas.drawLine(line.start.toOffset(), line.end.toOffset(), linePaint);
+      /*canvas.drawLine(line.start.toOffset(), line.end.toOffset(), linePaint);
+   
+   */
+      canvas.drawLine(
+        Offset(line.start.x, line.start.y),
+        Offset(line.end.x, line.end.y),
+        linePaint,
+      );
     }
 
     // 3. Draw dots on top
@@ -754,7 +774,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   }
 
 // --- Code to ADD to  ---
-  void onTapDown(TapDownInfo info) {
+  /* void onTapDown(TapDownInfo info) {
 // Early returns for invalid states
 
     if (isAITurn || !isGameActive) return;
@@ -833,6 +853,32 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     }
 
     checkGameOver();
+  }
+*/
+  @override
+  void onTapDown(TapDownEvent event) {
+    if (isAITurn || !isGameActive) return;
+
+    final vmath.Vector2 tapPoint =
+        vmath.Vector2(event.localPosition.x, event.localPosition.y);
+
+    final nearestLine = findNearestLine(tapPoint);
+
+    if (nearestLine == null || lineExists(nearestLine.start, nearestLine.end)) {
+      return;
+    }
+
+    lines.add(Line(
+      start: nearestLine.start,
+      end: nearestLine.end,
+      color: isLocalPlayerTurn ? localLineColor : opponentLineColor,
+    ));
+
+    bool boxCompleted = handleBoxCompletion();
+
+    if (!boxCompleted) togglePlayerTurn();
+
+    onUpdateUI();
   }
 
   void handleComputerMove(Line nearestLine) {
@@ -943,7 +989,7 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
   }
 
 // ✅ NEW: Find exact grid position from tap
-  Offset findExactGridPosition(Offset position) {
+  /* Offset findExactGridPosition(Offset position) {
     double minDistance = double.infinity;
     Offset nearestDot = position;
 
@@ -956,7 +1002,24 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
     }
 
     return nearestDot;
+  }*/
+  Offset findExactGridPosition(Offset position) {
+    double minDistance = double.infinity;
+    Offset nearestDot = position;
+
+    for (final dot in dots) {
+      final Offset dotOffset = Offset(dot.x, dot.y);
+
+      final distance = (dotOffset - position).distance;
+      if (distance < minDistance) {
+        minDistance = distance;
+        nearestDot = dotOffset;
+      }
+    }
+
+    return nearestDot;
   }
+
 // --- Corrected _handleMultiplayerMove method ---
 
   /* void handleMultiplayerMove(Line line) {
@@ -1637,12 +1700,9 @@ class DotsAndBoxesGame extends FlameGame with TapDetector {
             Color boxColor = (boxOwnerTag == 'P' || boxOwnerTag == 'P1')
                 ? Colors.green
                 : Colors.red;
-
             completedBoxes.add(Box(
               topLeft: topLeft,
               bottomRight: bottomRight,
-              center: vmath.Vector2((topLeft.x + bottomRight.x) / 2,
-                  (topLeft.y + bottomRight.y) / 2),
               player: boxOwnerTag,
               color: boxColor,
               borderRadius: 12.0,

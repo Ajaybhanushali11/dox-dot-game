@@ -66,7 +66,7 @@ class ScoreOverlay extends StatelessWidget {
                   username: player2Name,
                   imagePath: player2Image,
                   score: game.scoreComputer,
-                  isActive: !isPlayer2Active,
+                  isActive: isPlayer2Active,
                   activeColor: Colors.redAccent,
                 ),
               ],

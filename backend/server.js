@@ -63,7 +63,7 @@ function isValidMove(roomId, move) {
 // ✅ CORS Enable Karo (Local Network ke liye)
 app.use(
   cors({
-    origin: ["http://192.168.0.106:3000"], // ✅ Yaha IP dalna zaroori hai
+    origin: ["http://192.168.29.219:3000"], // ✅ Yaha IP dalna zaroori hai
     credentials: true,
   })
 );
@@ -271,7 +271,7 @@ app.post("/register", async (req, res) => {
 // server.js (Core Game Logic Functions)
 const GRID_SIZE = 5; // Must match Dart's gridSize
 const SPACING = 100; // Must match Dart's spacing (Essential for synchronization)
-const TOLERANCE = 20;
+const TOLERANCE = 5;
 // For safe float comparison
 
 // Helper: Safely check if a line exists (essential for float accuracy)
