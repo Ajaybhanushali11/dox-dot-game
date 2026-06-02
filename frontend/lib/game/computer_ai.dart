@@ -1,11 +1,9 @@
-
 import 'dart:math';
 
+import 'package:box_dot_game/component/audio_helper.dart';
+import 'package:box_dot_game/game/dot_and_box_game.dart';
+import 'package:box_dot_game/game/line.dart';
 import 'package:flutter/material.dart';
-
-import '../component/audio_helper.dart';
-import 'dot_and_box_game.dart';
-import 'line.dart';
 
 class ComputerAI {
   static final Random random = Random();

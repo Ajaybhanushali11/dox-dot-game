@@ -63,9 +63,9 @@ function isValidMove(roomId, move) {
 // ✅ CORS Enable Karo (Local Network ke liye)
 app.use(
   cors({
-    origin: ["http://192.168.29.219:3000"], // ✅ Yaha IP dalna zaroori hai
+    origin: ["http://192.168.0.104:3000"], // ✅ Yaha IP dalna zaroori hai
     credentials: true,
-  })
+  }),
 );
 mongoose
   .connect("mongodb://localhost:27017/box_dot_game")
@@ -369,119 +369,97 @@ io.on("connection", (socket) => {
     }
   });
 
-  // 💡 IMPORTANT: Made the function 'async' to use 'await' for DB call
+  // 💡 COMPLETE WORKING MATCHMAKING SYSTEM
   socket.on("join_match", async (data) => {
-    console.log("LOG: join_match received."); // <--- New Log here
+    console.log("=== JOIN MATCH RECEIVED ===");
+    console.log("Data:", data);
 
     const localUserId = data?.userId;
 
-    // --- 1. Fetch Local Player Profile ---
-    // If you're allowing guests, you can skip this, but for logged-in users, it's essential
+    // --- 1. Validate User ID ---
     if (!localUserId) {
-      console.log("LOG: ERROR - User ID missing in join_match data.");
-
-      return socket.emit("error", "User ID missing for matchmaking.");
+      console.log("❌ User ID missing in join_match data");
+      return socket.emit("error", "User ID required for matchmaking");
     }
 
-    // 🛑 CRITICAL FIX: Ensure localUserId is converted to MongoDB ObjectId
-    // This solves the 'Profile not found' error when the user ID is a string.
-    let objectIdUserId;
     try {
-      objectIdUserId = new mongoose.Types.ObjectId(localUserId);
-    } catch (e) {
-      console.error(`LOG: ERROR - Invalid UserId format: ${localUserId}`);
-      return socket.emit("error", "Invalid user ID format.");
-    } // Fetch profile to get the correct username
-    /* // Fetch profile to get the correct username
-    const localPlayerProfile = await Player.findOne({ userId: localUserId });
-*/
-    // ✅ FIX APPLIED: You must use the objectIdUserId variable here!
-    const localPlayerProfile = await Player.findOne({ userId: objectIdUserId });
-
-    if (!localPlayerProfile) {
-      console.error(`Profile not found for userId: ${localUserId}`);
-      return socket.emit("error", "Player profile not found for matchmaking.");
-    }
-
-    // Store the fetched data for later use (e.g., if this socket waits)
-    socket.userData = {
-      userId: localUserId,
-      username: localPlayerProfile.username || `P-${localUserId.slice(0, 4)}`,
-    };
-
-    console.log(
-      `Matchmaking attempt: User ID: ${localUserId}, Username: ${socket.userData.username}`
-    );
-
-    // --- 2. Matchmaking Logic ---
-    if (waiting.length > 0) {
-      const peerSocket = waiting.shift();
-
-      // Peer data is already stored in userData when they started waiting
-      const peerUserId = peerSocket.userData.userId;
-      const peerUsername = peerSocket.userData.username;
-
-      // 🛑 CRITICAL DUPLICATE ID CHECK
-      if (peerUserId === localUserId) {
-        console.error(
-          `LOG: ERROR - Duplicate ID found! ${localUserId}. Re-queueing self.`
-        );
-        // Re-queue the player who was waiting, and tell the new player about the error.
-        waiting.push(peerSocket);
-        return socket.emit(
-          "error",
-          "Error: You are already in the queue or logged in elsewhere."
-        );
+      // --- 2. Fetch Player Profile ---
+      const localPlayerProfile = await Player.findOne({ userId: localUserId });
+      
+      if (!localPlayerProfile) {
+        console.error(`❌ Profile not found for userId: ${localUserId}`);
+        return socket.emit("error", "Player profile not found");
       }
-      console.log(
-        `LOG: MATCH FOUND! Players: ${socket.userData.username} vs ${peerUsername}`
-      );
 
-      const roomId = `room-${localUserId}-${peerUserId}`;
+      // Store user data
+      socket.userData = {
+        userId: localUserId,
+        username: localPlayerProfile.username || `Player${localUserId.slice(-4)}`,
+      };
 
-      // --- 3. Room Creation (No change here) ---
+      console.log(`✅ Player joined matchmaking: ${socket.userData.username} (${localUserId})`);
 
-      createRoom(roomId, localUserId, peerUserId); // Room created here
+      // --- 3. Matchmaking Logic ---
+      if (waiting.length > 0) {
+        const peerSocket = waiting.shift();
+        const peerUserId = peerSocket.userData.userId;
+        const peerUsername = peerSocket.userData.username;
 
-      socket.join(roomId);
-      peerSocket.join(roomId);
+        // Prevent matching with self
+        if (peerUserId === localUserId) {
+          console.log("❌ Duplicate user detected, re-queuing");
+          waiting.push(peerSocket);
+          return socket.emit("error", "You are already in the queue");
+        }
 
-      // --- 4. CRITICAL FIX: Send specific 'start_game' event to EACH player ---
+        // Create unique room
+        const roomId = `room-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        
+        // Create room with proper structure
+        rooms[roomId] = {
+          players: [peerUserId, localUserId],
+          currentPlayer: peerUserId, // First player (who waited) starts
+          lines: [],
+          scores: { [peerUserId]: 0, [localUserId]: 0 },
+          completedBoxes: [],
+          createdAt: Date.now(),
+        };
 
-      // A. Send Start Game message to the LOCAL player (The second joiner)
-      socket.emit("start_game", {
-        roomId,
-        opponent: {
-          id: peerUserId,
-          username: peerUsername,
-        },
-        youStart: false, // Optional: You can add this flag if needed
-      });
+        // Join both players to room
+        socket.join(roomId);
+        peerSocket.join(roomId);
 
-      // B. Send Start Game message to the PEER player (The one waiting)
-      peerSocket.emit("start_game", {
-        roomId,
-        opponent: {
-          id: localUserId,
-          username: socket.userData.username,
-        },
-        youStart: true, // Optional: You can add this flag if needed
-      });
+        console.log(`🎮 MATCH FOUND: ${socket.userData.username} vs ${peerUsername}`);
+        console.log(`🏠 Room created: ${roomId}`);
 
-      // --- 5. Broadcast the starting turn (No change here) ---
-      io.to(roomId).emit("turn_update", {
-        currentPlayer: rooms[roomId].currentPlayer,
-      });
-    } else {
-      console.log(
-        `LOG: Waiting for opponent. ${
-          socket.userData.username
-        } (ID: ${localUserId.slice(-4)}) added to queue.`
-      );
+        // Send start game to both players
+        socket.emit("start_game", {
+          roomId,
+          opponent: { id: peerUserId, username: peerUsername },
+          youStart: false
+        });
 
-      // Player is waiting
-      waiting.push(socket);
-      socket.emit("waiting", { username: socket.userData.username });
+        peerSocket.emit("start_game", {
+          roomId,
+          opponent: { id: localUserId, username: socket.userData.username },
+          youStart: true
+        });
+
+        // Broadcast initial turn
+        io.to(roomId).emit("turn_update", {
+          currentPlayer: peerUserId
+        });
+
+      } else {
+        // Add to waiting queue
+        waiting.push(socket);
+        console.log(`⏳ ${socket.userData.username} added to waiting queue`);
+        socket.emit("waiting", { username: socket.userData.username });
+      }
+
+    } catch (error) {
+      console.error("❌ Error in join_match:", error);
+      socket.emit("error", "Server error during matchmaking");
     }
   });
   // server.js (Inside io.on("connection", ...) - REPLACE the existing socket.on("make_move", ...))
@@ -556,107 +534,94 @@ io.on("connection", (socket) => {
     }
   }); */ //10/8
   // Game completion
+  // ✅ COMPLETE WORKING MOVE HANDLING SYSTEM
   socket.on("make_move", ({ roomId, move }) => {
-    console.log("\n=== 🎯 MAKE_MOVE EVENT START ===");
-    console.log("📦 Received move data:");
-    console.log("  RoomId:", roomId);
-    console.log("  PlayerId:", move.playerId);
-    console.log("  From:", JSON.stringify(move.from));
-    console.log("  To:", JSON.stringify(move.to));
+    console.log("\n=== 🎯 MOVE RECEIVED ===");
+    console.log("Room:", roomId);
+    console.log("Player:", move.playerId);
+    console.log("Move:", JSON.stringify(move));
 
-    // 🛑 STEP 1: Basic validation
-    if (!isValidMove(roomId, move)) {
-      console.log("❌ BASIC VALIDATION FAILED");
-      console.log("  RoomId valid:", !!roomId);
-      console.log("  Move object exists:", !!move);
-      console.log("  From exists:", !!move?.from);
-      console.log("  To exists:", !!move?.to);
-      console.log("  PlayerId exists:", !!move?.playerId);
-
-      return socket.emit("move_error", {
-        error: "Move data is incomplete or invalid.",
-      });
+    // --- 1. VALIDATION ---
+    if (!roomId || !move || !move.from || !move.to || !move.playerId) {
+      console.log("❌ Invalid move data");
+      return socket.emit("move_error", { error: "Invalid move data" });
     }
-    console.log("✅ Basic validation passed");
 
-    // 🛑 STEP 2: Room validation
     const room = rooms[roomId];
     if (!room) {
-      console.log("❌ ROOM NOT FOUND");
-      console.log("  Available rooms:", Object.keys(rooms));
+      console.log("❌ Room not found:", roomId);
       return socket.emit("move_error", { error: "Room not found" });
     }
-    console.log("✅ Room found - Players:", room.players);
 
-    // 🛑 STEP 3: Turn validation
+    // --- 2. TURN VALIDATION ---
     if (room.currentPlayer !== move.playerId) {
-      console.log("❌ WRONG TURN");
-      console.log("  Current player should be:", room.currentPlayer);
-      console.log("  But moving player is:", move.playerId);
-      console.log("  All players in room:", room.players);
-      return socket.emit("move_error", { error: "It is not your turn" });
+      console.log("❌ Not player's turn. Current:", room.currentPlayer, "Moving:", move.playerId);
+      return socket.emit("move_error", { error: "Not your turn" });
     }
-    console.log("✅ Turn validation passed");
 
-    // 🛑 STEP 4: Duplicate line check
-    const isDuplicate = isLineDrawn(room.lines, move.from, move.to);
+    // --- 3. CONVERT TO EXACT GRID COORDINATES ---
+    const exactMove = {
+      from: {
+        x: Math.round(move.from.x / SPACING) * SPACING,
+        y: Math.round(move.from.y / SPACING) * SPACING
+      },
+      to: {
+        x: Math.round(move.to.x / SPACING) * SPACING,
+        y: Math.round(move.to.y / SPACING) * SPACING
+      },
+      playerId: move.playerId
+    };
+
+    console.log("🔄 COORDINATE CONVERSION:");
+    console.log("  Original -> From:", move.from);
+    console.log("  Original -> To:", move.to);
+    console.log("  Exact   -> From:", exactMove.from);
+    console.log("  Exact   -> To:", exactMove.to);
+
+    // --- 4. DUPLICATE LINE CHECK WITH EXACT COORDINATES ---
+    const isDuplicate = room.lines.some(line => {
+      const sameForward = line.from.x === exactMove.from.x && line.from.y === exactMove.from.y &&
+                          line.to.x === exactMove.to.x && line.to.y === exactMove.to.y;
+      const sameReverse = line.from.x === exactMove.to.x && line.from.y === exactMove.to.y &&
+                          line.to.x === exactMove.from.x && line.to.y === exactMove.from.y;
+      return sameForward || sameReverse;
+    });
+
     if (isDuplicate) {
-      console.log("❌ DUPLICATE LINE DETECTED");
-      console.log("  Attempted line - From:", move.from, "To:", move.to);
-      console.log("  Total existing lines:", room.lines.length);
-
-      // Show matching lines for debugging
-      room.lines.forEach((line, index) => {
-        const isMatch = isLineDrawn([line], move.from, move.to);
-        if (isMatch) {
-          console.log(`  💥 Matching line ${index}:`, {
-            from: line.from,
-            to: line.to,
-          });
-        }
-      });
-
+      console.log("❌ Line already exists");
       return socket.emit("move_error", { error: "Line already drawn" });
     }
-    console.log("✅ No duplicate lines found");
 
-    // ✅ STEP 5: Add the move to room
-    console.log("➕ Adding move to room lines...");
-    room.lines.push(move);
-    console.log("✅ Move added - Total lines now:", room.lines.length);
+    // --- 5. ADD EXACT MOVE ---
+    room.lines.push(exactMove);
+    console.log("✅ Move added. Total lines:", room.lines.length);
 
-    // ✅ STEP 6: Check for box completion
-    console.log("🔍 Checking for box completion...");
-    const boxCompleted = checkForBoxCompletion(room, move);
-    console.log("📦 Box completion result:", boxCompleted);
-    console.log("📊 Updated scores:", room.scores);
+    // --- 6. CHECK BOX COMPLETION ---
+    const boxCompleted = checkForBoxCompletion(room, exactMove);
+    console.log("📦 Box completed:", boxCompleted);
 
-    // ✅ STEP 7: Broadcast the move to all players
-    console.log("📢 Broadcasting move to room:", roomId);
+    // --- 7. BROADCAST TO ALL PLAYERS ---
     io.to(roomId).emit("receive_move", {
-      move: move,
+      move: exactMove,
       playerId: move.playerId,
       boxCompleted: boxCompleted,
       scores: room.scores,
     });
-    console.log("✅ Move broadcasted successfully");
 
-    // ✅ STEP 8: Change turn if no box was completed
+    // --- 7. UPDATE TURN IF NEEDED ---
     if (!boxCompleted) {
-      const nextPlayerId = room.players.find((id) => id !== move.playerId);
+      const nextPlayerId = room.players.find(id => id !== move.playerId);
       room.currentPlayer = nextPlayerId;
-
-      console.log("🔄 Changing turn to:", nextPlayerId);
-
+      
       io.to(roomId).emit("turn_update", {
         currentPlayer: room.currentPlayer,
       });
-      console.log("✅ Turn updated");
+      console.log("🔄 Turn changed to:", nextPlayerId);
     } else {
-      console.log("🎉 Box completed! Player gets another turn:", move.playerId);
+      console.log("🎉 Player gets another turn");
     }
 
-    console.log("=== ✅ MAKE_MOVE EVENT COMPLETED ===\n");
+    console.log("✅ Move processed successfully\n");
   });
   socket.on(
     "game_over",
@@ -697,7 +662,7 @@ io.on("connection", (socket) => {
       } catch (error) {
         console.error("Error updating stats:", error);
       }
-    }
+    },
   );
 
   // Disconnection handling
@@ -717,7 +682,7 @@ io.on("connection", (socket) => {
         if (rooms[roomId].length === 0) delete rooms[roomId];
       } else if (rooms[roomId]?.players) {
         rooms[roomId].players = rooms[roomId].players.filter(
-          (id) => id !== socket.id
+          (id) => id !== socket.id,
         );
         if (rooms[roomId].players.length === 0) {
           delete rooms[roomId];
@@ -828,5 +793,5 @@ app.get("/profile", async (req, res) => {
 
 const PORT = 3000;
 server.listen(PORT, () => {
-  console.log(`Server running on http://192.168.0.106:${PORT}`);
+  console.log(`Server running on http://192.168.29.219:${PORT}`);
 });
