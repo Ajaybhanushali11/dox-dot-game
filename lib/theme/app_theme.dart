@@ -1,38 +1,37 @@
 import 'package:flutter/material.dart';
+import 'app_colors.dart';
 
+/// Centralized ThemeData configurations for Light and Dark modes.
 class AppTheme {
-  static ThemeData get darkTheme {
+  static ThemeData get lightTheme {
     return ThemeData(
-      brightness: Brightness.dark,
-      primaryColor: Colors.deepPurpleAccent,
-      scaffoldBackgroundColor: const Color(0xFF1A1A2E),
-      colorScheme: const ColorScheme.dark(
-        primary: Colors.deepPurpleAccent,
-        secondary: Colors.tealAccent,
-        surface: Color(0xFF16213E),
-      ),
-      textTheme: const TextTheme(
-        displayLarge: TextStyle(
-          fontSize: 32,
-          fontWeight: FontWeight.bold,
-          color: Colors.white,
-          fontFamily: 'Roboto',
-        ),
-        bodyLarge: TextStyle(
-          fontSize: 18,
-          color: Colors.white70,
-          fontFamily: 'Roboto',
-        ),
+      brightness: Brightness.light,
+      primaryColor: AppColors.lightPrimary,
+      scaffoldBackgroundColor: AppColors.scaffoldBackground,
+      cardColor: AppColors.lightSurface,
+      dialogBackgroundColor: AppColors.lightSurface,
+      dividerColor: AppColors.lightSurfaceMuted,
+      colorScheme: const ColorScheme.light(
+        primary: AppColors.lightPrimary,
+        primaryContainer: AppColors.lightPrimaryDark,
+        secondary: AppColors.lightPrimaryLight,
+        surface: AppColors.lightSurface,
+        error: AppColors.error,
+        onPrimary: AppColors.white,
+        onSecondary: AppColors.black,
+        onSurface: AppColors.black,
+        outline: AppColors.lightGrey,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF0F3460),
+        backgroundColor: AppColors.lightPrimaryDark,
+        foregroundColor: AppColors.white,
         elevation: 0,
         centerTitle: true,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.deepPurpleAccent,
-          foregroundColor: Colors.white,
+          backgroundColor: AppColors.lightPrimary,
+          foregroundColor: AppColors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -42,6 +41,41 @@ class AppTheme {
     );
   }
 
-  // You can easily add more themes here in the future
-  // static ThemeData get lightTheme { ... }
+  static ThemeData get darkTheme {
+    return ThemeData(
+      brightness: Brightness.dark,
+      primaryColor: AppColors.darkPrimary,
+      scaffoldBackgroundColor: AppColors.scaffoldBackground,
+      cardColor: AppColors.darkSurface,
+      dialogBackgroundColor: AppColors.darkSurface,
+      dividerColor: AppColors.darkSurfaceMuted,
+      colorScheme: const ColorScheme.dark(
+        primary: AppColors.darkPrimary,
+        primaryContainer: AppColors.darkPrimaryDark,
+        secondary: AppColors.darkPrimaryLight,
+        surface: AppColors.darkSurface,
+        error: AppColors.error,
+        onPrimary: AppColors.white,
+        onSecondary: AppColors.white,
+        onSurface: AppColors.white,
+        outline: AppColors.darkGrey,
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: AppColors.darkPrimaryDark,
+        foregroundColor: AppColors.white,
+        elevation: 0,
+        centerTitle: true,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.darkPrimary,
+          foregroundColor: AppColors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        ),
+      ),
+    );
+  }
 }

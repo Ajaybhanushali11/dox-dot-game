@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 class AnimatedNavigator {
   //is me Fade +slide he
 
-  static void navigateWithFadeAndSlide(BuildContext context, Widget screen) {
+  static void navigateWithFadeAndSlide(BuildContext context, Widget screen, {bool opaque = true}) {
     Navigator.push(
       context,
       PageRouteBuilder(
+        opaque: opaque,
+        barrierColor: opaque ? null : Colors.black54,
         transitionDuration: Duration(milliseconds: 500), // Animation Speed
         pageBuilder: (context, animation, secondaryAnimation) => screen,
         transitionsBuilder: (context, animation, secondaryAnimation, child) {

@@ -10,6 +10,8 @@ import 'models/player.dart';
 import 'provider/player_provider.dart';
 import 'screens/shared_game_screen.dart';
 import 'screens/matching_screen.dart';
+import 'config/api_config.dart';
+import 'service/socket_service.dart';
 
 class PlayWithMultiplayer extends StatefulWidget {
   const PlayWithMultiplayer({Key? key}) : super(key: key);
@@ -31,6 +33,8 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
 
   /// Guard flag: prevents setState after dispose.
   bool _disposed = false;
+  PlayerProvider? _playerProvider;
+  SocketService? _socketService;
 
   @override
   void initState() {
@@ -38,15 +42,30 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
     _initializeMultiplayer();
   }
 
-  /// Safe setState — never calls setState on a disposed or unmounted widget.
-  void _safeSetState(VoidCallback fn) {
-    if (!_disposed && mounted) setState(fn);
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _playerProvider = Provider.of<PlayerProvider>(context, listen: false);
+    _socketService = Provider.of<SocketService>(context, listen: false);
   }
+
+  /// Safe setState — always executes after the current build frame completes to prevent 'setState() during build' exceptions.
+  void _safeSetState(VoidCallback fn) {
+    if (_disposed || !mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_disposed && mounted) setState(fn);
+    });
+  }
+
+  Timer? _retryTimer;
 
   Future<void> _initializeMultiplayer() async {
     try {
-      final provider = Provider.of<PlayerProvider>(context, listen: false);
-      final localPlayerId = provider.currentPlayer?.id;
+      _playerProvider = Provider.of<PlayerProvider>(context, listen: false);
+      _socketService = Provider.of<SocketService>(context, listen: false);
+
+      _playerProvider?.setOpponent(null);
+      final localPlayerId = _playerProvider?.currentPlayer?.id;
 
       if (localPlayerId == null) {
         _safeSetState(() {
@@ -59,20 +78,39 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
       roomId =
           'room-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
 
-      const String serverIP = '192.168.0.104';
+      // 1. Build socket with explicit transport and reconnection settings
       socket = IO.io(
-        'http://$serverIP:3000',
+        ApiConfig.socketUrl,
         IO.OptionBuilder()
             .setTransports(['websocket'])
-            .enableAutoConnect()
+            .disableAutoConnect()
+            .enableReconnection()
+            .setReconnectionAttempts(10)
+            .setReconnectionDelay(1500)
             .build(),
       );
 
-      // Disable auto-reconnect — we handle it via UI cancel/retry flow.
-      socket!.io.options?['reconnection'] = false;
-
+      // 2. Attach all listeners first so no events are dropped
       _setupSocketListeners(localPlayerId);
+
+      // 3. Initiate connection explicitly
       socket!.connect();
+
+      // 4. If already connected synchronously, emit join_match
+      if (socket!.connected) {
+        _safeSetState(() => connecting = false);
+        socket!.emit('join_match', {'userId': localPlayerId});
+      }
+
+      // 5. One-shot fallback timer: only reconnects if the socket failed to connect initially
+      _retryTimer?.cancel();
+      _retryTimer = Timer(const Duration(seconds: 5), () {
+        if (_disposed || !mounted || gameStarted || waitingForPeer) return;
+        if (socket != null && !socket!.connected) {
+          print('🔄 Retrying initial matchmaking connection...');
+          socket!.connect();
+        }
+      });
     } catch (e) {
       _safeSetState(() {
         connecting = false;
@@ -82,17 +120,40 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
   }
 
   void _setupSocketListeners(String localPlayerId) {
-    // 1. Connection success.
+    // 1. Connection success
     socket!.onConnect((_) {
-      print('✅ Connected to server');
+      print("✅ Matchmaking socket connected");
       if (_disposed || !mounted) return;
       _safeSetState(() => connecting = false);
       socket!.emit('join_match', {'userId': localPlayerId});
     });
 
-    // 2. Server placed us in the waiting queue.
+    socket!.onReconnect((_) {
+      print("🔄 Matchmaking socket reconnected");
+      if (_disposed || !mounted) return;
+      _safeSetState(() => connecting = false);
+      if (!gameStarted) {
+        socket!.emit('join_match', {'userId': localPlayerId});
+      }
+    });
+
+    socket!.onConnectError((err) {
+      print("❌ Matchmaking socket connect error: $err");
+    });
+
+    socket!.onError((err) => print("❌ Socket error: $err"));
+    socket!.onDisconnect((_) {
+      print("🔌 Matchmaking socket disconnected");
+      if (_disposed || !mounted) return;
+      if (!gameStarted) {
+        _safeSetState(() => connecting = true);
+      }
+    });
+
+    // 2. Server placed us in the waiting queue
     socket!.on('waiting', (data) {
-      print('⏳ Waiting for opponent…');
+      print('⏳ Waiting for opponent in queue…');
+      _retryTimer?.cancel();
       if (_disposed || !mounted) return;
       _safeSetState(() {
         connecting = false;
@@ -100,21 +161,26 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
       });
     });
 
-    // 3. Opponent found — start the game.
+    // 3. Opponent found — start the game
     socket!.on('start_game', (data) async {
       print('🎮 Game starting!');
       _timer?.cancel();
+      _retryTimer?.cancel();
       if (_disposed || !mounted) return;
 
       final matchedRoom = data['roomId'] as String;
       final opponentData = data['opponent'] as Map<String, dynamic>;
-      final bool youStart = data['youStart'] == true; // ✅ Read who starts
+      final bool youStart = data['youStart'] == true;
 
       print('🎯 YOU START: $youStart');
 
-      final provider = Provider.of<PlayerProvider>(context, listen: false);
       final opponentPlayer = Player.fromJson(opponentData);
-      provider.setOpponent(opponentPlayer);
+
+      // Safely update providers outside build cycle
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _playerProvider?.setOpponent(opponentPlayer);
+        _socketService?.markUserOnline(opponentPlayer.id);
+      });
 
       // Brief visual delay so the connection ring animates to completion.
       await Future.delayed(const Duration(milliseconds: 1500));
@@ -127,16 +193,16 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
           socket: socket!,
           roomId: matchedRoom,
           onUpdateUI: () {
-            if (!_disposed && mounted) setState(() {});
+            _safeSetState(() {});
           },
           isMultiplayerMode: true,
           isComputerMode: false,
           isPassAndPlayMode: false,
           context: context,
-          player1: provider.currentPlayer,
+          player1: _playerProvider?.currentPlayer,
           player2: opponentPlayer,
           opponentLineColor: Colors.red,
-          initialTurn: youStart, // ✅ Pass initial turn to game
+          initialTurn: youStart,
         );
       });
     });
@@ -174,6 +240,7 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
 
   void cancelMatch() {
     _timer?.cancel();
+    _retryTimer?.cancel();
     try {
       socket?.emit('leave_room', roomId);
       socket?.disconnect();
@@ -185,6 +252,7 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
+    _retryTimer?.cancel();
     try {
       socket?.off('connect');
       socket?.off('waiting');
@@ -302,8 +370,7 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
           children: [
             const CircularProgressIndicator(color: Colors.blueAccent),
             const SizedBox(height: 16),
-            Text('Loading…',
-                style: GoogleFonts.outfit(color: Colors.white54)),
+            Text('Loading…', style: GoogleFonts.outfit(color: Colors.white54)),
           ],
         ),
       ),

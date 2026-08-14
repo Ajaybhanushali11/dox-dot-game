@@ -33,7 +33,7 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   // Set opponent player
-  Future<void> setOpponent(Player opponent) async {
+  Future<void> setOpponent(Player? opponent) async {
     _opponentPlayer = opponent;
     notifyListeners();
   }
@@ -90,6 +90,7 @@ class PlayerProvider extends ChangeNotifier {
       xp: 1200,
       totalScore: 7550,
       gamesPlayed: 15,
+      usernameSet: true,
     );
     notifyListeners();
   }

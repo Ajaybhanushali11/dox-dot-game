@@ -1,152 +1,233 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:socket_io_client/socket_io_client.dart' as IO;
+import 'package:google_fonts/google_fonts.dart';
 
-import '../game/dot_and_box_game.dart';
 import '../models/player.dart';
 import '../provider/player_provider.dart';
+import '../service/socket_service.dart';
 import 'create_join_room_screen.dart';
+import 'friends_screen.dart';
 import 'matching_screen.dart';
-import 'shared_game_screen.dart';
 
 class PlayWithFriend extends StatefulWidget {
-  const PlayWithFriend({Key? key}) : super(key: key);
+  final bool isEmbedded;
+  final int initialTabIndex;
+
+  const PlayWithFriend({
+    Key? key,
+    this.isEmbedded = false,
+    this.initialTabIndex = 0,
+  }) : super(key: key);
 
   @override
-  _PlayWithFriendState createState() => _PlayWithFriendState();
+  State<PlayWithFriend> createState() => _PlayWithFriendState();
 }
 
-class _PlayWithFriendState extends State<PlayWithFriend> {
-  late IO.Socket socket;
-  bool _waiting = false;
-  String _roomId = '';
-  final int entryFee = 100;
-  Player? _opponent;
+class _PlayWithFriendState extends State<PlayWithFriend>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
 
   @override
   void initState() {
     super.initState();
-    socket = IO.io(
-      'http://192.168.0.107:3000',
-      IO.OptionBuilder()
-          .setTransports(['websocket'])
-          .disableAutoConnect()
-          .enableForceNew()
-          .build(),
-    )..connect();
-
-    socket.on('connect', (_) => print('Socket connected'));
-
-    socket.on('start_game', (data) async {
-      final room = (data is Map && data.containsKey('roomId'))
-          ? (data['roomId'] ?? _roomId)
-          : _roomId;
-
-      setState(() {
-        _opponent = Player(
-          id: "friend_player",
-          username: "Friend",
-          profileImage: "assets/images/default_avatar.png",
-          coins: 100,
-          diamonds: 5,
-          wins: 0,
-          losses: 0,
-          averageScore: 0,
-          level: 1,
-          xp: 0,
-          totalScore: 0,
-          gamesPlayed: 0,
-        );
-      });
-
-      // Wait 1.5 seconds for visual ring completion transition
-      await Future.delayed(const Duration(milliseconds: 1500));
-
-      if (mounted) {
-        final game = DotsAndBoxesGame(
-          socket: socket,
-          roomId: room,
-          onUpdateUI: () => setState(() {}),
-          isMultiplayerMode: true,
-          isComputerMode: false,
-          isPassAndPlayMode: false,
-          context: context,
-        );
-
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => SharedGameScreen(
-              game: game,
-              showFloatingMenu: true,
-              isGradientBackground: false,
-            ),
-          ),
-        );
-      }
-    });
-
-    socket.on('error', (msg) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-      setState(() => _waiting = false);
-    });
-  }
-
-  void _createRoom() {
-    final code = DateTime.now().millisecondsSinceEpoch.toString().substring(7);
-    socket.emit('join_room', code);
-    setState(() {
-      _waiting = true;
-      _roomId = code;
-    });
-  }
-
-  void _joinRoom(String code) {
-    socket.emit('join_room', code);
-    setState(() {
-      _waiting = true;
-      _roomId = code;
-    });
-  }
-
-  void _cancel() {
-    socket.emit('leave_room', _roomId);
-    setState(() {
-      _waiting = false;
-      _opponent = null;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_waiting) {
-      final provider = Provider.of<PlayerProvider>(context);
-      final you = provider.currentPlayer ?? Player.development();
-
-      return MatchingScreen(
-        roomId: _roomId,
-        you: you,
-        opponent: _opponent,
-        entryFee: entryFee,
-        isFriendMode: true,
-        onCancel: _cancel,
-        onTimeout: () {
-          _cancel();
-          Navigator.of(context).popUntil((route) => route.isFirst);
-        },
-      );
-    }
-
-    return CreateJoinRoomScreen(
-      onCreate: (_) => _createRoom(),
-      onJoin: _joinRoom,
+    _tabController = TabController(
+      length: 2,
+      vsync: this,
+      initialIndex: widget.initialTabIndex.clamp(0, 1),
     );
   }
 
   @override
   void dispose() {
-    socket.dispose();
+    _tabController.dispose();
     super.dispose();
   }
-}
 
+  void _handleCreateRoom(int entryFee) {
+    final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
+    final socketService = Provider.of<SocketService>(context, listen: false);
+    final you = playerProvider.currentPlayer;
+
+    if (you == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Please login to create a room."),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    final code =
+        DateTime.now().millisecondsSinceEpoch.toString().substring(7);
+
+    // Navigate to MatchingScreen in Friend mode with empty opponent slot
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MatchingScreen(
+          roomId: code,
+          you: you,
+          opponent: null, // Empty until opponent joins
+          entryFee: entryFee,
+          isFriendMode: true,
+          socket: socketService.socket,
+          onInitAction: () {
+            print('🏠 Emitting create_room for $code by ${you.id}');
+            socketService.socket?.emit('create_room', {
+              'roomId': code,
+              'userId': you.id,
+              'entryFee': entryFee,
+            });
+          },
+          onCancel: () {
+            socketService.socket?.emit('leave_room', code);
+            Navigator.pop(context);
+          },
+          onTimeout: () {
+            socketService.socket?.emit('leave_room', code);
+            Navigator.pop(context);
+          },
+        ),
+      ),
+    );
+  }
+
+  void _handleJoinRoom(String code) {
+    final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
+    final socketService = Provider.of<SocketService>(context, listen: false);
+    final you = playerProvider.currentPlayer;
+
+    if (you == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Please login to join a room."),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    // Navigate to MatchingScreen in Friend mode
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MatchingScreen(
+          roomId: code,
+          you: you,
+          opponent: null, // Socket start_game will populate real opponent
+          entryFee: 100,
+          isFriendMode: true,
+          socket: socketService.socket,
+          onInitAction: () {
+            print('👥 Emitting join_room for $code by ${you.id}');
+            socketService.socket?.emit('join_room', {
+              'roomId': code,
+              'userId': you.id,
+            });
+          },
+          onCancel: () {
+            socketService.socket?.emit('leave_room', code);
+            Navigator.pop(context);
+          },
+          onTimeout: () {
+            socketService.socket?.emit('leave_room', code);
+            Navigator.pop(context);
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      extendBodyBehindAppBar: false,
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF0A192F),
+        elevation: 0,
+        title: Text(
+          "Play with Friends",
+          style: GoogleFonts.outfit(
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+            fontSize: 20,
+            letterSpacing: 0.5,
+          ),
+        ),
+        centerTitle: true,
+        leading: widget.isEmbedded
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_ios_new,
+                    color: Colors.white, size: 18),
+                onPressed: () => Navigator.pop(context),
+              ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(48),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0D2B6B).withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(14),
+              border:
+                  Border.all(color: Colors.blueAccent.withValues(alpha: 0.2)),
+            ),
+            child: TabBar(
+              controller: _tabController,
+              indicator: BoxDecoration(
+                color: const Color(0xFF1565C0),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              indicatorSize: TabBarIndicatorSize.tab,
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.white54,
+              labelStyle: GoogleFonts.inter(
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+              unselectedLabelStyle: GoogleFonts.inter(
+                fontWeight: FontWeight.w500,
+                fontSize: 13,
+              ),
+              tabs: const [
+                Tab(
+                  iconMargin: EdgeInsets.only(bottom: 2),
+                  icon: Icon(Icons.meeting_room_rounded, size: 18),
+                  text: "Room",
+                ),
+                Tab(
+                  iconMargin: EdgeInsets.only(bottom: 2),
+                  icon: Icon(Icons.people_alt_rounded, size: 18),
+                  text: "Buddies",
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF0A192F), Color(0xFF0D2B6B), Color(0xFF1565C0)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: TabBarView(
+          controller: _tabController,
+          children: [
+            // Tab 1: Room (Create / Join)
+            CreateJoinRoomScreen(
+              onCreateWithFee: _handleCreateRoom,
+              onJoin: _handleJoinRoom,
+            ),
+
+            // Tab 2: Buddies (Reuses complete FriendsScreen with invite & requests flow)
+            const FriendsScreen(showHeader: false),
+          ],
+        ),
+      ),
+    );
+  }
+}

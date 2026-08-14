@@ -2,15 +2,31 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
+import 'provider/friends_provider.dart';
 import 'provider/player_provider.dart';
 import 'screens/loading_screen.dart';
 import 'screens/main_menu.dart';
 import 'theme/app_theme.dart';
+import 'theme/theme_provider.dart';
+
+import 'service/socket_service.dart';
+
+import 'widgets/global_game_invite_overlay.dart';
+
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   print('Starting app...');
   WidgetsFlutterBinding.ensureInitialized();
+
+  try {
+    await dotenv.load(fileName: ".env");
+    print('Environment loaded: ${dotenv.env['SERVER_IP']}');
+  } catch (e) {
+    print('Failed to load .env: $e');
+  }
 
   const bool isDevelopmentMode = true;
 
@@ -28,7 +44,12 @@ void main() async {
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider<ThemeProvider>(create: (_) => ThemeProvider()),
         ChangeNotifierProvider<PlayerProvider>(create: (_) => PlayerProvider()),
+        ChangeNotifierProvider<FriendsProvider>(
+            create: (_) => FriendsProvider()),
+        ChangeNotifierProvider<SocketService>(
+            create: (_) => SocketService()),
       ],
       child: MyApp(
         isLoggedIn: token != null,
@@ -55,19 +76,29 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: widget.isDevelopmentMode,
-      title: 'Dots and Boxes',
-      theme: AppTheme.darkTheme,
-      builder: (context, child) {
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: child,
-          ),
+    return Consumer<ThemeProvider>(
+      builder: (context, themeProvider, child) {
+        return MaterialApp(
+          navigatorKey: rootNavigatorKey,
+          debugShowCheckedModeBanner: widget.isDevelopmentMode,
+          title: 'Dots and Boxes',
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeProvider.themeMode,
+          builder: (context, child) {
+            return GlobalGameInviteOverlay(
+              navigatorKey: rootNavigatorKey,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 600),
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              ),
+            );
+          },
+          home: widget.isLoggedIn ? const MainMenu() : LoadingScreen(),
         );
       },
-      home: widget.isLoggedIn ? const MainMenu() : LoadingScreen(),
     );
   }
 }

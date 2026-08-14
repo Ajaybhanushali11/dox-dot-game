@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_dimensions.dart';
+import '../theme/app_text_styles.dart';
 
 class MenuCard extends StatelessWidget {
   final IconData icon;
@@ -30,19 +33,19 @@ class MenuCard extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppDimensions.radiusLGBorder,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.3),
+              color: AppColors.black.withValues(alpha: 0.3),
               blurRadius: 8,
               offset: const Offset(2, 4),
             ),
           ],
           border:
-              Border.all(color: Colors.white.withValues(alpha: 0.5), width: 2),
+              Border.all(color: AppColors.white.withValues(alpha: 0.5), width: 2),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: AppDimensions.paddingAllMD,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -52,27 +55,26 @@ class MenuCard extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
-                      fontSize: 15,
+                    style: AppTextStyles.inter(
+                      fontSize: AppDimensions.fontLG - 1,
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      color: AppColors.white,
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const Gap(8),
+                  const Gap(AppDimensions.sm),
                   Icon(
                     icon,
-                    size: 20,
-                    color: Colors.white,
+                    size: AppDimensions.fontXXL,
+                    color: AppColors.white,
                   ),
                 ],
               ),
               const Gap(6),
               // Subtitle
               Text(subtitle,
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 11,
+                  style: AppTextStyles.bodyExtraSmall(
+                    color: AppColors.white70,
                   ),
                   textAlign: TextAlign.start),
             ],

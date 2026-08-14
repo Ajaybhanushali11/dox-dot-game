@@ -1,5 +1,5 @@
+import 'dart:async';
 import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
@@ -7,9 +7,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/player.dart';
 import '../../provider/player_provider.dart';
+import '../../config/api_config.dart';
 
 class AuthService {
-  final String baseUrl = 'http://192.168.0.104:3000';
+  final String baseUrl = ApiConfig.baseUrl;
 
   /// Token save karne ka function
   Future<void> saveToken(String token) async {
@@ -122,11 +123,21 @@ class AuthService {
 
   /// Registration API call
   Future<Map<String, dynamic>> register(String email, String password) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/register'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'email': email, 'password': password}),
-    );
+    print("📤 Sending request to: $baseUrl/register");
+    final requestBody = jsonEncode({'email': email, 'password': password});
+    print("📤 Request body: $requestBody");
+
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/register'),
+        headers: {'Content-Type': 'application/json'},
+        body: requestBody,
+      ).timeout(
+        const Duration(seconds: 10),
+        onTimeout: () => throw TimeoutException("Request timed out"),
+      );
+      print("📥 Response status: ${response.statusCode}");
+      print("📥 Response body: ${response.body}");
 
     if (response.statusCode == 201) {
       final data = json.decode(response.body);
@@ -152,6 +163,15 @@ class AuthService {
       }
     }
     return {'success': false, 'message': 'Registration failed'};
+    } on TimeoutException catch (e) {
+      print("⏱️ TIMEOUT ERROR: $e");
+      rethrow;
+    } catch (e, stackTrace) {
+      print("❌ ERROR TYPE: ${e.runtimeType}");
+      print("❌ ERROR MESSAGE: $e");
+      print("❌ STACK TRACE: $stackTrace");
+      rethrow;
+    }
   }
 
   Future<void> savePlayer(Player player) async {
@@ -176,12 +196,21 @@ class AuthService {
     String password,
     BuildContext context,
   ) async {
+    print("📤 Sending request to: $baseUrl/login");
+    final requestBody = jsonEncode({'email': email, 'password': password});
+    print("📤 Request body: $requestBody");
+
     try {
       final response = await http.post(
         Uri.parse('$baseUrl/login'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'email': email, 'password': password}),
+        body: requestBody,
+      ).timeout(
+        const Duration(seconds: 10),
+        onTimeout: () => throw TimeoutException("Request timed out"),
       );
+      print("📥 Response status: ${response.statusCode}");
+      print("📥 Response body: ${response.body}");
 
       final data = json.decode(response.body);
 
@@ -209,9 +238,37 @@ class AuthService {
             data['message'] ?? 'Login failed due to an unknown error.';
         throw Exception(errorMsg);
       }
-    } catch (e) {
-      print('Login error: $e');
+    } on TimeoutException catch (e) {
+      print("⏱️ TIMEOUT ERROR: $e");
       rethrow;
+    } catch (e, stackTrace) {
+      print("❌ ERROR TYPE: ${e.runtimeType}");
+      print("❌ ERROR MESSAGE: $e");
+      print("❌ STACK TRACE: $stackTrace");
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> updateUsername(String newUsername) async {
+    final token = await getToken();
+    if (token == null) throw Exception("Token not found");
+
+    final response = await http.post(
+      Uri.parse('$baseUrl/update-username'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({'username': newUsername}),
+    );
+
+    final data = jsonDecode(response.body);
+    if (response.statusCode == 200) {
+      final player = Player.fromJson(data['player']);
+      await savePlayer(player);
+      return {'success': true, 'player': player};
+    } else {
+      throw Exception(data['message'] ?? 'Failed to update username');
     }
   }
 }

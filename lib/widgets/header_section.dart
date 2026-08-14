@@ -7,6 +7,11 @@ import '../component/animated_navigator.dart';
 import '../component/audio_helper.dart';
 import '../provider/player_provider.dart';
 import '../screens/user_profile_screen.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_dimensions.dart';
+import '../theme/app_text_styles.dart';
+import 'avatar_widget.dart';
+import '../service/socket_service.dart';
 
 class HeaderSection extends StatelessWidget {
   const HeaderSection({super.key});
@@ -22,29 +27,32 @@ class HeaderSection extends StatelessWidget {
     return Container(
       width: double.infinity,
       height: screenHeight * 0.12,
-      padding: const EdgeInsets.symmetric(horizontal: 15),
+      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.lg),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Colors.blue[900]!, Colors.blue[600]!],
+          colors: [
+            Theme.of(context).colorScheme.primaryContainer,
+            Theme.of(context).colorScheme.primary,
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: const BorderRadius.vertical(
-          bottom: Radius.circular(20),
+          bottom: Radius.circular(AppDimensions.radiusXL),
         ),
-        border: Border.all(color: Colors.yellow, width: 2),
-        boxShadow: const [
+        border: Border.all(color: Theme.of(context).colorScheme.secondary, width: 2),
+        boxShadow: [
           BoxShadow(
-            color: Colors.black26,
+            color: Colors.black.withValues(alpha: 0.26),
             blurRadius: 5,
-            offset: Offset(0, 3),
+            offset: const Offset(0, 3),
           ),
         ],
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Profile Picture with Click Event
+          // Profile Picture with Click Event (Rounded-Square style matching Profile screen)
           GestureDetector(
             onTap: () {
               AudioHelper.playLineTapSound(true);
@@ -57,59 +65,54 @@ class HeaderSection extends StatelessWidget {
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
-                // Yellow Border
+                // Yellow Outer Border
                 Container(
                   width: screenWidth * 0.14,
                   height: screenWidth * 0.14,
                   decoration: BoxDecoration(
-                    shape: BoxShape.rectangle,
-                    color: Colors.yellow,
+                    color: Theme.of(context).colorScheme.secondary,
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                // Black Border
-                Container(
-                  width: screenWidth * 0.135,
-                  height: screenWidth * 0.135,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.rectangle,
-                    color: Colors.black,
+                // Inner Rounded-Square Avatar
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: AvatarWidget(
+                    username: player?.username ?? '?',
+                    profileImage: player?.profileImage,
+                    radius: (screenWidth * 0.13) / 2,
                     borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                // Profile Image
-                Container(
-                  width: screenWidth * 0.13,
-                  height: screenWidth * 0.13,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.rectangle,
-                    borderRadius: BorderRadius.circular(10),
-                    image: DecorationImage(
-                      fit: BoxFit.cover,
-                      image: (player?.profileImage == null ||
-                              player!.profileImage.isEmpty)
-                          ? const AssetImage('assets/images/profile_pic.png')
-                          : player.profileImage.startsWith('assets/')
-                              ? AssetImage(player.profileImage)
-                              : FileImage(File(player.profileImage))
-                                  as ImageProvider,
-                    ),
                   ),
                 ),
                 // Online Status
                 Positioned(
                   right: -2,
                   top: -2,
-                  child: Container(
-                    width: screenWidth * 0.045,
-                    height: screenWidth * 0.045,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.greenAccent,
-                      border: Border.all(color: Colors.yellow, width: 1),
-                    ),
-                    child: Icon(Icons.public,
-                        size: screenWidth * 0.025, color: Colors.white),
+                  child: Consumer<SocketService>(
+                    builder: (context, socketService, _) {
+                      final bool isOnline = socketService.isConnected;
+                      final Color statusColor = isOnline ? Colors.greenAccent : Colors.grey;
+                      return Container(
+                        width: screenWidth * 0.045,
+                        height: screenWidth * 0.045,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: statusColor,
+                          border: Border.all(
+                              color: Theme.of(context).colorScheme.secondary,
+                              width: 1.5),
+                          boxShadow: [
+                            BoxShadow(
+                              color: statusColor.withValues(alpha: 0.6),
+                              blurRadius: 4,
+                            ),
+                          ],
+                        ),
+                        child: Icon(Icons.public,
+                            size: screenWidth * 0.025,
+                            color: Theme.of(context).colorScheme.onPrimary),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -126,9 +129,9 @@ class HeaderSection extends StatelessWidget {
                 children: [
                   Text(
                     player?.username ?? 'Guest',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
+                    style: AppTextStyles.inter(
+                      color: Theme.of(context).colorScheme.onPrimary,
+                      fontSize: AppDimensions.fontXL,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -138,16 +141,16 @@ class HeaderSection extends StatelessWidget {
                       Container(
                         width: screenWidth * 0.05,
                         height: screenWidth * 0.05,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Colors.yellow,
+                          color: Theme.of(context).colorScheme.secondary,
                         ),
                         child: Center(
                           child: Text(
                             player?.level.toString() ?? '1',
-                            style: const TextStyle(
-                              color: Colors.black,
-                              fontSize: 12,
+                            style: AppTextStyles.inter(
+                              color: Theme.of(context).scaffoldBackgroundColor,
+                              fontSize: AppDimensions.fontSM,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -156,7 +159,10 @@ class HeaderSection extends StatelessWidget {
                       const SizedBox(width: 6),
                       Text(
                         "Level ${player?.level ?? 1}",
-                        style: const TextStyle(color: Colors.white, fontSize: 14),
+                        style: AppTextStyles.inter(
+                          color: Theme.of(context).colorScheme.onPrimary,
+                          fontSize: AppDimensions.fontMD,
+                        ),
                       ),
                     ],
                   ),
@@ -166,30 +172,30 @@ class HeaderSection extends StatelessWidget {
           ),
 
           // Coins
-          _buildCurrencySection(screenWidth, Icons.monetization_on,
+          _buildCurrencySection(context, screenWidth, Icons.monetization_on,
               player?.coins.toString() ?? '0'),
 
           const SizedBox(width: 10),
 
           // Diamonds
           _buildCurrencySection(
-              screenWidth, Icons.diamond, player?.diamonds.toString() ?? '0'),
+              context, screenWidth, Icons.diamond, player?.diamonds.toString() ?? '0'),
         ],
       ),
     );
   }
 
   Widget _buildCurrencySection(
-      double screenWidth, IconData icon, String value) {
+      BuildContext context, double screenWidth, IconData icon, String value) {
     return Row(
       children: [
-        Icon(icon, color: Colors.yellow, size: screenWidth * 0.06),
+        Icon(icon, color: Theme.of(context).colorScheme.secondary, size: screenWidth * 0.06),
         const SizedBox(width: 4),
         Text(
           value,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 14,
+          style: AppTextStyles.inter(
+            color: Theme.of(context).colorScheme.onPrimary,
+            fontSize: AppDimensions.fontMD,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -198,7 +204,7 @@ class HeaderSection extends StatelessWidget {
           onTap: () {
             // TODO: Add Coin/Diamond Purchase Function
           },
-          child: Icon(Icons.add, color: Colors.white, size: screenWidth * 0.05),
+          child: Icon(Icons.add, color: Theme.of(context).colorScheme.onPrimary, size: screenWidth * 0.05),
         ),
       ],
     );

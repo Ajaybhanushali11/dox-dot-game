@@ -9,37 +9,48 @@ import '../component/audio_helper.dart';
 import '../provider/player_provider.dart' show PlayerProvider;
 import '../service/auth/auth_service.dart';
 import '../service/auth/auth_toggle_screen.dart';
+import '../widgets/avatar_widget.dart';
+import '../service/socket_service.dart';
 
 class UserProfileScreen extends StatefulWidget {
-  // final Player player;
-
-  const UserProfileScreen({
-    super.key, // required Player player,
-    //required CircleAvatar child,
-    // required this.player, required username, required int level, required diamonds, required wins, required int coins, required int losses, required double averageScore, required int xp,
-  });
+  const UserProfileScreen({super.key});
 
   @override
   State<UserProfileScreen> createState() => _UserProfileScreenState();
 }
 
-class _UserProfileScreenState extends State<UserProfileScreen> {
+class _UserProfileScreenState extends State<UserProfileScreen>
+    with SingleTickerProviderStateMixin {
   File? profileImage;
   final AuthService authService = AuthService();
 
   late TextEditingController _nameController;
   late String currentUsername;
-  // final player =
-  //   Provider.of<PlayerProvider>(context, listen: false).currentPlayer;
+  late AnimationController _animController;
+  late Animation<double> _fadeAnim;
 
   @override
   void initState() {
     super.initState();
-
     final player =
         Provider.of<PlayerProvider>(context, listen: false).currentPlayer;
     currentUsername = player!.username;
     _nameController = TextEditingController(text: currentUsername);
+
+    _animController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
+    _fadeAnim =
+        CurvedAnimation(parent: _animController, curve: Curves.easeInOut);
+    _animController.forward();
+  }
+
+  @override
+  void dispose() {
+    _animController.dispose();
+    _nameController.dispose();
+    super.dispose();
   }
 
   Future<void> _pickImage() async {
@@ -49,84 +60,129 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     }
   }
 
-  void _showEditDialog() {
-    showDialog(
+  void _showEditDialog() async {
+    final controller = TextEditingController(text: currentUsername);
+    String? localError;
+    bool isSaving = false;
+
+    await showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text("Edit Name"),
-        content: TextField(
-          controller: _nameController,
-          decoration: const InputDecoration(hintText: "Enter new name"),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("Cancel")),
-          ElevatedButton(
-            onPressed: () {
-              setState(() => currentUsername = _nameController.text);
-              Navigator.pop(context);
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              backgroundColor: const Color(0xFF0D2B6B),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: const Text(
+                'Edit Username',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Enter a new unique username.',
+                    style: TextStyle(color: Colors.white70),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: controller,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      hintText: 'Enter username',
+                      hintStyle: const TextStyle(color: Colors.white38),
+                      filled: true,
+                      fillColor: Colors.white.withValues(alpha: 0.1),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFF4FC3F7)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFF4FC3F7), width: 2),
+                      ),
+                    ),
+                  ),
+                  if (localError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      localError!,
+                      style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+                    ),
+                  ],
+                ],
+              ),
+              actions: [
+                if (!isSaving)
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+                  ),
+                isSaving
+                    ? const CircularProgressIndicator(color: Colors.orange)
+                    : ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1565C0),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        onPressed: () async {
+                          final newUsername = controller.text.trim();
+                          if (newUsername.length < 3) {
+                            setDialogState(() {
+                              localError = 'Username must be at least 3 characters.';
+                            });
+                            return;
+                          }
+                          if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(newUsername)) {
+                            setDialogState(() {
+                              localError = 'Only alphanumeric & underscore allowed.';
+                            });
+                            return;
+                          }
 
-              // 👇 return updated name and image path to Header
-              Navigator.pop(context, {
-                'username': currentUsername,
-                'profileImage': profileImage?.path ?? ''
-              });
-            },
-            child: const Text("Save"),
-          ),
-        ],
-      ),
-    );
-  }
+                          setDialogState(() {
+                            isSaving = true;
+                            localError = null;
+                          });
 
-  Widget _buildXPBar(int xp, int leval) {
-    double xpPercentage = (xp % 100) / 100;
-    return Column(
-      children: [
-        Text("Level $leval", style: const TextStyle(color: Colors.white70)),
-        const SizedBox(height: 4),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: LinearProgressIndicator(
-            value: xpPercentage,
-            backgroundColor: Colors.white24,
-            color: Colors.amber,
-            minHeight: 8,
-          ),
-        ),
-        Text("${xp % 100} / 100 XP",
-            style: const TextStyle(fontSize: 12, color: Colors.white54)),
-      ],
-    );
-  }
-
-  Widget _buildStatCard(String title, String value, Color color) {
-    return Container(
-      width: 90,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
-      ),
-      child: Column(
-        children: [
-          Text(title,
-              style: const TextStyle(fontSize: 14, color: Colors.white70)),
-          const SizedBox(height: 5),
-          Text(value,
-              style: TextStyle(
-                  fontSize: 20, fontWeight: FontWeight.bold, color: color)),
-        ],
-      ),
+                          try {
+                            final response = await authService.updateUsername(newUsername);
+                            if (response['success'] == true) {
+                              if (mounted) {
+                                Provider.of<PlayerProvider>(context, listen: false).setPlayer(response['player']);
+                                setState(() {
+                                  currentUsername = newUsername;
+                                });
+                              }
+                              Navigator.of(dialogContext).pop();
+                            }
+                          } catch (e) {
+                            setDialogState(() {
+                              isSaving = false;
+                              localError = e.toString().replaceFirst('Exception: ', '');
+                            });
+                          }
+                        },
+                        child: const Text('Save', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 
   void handleLogout(BuildContext context) async {
-    //AudioHelper.playLineTapSound(true);
-    await authService.logout(); // Token ko remove karenge
-    // Navigator ko use karke AuthToggleScreen pe redirect karenge
+    AudioHelper.playLineTapSound(true);
+    try {
+      Provider.of<SocketService>(context, listen: false).updateUserId(null);
+    } catch (e) {
+      print('Socket disconnect error: $e');
+    }
+    await authService.logout();
     Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => AuthToggleScreen()),
@@ -137,128 +193,525 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   Widget build(BuildContext context) {
     final player =
         Provider.of<PlayerProvider>(context, listen: false).currentPlayer;
+    final size = MediaQuery.of(context).size;
+
     return Scaffold(
       extendBodyBehindAppBar: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Text("Profile",
-            style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text(
+          'My Profile',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
+            letterSpacing: 0.5,
+          ),
+        ),
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
-          IconButton(icon: const Icon(Icons.edit), onPressed: _showEditDialog),
           IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () {
-              AudioHelper.playLineTapSound(true);
-              handleLogout(context);
-              // TODO: handle logout
-            },
+            icon: const Icon(Icons.edit_outlined, color: Color(0xFF4FC3F7)),
+            onPressed: _showEditDialog,
+          ),
+          IconButton(
+            icon: const Icon(Icons.logout_rounded, color: Color(0xFFEF9A9A)),
+            onPressed: () => handleLogout(context),
           ),
         ],
       ),
       body: Stack(
         children: [
+          // ── Background Gradient ──
           Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Colors.blue.shade900, Colors.blue.shade500],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-            ),
+            color: Theme.of(context).scaffoldBackgroundColor,
+          ),
+
+          // ── Decorative Glow Circles ──
+          Positioned(
+            top: -60,
+            right: -60,
+            child: _glowCircle(160, const Color(0xFF1565C0).withValues(alpha: 0.3)),
           ),
           Positioned(
-            top: MediaQuery.of(context).size.height * 0.15,
-            left: 20,
-            right: 20,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(20),
-                    border:
-                        Border.all(color: Colors.white.withValues(alpha: 0.3)),
-                  ),
-                  child: Column(
-                    children: [
-                      Stack(
-                        children: [
-                          CircleAvatar(
-                            radius: 50,
-                            backgroundColor: Colors.white,
-                            child: CircleAvatar(
-                              radius: 47,
-                              backgroundImage: profileImage != null
-                                  ? FileImage(profileImage!)
-                                  : const AssetImage(
-                                          'assets/images/default_avatar.png')
-                                      as ImageProvider,
-                            ),
-                          ),
-                          Positioned(
-                            bottom: 0,
-                            right: 0,
-                            child: GestureDetector(
-                              onTap: _pickImage,
-                              child: const CircleAvatar(
-                                radius: 15,
-                                backgroundColor: Colors.black54,
-                                child: Icon(Icons.edit,
-                                    color: Colors.white, size: 16),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(currentUsername,
-                          style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white)),
-                      const SizedBox(height: 10),
-                      _buildXPBar(player!.level, player.xp),
-                      const SizedBox(height: 25),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          _buildStatCard(
-                              "Wins", player.wins.toString(), Colors.green),
-                          _buildStatCard(
-                              "Losses", player.losses.toString(), Colors.red),
-                          _buildStatCard(
-                              "Avg",
-                              player.averageScore.toStringAsFixed(1),
-                              Colors.orange),
-                        ],
-                      ),
-                      const SizedBox(height: 25),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          _buildStatCard(
-                              "Coins", player.coins.toString(), Colors.amber),
-                          _buildStatCard("Diamonds", player.diamonds.toString(),
-                              Colors.cyanAccent),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
+            bottom: 100,
+            left: -40,
+            child: _glowCircle(120, const Color(0xFF0288D1).withValues(alpha: 0.2)),
+          ),
+
+          // ── Scrollable Content ──
+          FadeTransition(
+            opacity: _fadeAnim,
+            child: SingleChildScrollView(
+              padding: EdgeInsets.only(
+                top: MediaQuery.of(context).padding.top + 70,
+                left: 16,
+                right: 16,
+                bottom: 30,
+              ),
+              child: Column(
+                children: [
+                  // ── Avatar Card ──
+                  _buildAvatarCard(player!),
+
+                  const SizedBox(height: 16),
+
+                  // ── Stats Card ──
+                  _buildStatsCard(player),
+
+                  const SizedBox(height: 16),
+
+                  // ── Multiplayer Stats Card ──
+                  _buildMultiplayerCard(player),
+
+                  const SizedBox(height: 16),
+
+                  // ── Currency Card ──
+                  _buildCurrencyCard(player),
+
+                  const SizedBox(height: 24),
+
+                  // ── Logout Button ──
+                  _buildLogoutBtn(context),
+                ],
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _glowCircle(double size, Color color) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color,
+      ),
+    );
+  }
+
+  Widget _buildAvatarCard(player) {
+    double xpPercentage = ((player.xp ?? 0) % 100) / 100;
+    return _gameCard(
+      child: Column(
+        children: [
+          // Avatar with camera edit
+          Stack(
+            alignment: Alignment.bottomRight,
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border:
+                      Border.all(color: const Color(0xFFFFD54F), width: 3),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFFFD54F).withValues(alpha: 0.4),
+                      blurRadius: 12,
+                      spreadRadius: 2,
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(13),
+                  child: AvatarWidget(
+                    username: currentUsername,
+                    profileImage: player.profileImage,
+                    localImage: profileImage,
+                    radius: 45,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                ),
+              ),
+              GestureDetector(
+                onTap: _pickImage,
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1565C0),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                        color: const Color(0xFF4FC3F7), width: 1.5),
+                  ),
+                  child: const Icon(Icons.camera_alt_rounded,
+                      size: 14, color: Colors.white),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Username
+          Text(
+            currentUsername,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+              letterSpacing: 0.5,
+            ),
+          ),
+          const SizedBox(height: 4),
+
+          // Level badge
+          Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0D47A1),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                  color: const Color(0xFF4FC3F7).withValues(alpha: 0.5)),
+            ),
+            child: Text(
+              'Level ${player.level}',
+              style: const TextStyle(
+                color: Color(0xFF4FC3F7),
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // XP Progress Bar
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('XP Progress',
+                      style: TextStyle(
+                          color: Colors.white54, fontSize: 11)),
+                  Text('${player.xp % 100} / 100 XP',
+                      style: const TextStyle(
+                          color: Colors.white54, fontSize: 11)),
+                ],
+              ),
+              const SizedBox(height: 5),
+              Stack(
+                children: [
+                  Container(
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  FractionallySizedBox(
+                    widthFactor: xpPercentage,
+                    child: Container(
+                      height: 10,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF4FC3F7), Color(0xFFFFD54F)],
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF4FC3F7)
+                                .withValues(alpha: 0.6),
+                            blurRadius: 6,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatsCard(player) {
+    return _gameCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _sectionTitle('Game Stats'),
+          const SizedBox(height: 14),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _statTile('Wins', player.wins.toString(), '🏆',
+                  const Color(0xFF66BB6A)),
+              _statDivider(),
+              _statTile('Losses', player.losses.toString(), '💔',
+                  const Color(0xFFEF5350)),
+              _statDivider(),
+              _statTile(
+                  'Avg',
+                  player.averageScore.toStringAsFixed(1),
+                  '⭐',
+                  const Color(0xFFFFD54F)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMultiplayerCard(player) {
+    return _gameCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _sectionTitle('Online Multiplayer'),
+          const SizedBox(height: 14),
+          // Thumbs row
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _thumbBox('👍', (player.wins * 587 + 763).toString(),
+                  const Color(0xFFFFD54F)),
+              const SizedBox(width: 30),
+              _thumbBox('👎', (player.losses * 349 + 1200).toString(),
+                  const Color(0xFFEF9A9A)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          // Game stats row
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _emojiStatBox('🏆', player.wins.toString()),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCurrencyCard(player) {
+    return _gameCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _sectionTitle('Wallet'),
+          const SizedBox(height: 14),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _currencyTile('🪙', 'Coins', player.coins.toString(),
+                  const Color(0xFFFFD54F)),
+              Container(
+                  width: 1,
+                  height: 50,
+                  color: Colors.white.withValues(alpha: 0.15)),
+              _currencyTile('💎', 'Diamonds', player.diamonds.toString(),
+                  const Color(0xFF4FC3F7)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLogoutBtn(BuildContext context) {
+    return GestureDetector(
+      onTap: () => handleLogout(context),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFFB71C1C), Color(0xFFD32F2F)],
+          ),
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.red.withValues(alpha: 0.4),
+              blurRadius: 10,
+              spreadRadius: 1,
+            ),
+          ],
+        ),
+        child: const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.logout_rounded, color: Colors.white, size: 20),
+            SizedBox(width: 8),
+            Text(
+              'Logout',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Reusable Helpers ──
+
+  Widget _gameCard({required Widget child}) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                const Color(0xFF0D1B4B).withValues(alpha: 0.92),
+                const Color(0xFF0A2A6E).withValues(alpha: 0.88),
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: const Color(0xFF4FC3F7).withValues(alpha: 0.35),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF1565C0).withValues(alpha: 0.3),
+                blurRadius: 12,
+                spreadRadius: 2,
+              ),
+            ],
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionTitle(String title) {
+    return Row(
+      children: [
+        Container(
+          width: 4,
+          height: 18,
+          decoration: BoxDecoration(
+            color: const Color(0xFF4FC3F7),
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          title,
+          style: const TextStyle(
+            color: Color(0xFFFFD54F),
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+            letterSpacing: 0.5,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _statTile(String label, String value, String emoji, Color color) {
+    return Column(
+      children: [
+        Text(emoji, style: const TextStyle(fontSize: 22)),
+        const SizedBox(height: 6),
+        Text(
+          value,
+          style: TextStyle(
+            color: color,
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(label,
+            style: const TextStyle(color: Colors.white54, fontSize: 11)),
+      ],
+    );
+  }
+
+  Widget _statDivider() {
+    return Container(
+      width: 1,
+      height: 50,
+      color: Colors.white.withValues(alpha: 0.15),
+    );
+  }
+
+  Widget _thumbBox(String emoji, String value, Color color) {
+    return Column(
+      children: [
+        Text(emoji, style: const TextStyle(fontSize: 34)),
+        const SizedBox(height: 5),
+        Text(
+          value,
+          style: TextStyle(
+            color: color,
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _emojiStatBox(String emoji, String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0D2B6B),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+            color: const Color(0xFF4FC3F7).withValues(alpha: 0.3), width: 1),
+      ),
+      child: Column(
+        children: [
+          Text(emoji, style: const TextStyle(fontSize: 24)),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _currencyTile(
+      String emoji, String label, String value, Color color) {
+    return Column(
+      children: [
+        Text(emoji, style: const TextStyle(fontSize: 28)),
+        const SizedBox(height: 6),
+        Text(
+          value,
+          style: TextStyle(
+            color: color,
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(label,
+            style:
+                const TextStyle(color: Colors.white54, fontSize: 12)),
+      ],
     );
   }
 }

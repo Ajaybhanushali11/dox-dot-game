@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const Game = require('../models/game');
+const Game = require('../models/Game');
 
 // Handle GET requests to /api/games
 router.get('/', (req, res) => {

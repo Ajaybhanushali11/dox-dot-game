@@ -1,36 +1,109 @@
-// frontend/lib/screens/login_screen.dart
+// lib/screens/login_screen.dart
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../component/audio_helper.dart';
-import '../component/gradient_background.dart';
 import '../models/player.dart';
 import '../provider/player_provider.dart';
 import '../service/auth/auth_service.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_dimensions.dart';
+import '../theme/app_text_styles.dart';
 import 'main_menu.dart';
 
 class LoginScreen extends StatefulWidget {
   final VoidCallback onToggle;
-
   const LoginScreen({Key? key, required this.onToggle}) : super(key: key);
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen>
+    with SingleTickerProviderStateMixin {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
   final AuthService authService = AuthService();
+
   String? emailError;
   String? passwordError;
   bool isLoading = false;
+  bool _obscurePassword = true;
+
+  bool _emailTouched = false;
+  bool _passwordTouched = false;
+
+  late AnimationController _animController;
+  late Animation<double> _fadeAnim;
+  late Animation<Offset> _slideAnim;
 
   @override
   void initState() {
     super.initState();
+    _animController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 650),
+    );
+    _fadeAnim =
+        CurvedAnimation(parent: _animController, curve: Curves.easeOut);
+    _slideAnim = Tween<Offset>(
+      begin: const Offset(0, 0.10),
+      end: Offset.zero,
+    ).animate(
+        CurvedAnimation(parent: _animController, curve: Curves.easeOut));
+    _animController.forward();
+
+    emailController.addListener(_validateFields);
+    passwordController.addListener(_validateFields);
+
     checkTokenAndLogin();
+  }
+
+  @override
+  void dispose() {
+    emailController.removeListener(_validateFields);
+    passwordController.removeListener(_validateFields);
+    _animController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
+
+  bool _isFormValid = false;
+
+  void _validateFields() {
+    final input = emailController.text.trim();
+    final password = passwordController.text;
+
+    if (input.isNotEmpty) _emailTouched = true;
+    if (password.isNotEmpty) _passwordTouched = true;
+
+    String? newEmailErr;
+    String? newPassErr;
+
+    if (_emailTouched) {
+      if (input.isEmpty) {
+        newEmailErr = "Email is required.";
+      } else if (!isValidEmail(input)) {
+        newEmailErr = "Enter a valid email address.";
+      }
+    }
+
+    if (_passwordTouched) {
+      if (password.isEmpty) {
+        newPassErr = "Password is required.";
+      } else if (password.length < 6) {
+        newPassErr = "Password must be at least 6 characters.";
+      }
+    }
+
+    setState(() {
+      emailError = newEmailErr;
+      passwordError = newPassErr;
+      _isFormValid = (isValidEmail(input) &&
+          password.length >= 6);
+    });
   }
 
   Future<void> checkTokenAndLogin() async {
@@ -39,68 +112,39 @@ class _LoginScreenState extends State<LoginScreen> {
       final isValid = await authService.verifyToken(token);
       if (isValid) {
         final player = await authService.getPlayer();
-        if (player != null) {
-          if (mounted) {
-            Provider.of<PlayerProvider>(context, listen: false)
-                .setPlayer(player);
-            Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => MainMenu()),
-              (route) => false,
-            );
-          }
+        if (player != null && mounted) {
+          Provider.of<PlayerProvider>(context, listen: false).setPlayer(player);
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => MainMenu()),
+            (route) => false,
+          );
         }
       }
     }
   }
 
   bool isValidEmail(String email) {
-    final RegExp emailRegex =
-        RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
-    return emailRegex.hasMatch(email);
-  }
-
-  bool isValidPassword(String password) {
-    final RegExp passwordRegex =
-        RegExp(r'^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{6,}$');
-    return passwordRegex.hasMatch(password);
+    return RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$')
+        .hasMatch(email);
   }
 
   void handleLogin() async {
-    if (isLoading) return;
+    if (isLoading || !_isFormValid) return;
+    _validateFields();
+    if (!_isFormValid) return;
 
     setState(() {
-      emailError = null;
-      passwordError = null;
       isLoading = true;
     });
 
     final email = emailController.text.trim();
     final password = passwordController.text.trim();
 
-    if (!isValidEmail(email)) {
-      setState(() {
-        emailError = "Enter a valid email address.";
-        isLoading = false;
-      });
-      return;
-    }
-
-    if (password.isEmpty) {
-      setState(() {
-        passwordError = "Password cannot be empty.";
-        isLoading = false;
-      });
-      return;
-    }
-
     try {
       final response = await authService.login(email, password, context);
-
       if (response['success'] == true) {
         final player = response['player'] as Player;
         Provider.of<PlayerProvider>(context, listen: false).setPlayer(player);
-
-        // Navigation is a crucial step after successful login.
         if (mounted) {
           Navigator.of(context).pushAndRemoveUntil(
             MaterialPageRoute(builder: (_) => MainMenu()),
@@ -109,134 +153,225 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
-      );
-    } finally {
       if (mounted) {
-        setState(() => isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: AppColors.error,
+          ),
+        );
       }
+    } finally {
+      if (mounted) setState(() {
+        isLoading = false;
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        body: GradientBackground(
-      centerColors: [Colors.white],
-      cornerColors: [Colors.blue.shade800, Colors.blue.shade800],
-      child: Center(
-        child: Container(
-          width: 350,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.grey.shade100,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.5),
-                spreadRadius: 3,
-                blurRadius: 7,
-                offset: Offset(0, 3),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      body: SafeArea(
+        child: Center(
+          child: FadeTransition(
+            opacity: _fadeAnim,
+            child: SlideTransition(
+              position: _slideAnim,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: _buildCard(),
               ),
-            ],
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 100,
-                      height: 100,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
-                        image: DecorationImage(
-                          image: AssetImage('assets/images/logo.png'),
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: Color(0xFF333333),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: TextField(
-                      controller: emailController,
-                      style: TextStyle(color: Colors.white),
-                      decoration: InputDecoration(
-                        hintText: "Enter your email",
-                        hintStyle: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.7)),
-                        errorText: emailError,
-                        border: InputBorder.none,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 15),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: Color(0xFF333333),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: TextField(
-                      controller: passwordController,
-                      obscureText: true,
-                      style: TextStyle(color: Colors.white),
-                      decoration: InputDecoration(
-                        hintText: "Enter your password",
-                        hintStyle: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.7)),
-                        errorText: passwordError,
-                        border: InputBorder.none,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  isLoading
-                      ? const CircularProgressIndicator(
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(Colors.orange),
-                        )
-                      : ElevatedButton(
-                          onPressed: () {
-                            AudioHelper.playLineTapSound(true);
-                            handleLogin();
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.orange,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: const Text(
-                            "Login",
-                            style: TextStyle(fontSize: 18, color: Colors.white),
-                          ),
-                        ),
-                  const SizedBox(height: 20),
-                  TextButton(
-                    onPressed: () {
-                      AudioHelper.playLineTapSound(true);
-                      widget.onToggle();
-                    },
-                    child: const Text(
-                      "Don't have an account? Register",
-                      style: TextStyle(color: Colors.orange),
-                    ),
-                  ),
-                ]),
+            ),
           ),
         ),
       ),
-    ));
+    );
+  }
+
+  Widget _buildCard() {
+    const cardColor = Color(0xFFF5F5F5);
+
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(maxWidth: 400),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusXXL),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.30),
+            blurRadius: 30,
+            spreadRadius: 2,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.fromLTRB(28, 40, 28, 32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // Logo
+          _buildLogo(),
+          const SizedBox(height: 36),
+
+          // Email field
+          _buildFilledField(
+            controller: emailController,
+            hintText: "Enter your email",
+            keyboardType: TextInputType.emailAddress,
+            errorText: emailError,
+          ),
+          const SizedBox(height: 20),
+
+          // Password field
+          _buildFilledField(
+            controller: passwordController,
+            hintText: "Enter your password",
+            obscureText: _obscurePassword,
+            errorText: passwordError,
+            trailing: GestureDetector(
+              onTap: () =>
+                  setState(() => _obscurePassword = !_obscurePassword),
+              child: Icon(
+                _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                color: AppColors.white54,
+                size: AppDimensions.iconSM,
+              ),
+            ),
+          ),
+          const SizedBox(height: 36),
+
+          // Login button
+          isLoading
+              ? const CircularProgressIndicator(
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                      Colors.orange),
+                  strokeWidth: 2.5,
+                )
+              : _buildLoginButton(),
+          const SizedBox(height: 24),
+
+          // Toggle link
+          GestureDetector(
+            onTap: () {
+              AudioHelper.playLineTapSound(true);
+              widget.onToggle();
+            },
+            child: Text(
+              "Don't have an account? Register",
+              style: AppTextStyles.bodyMedium(
+                color: Colors.orange,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLogo() {
+    return Container(
+      width: 120,
+      height: 120,
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusXXL),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.20),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppDimensions.radiusXXL),
+        child: Image.asset('assets/images/logo.png', fit: BoxFit.cover),
+      ),
+    );
+  }
+
+  Widget _buildFilledField({
+    required TextEditingController controller,
+    required String hintText,
+    TextInputType keyboardType = TextInputType.text,
+    bool obscureText = false,
+    String? errorText,
+    Widget? trailing,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFF3C3C3C),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  keyboardType: keyboardType,
+                  obscureText: obscureText,
+                  style: AppTextStyles.bodyMedium(color: AppColors.white),
+                  decoration: InputDecoration(
+                    hintText: hintText,
+                    hintStyle:
+                        AppTextStyles.bodyMedium(color: AppColors.white54),
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding:
+                        const EdgeInsets.symmetric(vertical: 12, horizontal: 0),
+                  ),
+                ),
+              ),
+              if (trailing != null) trailing,
+            ],
+          ),
+        ),
+        if (errorText != null) ...[
+          const SizedBox(height: 5),
+          Text(
+            errorText,
+            style: AppTextStyles.bodySmall(color: AppColors.error),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildLoginButton() {
+    final bool canPress = _isFormValid && !isLoading;
+    return ElevatedButton(
+      onPressed: canPress
+          ? () {
+              AudioHelper.playLineTapSound(true);
+              handleLogin();
+            }
+          : null,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: canPress ? Colors.orange : Colors.grey.shade400,
+        disabledBackgroundColor: Colors.grey.shade400,
+        foregroundColor: AppColors.white,
+        disabledForegroundColor: Colors.white70,
+        elevation: canPress ? 6 : 0,
+        shadowColor: canPress ? Colors.orange.withValues(alpha: 0.6) : Colors.transparent,
+        padding:
+            const EdgeInsets.symmetric(horizontal: 48, vertical: 14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+      child: Text(
+        "Login",
+        style: AppTextStyles.buttonText(color: AppColors.white),
+      ),
+    );
   }
 }
+

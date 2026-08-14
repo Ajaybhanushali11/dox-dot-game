@@ -9,9 +9,10 @@ import 'new_screen.dart';
 
 class CarouselScreen extends StatefulWidget {
   final List<Map<String, String>> carouselItems;
-final Player player;
+  final Player player;
 
-  const CarouselScreen({Key? key, required this.carouselItems, required this.player})
+  const CarouselScreen(
+      {Key? key, required this.carouselItems, required this.player})
       : super(key: key);
 
   @override
@@ -53,9 +54,7 @@ class _CarouselScreenState extends State<CarouselScreen> {
         children: [
           Column(
             children: [
-              HeaderSection(
-             
-              ),
+              HeaderSection(),
               Expanded(
                 child: Stack(
                   alignment: Alignment.center,

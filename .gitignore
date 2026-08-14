@@ -81,6 +81,8 @@ package-lock.json
 
 # Environment
 backend/.env
+backend/.env.example
+.env.example
 
 # OS
 Thumbs.db

@@ -4,7 +4,11 @@ class AnimatedHand extends StatefulWidget {
   final Offset start;
   final Offset end;
 
-  const AnimatedHand({super.key, required this.start, required this.end, required bool showTapIcon});
+  const AnimatedHand(
+      {super.key,
+      required this.start,
+      required this.end,
+      required bool showTapIcon});
 
   @override
   State<AnimatedHand> createState() => _AnimatedHandState();
@@ -51,7 +55,7 @@ class _AnimatedHandState extends State<AnimatedHand>
             width: 48,
             height: 48,
             child: Image.asset(
-                'assets/images/hand.png'), // 👈 Place your hand image here
+                'assets/images/hand.png'), //  Place your hand image here
           ),
         );
       },

@@ -2,80 +2,122 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../component/animated_navigator.dart';
 import '../game/dot_and_box_game.dart';
 import '../models/player.dart';
 import '../screens/player_profile_overlay.dart';
+import '../widgets/avatar_widget.dart';
 
 class ScoreOverlay extends StatelessWidget {
   final DotsAndBoxesGame game;
+  final VoidCallback? onOpenChat;
 
-  const ScoreOverlay(this.game, {super.key});
+  const ScoreOverlay(this.game, {this.onOpenChat, super.key});
 
   @override
   Widget build(BuildContext context) {
-    final bool isComputerMode = game.isComputerMode;
-    final Player player1 = game.player1!;
-    final Player player2 = game.player2!;
-    final bool isLocalTurn = game.isLocalPlayerTurn;
+    return ValueListenableBuilder<int>(
+      valueListenable: game.uiUpdateNotifier,
+      builder: (context, _, __) {
+        final bool isComputerMode = game.isComputerMode;
+        final bool isMultiplayer = game.isMultiplayerMode;
+        final Player player1 = game.player1 ??
+            Player(
+                id: 'p1',
+                username: 'Player 1',
+                coins: 0,
+                diamonds: 0,
+                level: 1,
+                wins: 0,
+                losses: 0,
+                averageScore: 0,
+                xp: 0,
+                totalScore: 0,
+                gamesPlayed: 0,
+                profileImage: '',
+                usernameSet: true);
+        final Player player2 = game.player2 ?? Player.computer();
+        final bool isLocalTurn = game.isLocalPlayerTurn;
 
-    final String player1Name = player1.username;
-    final String player2Name = isComputerMode ? "Computer" : player2.username;
+        final String player1Name = player1.username;
+        final String player2Name =
+            isComputerMode ? "Computer" : player2.username;
 
-    final String player1Image = player1.profileImage;
-    final String player2Image = isComputerMode
-        ? 'assets/images/computer_avatar.png'
-        : player2.profileImage;
+        final String player1Image = player1.profileImage;
+        final String player2Image = isComputerMode
+            ? 'assets/images/computer_avatar.png'
+            : player2.profileImage;
 
-    // player1 active है जब वही local player है
-    final bool isPlayer1Active = isLocalTurn;
-    final bool isPlayer2Active = !isLocalTurn;
+        // Player 1 (left) is ALWAYS the local player; Player 2 (right) is ALWAYS the opponent/computer
+        final bool isPlayer1Active = isLocalTurn;
+        final bool isPlayer2Active = !isLocalTurn;
 
-    return Positioned(
-      top: 20,
-      left: 20,
-      right: 20,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                GestureDetector(
-                  child: _buildPlayerBox(
-                    context: context,
-                    username: player1Name,
-                    imagePath: player1Image,
-                    score: game.scorePlayer,
-                    isActive: isPlayer1Active,
-                    activeColor: Colors.greenAccent,
-                    playerModel: player1,
+        return Positioned(
+          top: MediaQuery.of(context).padding.top + 10,
+          left: 16,
+          right: 16,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // 1. The blurred background (Clipped)
+              Positioned.fill(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.blue.shade900.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                            color: Colors.blueAccent.withValues(alpha: 0.3)),
+                      ),
+                    ),
                   ),
                 ),
-                _buildTurnText(isLocalTurn ? player1Name : player2Name),
-                _buildPlayerBox(
-                  context: context,
-                  username: player2Name,
-                  imagePath: player2Image,
-                  score: game.scoreComputer,
-                  isActive: isPlayer2Active,
-                  activeColor: Colors.redAccent,
-                  playerModel: player2,
+              ),
+
+              // 2. The Content (Not Clipped)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    GestureDetector(
+                      child: _buildPlayerBox(
+                        context: context,
+                        username: player1Name,
+                        imagePath: player1Image,
+                        score: game.scorePlayer,
+                        isActive: isPlayer1Active,
+                        activeColor: const Color(0xFFFFD54F),
+                        playerModel: player1,
+                        chatMessage: game.player1Message,
+                        isLeftPlayer: true,
+                      ),
+                    ),
+                    _buildTurnText(player2Name, isLocalTurn),
+                    _buildPlayerBox(
+                      context: context,
+                      username: player2Name,
+                      imagePath: player2Image,
+                      score: game.scoreComputer,
+                      isActive: isPlayer2Active,
+                      activeColor: const Color(0xFFFFD54F),
+                      playerModel: player2,
+                      chatMessage: game.player2Message,
+                      isLeftPlayer: false,
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -87,11 +129,14 @@ class ScoreOverlay extends StatelessWidget {
     required bool isActive,
     required Color activeColor,
     required Player playerModel,
+    String? chatMessage,
+    required bool isLeftPlayer,
   }) {
     return Column(
       children: [
         Stack(
           alignment: Alignment.center,
+          clipBehavior: Clip.none,
           children: [
             if (isActive)
               SizedBox(
@@ -133,34 +178,50 @@ class ScoreOverlay extends StatelessWidget {
               child: GestureDetector(
                 onTap: () {
                   AnimatedNavigator.navigateWithFadeAndSlide(
-                      context,
-                      PlayerProfileOverlay(
-                        username: username,
-                        name: username,
-                        country: 'Unknown',
-                        coins: playerModel.coins,
-                        diamonds: playerModel.diamonds,
-                        avatarUrl: imagePath.isEmpty
-                            ? 'assets/images/profile_pic.png'
-                            : imagePath,
-                        onClose: () {
-                          Navigator.pop(context);
-                        },
-                      ));
+                    context,
+                    PlayerProfileOverlay(
+                      playerId: playerModel.id,
+                      username: username,
+                      name: username,
+                      country: 'Unknown',
+                      coins: playerModel.coins,
+                      diamonds: playerModel.diamonds,
+                      wins: playerModel.wins,
+                      losses: playerModel.losses,
+                      avatarUrl: imagePath.isEmpty
+                          ? 'assets/images/profile_pic.png'
+                          : imagePath,
+                      onClose: () {
+                        Navigator.pop(context);
+                      },
+                      onSendBuddyRequest: (game.isMultiplayerMode &&
+                              playerModel.id != game.localPlayerId &&
+                              game.isGameActive &&
+                              !game.overlays.isActive('restartOverlay') &&
+                              game.winnerText.isEmpty)
+                          ? () {
+                              game.sendBuddyRequest();
+                            }
+                          : null,
+                    ),
+                    opaque: false,
+                  );
                 },
-                child: CircleAvatar(
+                child: AvatarWidget(
+                  username: username,
+                  profileImage: imagePath,
                   radius: 22,
-                  backgroundImage: imagePath.isEmpty
-                      ? const AssetImage('assets/images/profile_pic.png')
-                      : imagePath.startsWith('assets/')
-                          ? AssetImage(imagePath) as ImageProvider
-                          : FileImage(File(imagePath)),
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        if (chatMessage != null && chatMessage.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 2),
+            child: _buildSpeechBubble(chatMessage, isLeftPlayer),
+          ),
+        const SizedBox(height: 4),
         Text(
           username,
           style: const TextStyle(
@@ -199,10 +260,10 @@ class ScoreOverlay extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.3),
-            borderRadius: BorderRadius.circular(8),
+            color: Colors.blue.shade800.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
             "Score: $score",
@@ -217,20 +278,158 @@ class ScoreOverlay extends StatelessWidget {
     );
   }
 
-  Widget _buildTurnText(String currentPlayerName) {
+  Widget _buildTurnText(String currentPlayerName, bool isLocalTurn) {
+    final String turnLabel;
+    if (isLocalTurn) {
+      turnLabel = "Your Turn";
+    } else if (game.isComputerMode) {
+      turnLabel = "Computer's Turn";
+    } else {
+      turnLabel = "Opponent's Turn";
+    }
+
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.play_arrow_rounded, color: Colors.white70, size: 26),
-        SizedBox(height: 4),
+        Icon(
+          isLocalTurn ? Icons.play_arrow_rounded : Icons.hourglass_top_rounded,
+          color: isLocalTurn ? Colors.greenAccent : Colors.orangeAccent,
+          size: 26,
+        ),
+        const SizedBox(height: 4),
         Text(
-          "Turn\n$currentPlayerName",
+          turnLabel,
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: Colors.white60,
+            color: isLocalTurn ? Colors.greenAccent : Colors.white70,
             fontSize: 11,
+            fontWeight: FontWeight.bold,
           ),
         ),
       ],
     );
   }
+
+  bool _isEmojiOnly(String str) {
+    if (str.isEmpty) return false;
+    final trimmed = str.trim();
+    return trimmed.characters.length <= 4 &&
+        trimmed.runes.any((rune) => rune > 0x2000);
+  }
+
+  Widget _buildSpeechBubble(String message, bool isLeftPlayer) {
+    final bool isEmoji = _isEmojiOnly(message);
+
+    return TweenAnimationBuilder<double>(
+      key: ValueKey("bubble_${isLeftPlayer}_$message"),
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOutBack,
+      builder: (context, scale, child) {
+        return Transform.scale(
+          scale: scale,
+          alignment: Alignment.topCenter,
+          child: child,
+        );
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment:
+            isLeftPlayer ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+        children: [
+          // Tail pointing UP towards the avatar
+          Padding(
+            padding: EdgeInsets.only(
+              left: isLeftPlayer ? 14 : 0,
+              right: isLeftPlayer ? 0 : 14,
+            ),
+            child: CustomPaint(
+              size: const Size(10, 5),
+              painter: _TrianglePainter(color: Colors.white),
+            ),
+          ),
+          // Bubble Body with crisp white card & dark typography
+          Container(
+            constraints: const BoxConstraints(maxWidth: 120),
+            padding: EdgeInsets.symmetric(
+              horizontal: isEmoji ? 8 : 10,
+              vertical: isEmoji ? 4 : 5,
+            ),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12).copyWith(
+                topLeft: isLeftPlayer ? Radius.zero : const Radius.circular(12),
+                topRight:
+                    !isLeftPlayer ? Radius.zero : const Radius.circular(12),
+              ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black45,
+                  blurRadius: 8,
+                  offset: Offset(0, 3),
+                ),
+              ],
+            ),
+            child: isEmoji
+                ? Text(
+                    message,
+                    style: const TextStyle(
+                      fontSize: 26,
+                      fontFamilyFallback: [
+                        'Noto Color Emoji',
+                        'Apple Color Emoji',
+                        'Segoe UI Emoji',
+                        'sans-serif'
+                      ],
+                    ),
+                    textAlign: TextAlign.center,
+                  )
+                : Text(
+                    message,
+                    style: GoogleFonts.inter(
+                      color: const Color(0xFF0F172A),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      textStyle: const TextStyle(
+                        fontFamilyFallback: [
+                          'Noto Color Emoji',
+                          'Apple Color Emoji',
+                          'Segoe UI Emoji',
+                          'sans-serif'
+                        ],
+                      ),
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TrianglePainter extends CustomPainter {
+  final Color color;
+
+  _TrianglePainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    final path = Path();
+    path.moveTo(0, size.height);
+    path.lineTo(size.width / 2, 0);
+    path.lineTo(size.width, size.height);
+    path.close();
+
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

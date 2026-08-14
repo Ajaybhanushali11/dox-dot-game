@@ -1,1 +1,0 @@
-//Chat functionality (UI and backend connection)

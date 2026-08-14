@@ -77,23 +77,6 @@ class _FloatingMenuState extends State<FloatingMenu>
                 child: Column(
                   children: [
                     _buildFloatingButton(
-                      isVolumeOn
-                          ? FontAwesomeIcons.volumeUp
-                          : FontAwesomeIcons.volumeMute,
-                      () {
-                        AudioHelper.playLineTapSound(true);
-                        toggleVolume();
-                      },
-                      heroTag: 'volumeButton',
-                    ),
-                    /* const SizedBox(height: 10),
-                    _buildFloatingButton(
-                      isMusicOn ? FontAwesomeIcons.music : FontAwesomeIcons.ban,
-                      toggleMusic,
-                      heroTag: 'musicButton',
-                    ),*/
-                    const SizedBox(height: 10),
-                    _buildFloatingButton(
                       FontAwesomeIcons.rotateRight,
                       () {
                         AudioHelper.playLineTapSound(true);

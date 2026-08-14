@@ -6,7 +6,6 @@ class WinnerOverlay extends StatelessWidget {
   const WinnerOverlay({Key? key, required this.winnerText}) : super(key: key);
 
   @override
-
   Widget build(BuildContext context) {
     return Center(
       child: Stack(
@@ -14,13 +13,13 @@ class WinnerOverlay extends StatelessWidget {
           Container(
             width: double.infinity,
             height: double.infinity,
-            //  color: Colors.black.withOpacity(0.5), // 🔥 Dark overlay effect
+            //  color: Colors.black.withOpacity(0.5), //  Dark overlay effect
           ),
           Center(
             child: Text(
               winnerText,
               style: const TextStyle(
-                fontSize: 48, // ✅ BIG TEXT
+                fontSize: 48, //  BIG TEXT
                 fontWeight: FontWeight.bold,
                 color: Colors.white,
               ),

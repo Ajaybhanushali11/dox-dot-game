@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/player.dart';
+import '../widgets/avatar_widget.dart';
 
 class MultiplayerWaitingScreen extends StatelessWidget {
   final String roomId;
@@ -25,7 +26,7 @@ class MultiplayerWaitingScreen extends StatelessWidget {
     final timerStr = '00:${elapsed.inSeconds.toString().padLeft(2, '0')}';
 
     return Scaffold(
-      backgroundColor: Colors.blue.shade900,
+      backgroundColor: Theme.of(c).scaffoldBackgroundColor,
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
         child: Column(
@@ -76,14 +77,18 @@ class MultiplayerWaitingScreen extends StatelessWidget {
       {bool placeholder = false}) {
     return Column(
       children: [
-        CircleAvatar(
-          radius: 36,
-          backgroundColor: placeholder ? Colors.grey[400] : null,
-          backgroundImage: placeholder ? null : AssetImage(assetPath),
-          child: placeholder
-              ? const Icon(Icons.person_add, size: 40, color: Colors.white70)
-              : null,
-        ),
+        if (placeholder)
+          CircleAvatar(
+            radius: 36,
+            backgroundColor: Colors.grey[400],
+            child: const Icon(Icons.person_add, size: 40, color: Colors.white70),
+          )
+        else
+          AvatarWidget(
+            username: name,
+            profileImage: assetPath,
+            radius: 36,
+          ),
         const SizedBox(height: 8),
         Text(name, style: const TextStyle(color: Colors.white)),
       ],

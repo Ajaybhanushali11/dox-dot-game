@@ -3,7 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:animate_do/animate_do.dart';
+import 'package:provider/provider.dart';
+import 'package:socket_io_client/socket_io_client.dart' as IO;
 import '../models/player.dart';
+import '../widgets/avatar_widget.dart';
+import '../game/dot_and_box_game.dart';
+import '../service/socket_service.dart';
+import 'shared_game_screen.dart';
 
 class MatchingScreen extends StatefulWidget {
   final String? roomId;
@@ -12,6 +18,8 @@ class MatchingScreen extends StatefulWidget {
   final int entryFee;
   final bool isFriendMode;
   final bool isConnecting;
+  final IO.Socket? socket;
+  final VoidCallback? onInitAction;
   final VoidCallback onCancel;
   final VoidCallback onTimeout;
 
@@ -23,6 +31,8 @@ class MatchingScreen extends StatefulWidget {
     required this.entryFee,
     this.isFriendMode = false,
     this.isConnecting = false,
+    this.socket,
+    this.onInitAction,
     required this.onCancel,
     required this.onTimeout,
   }) : super(key: key);
@@ -41,10 +51,13 @@ class _MatchingScreenState extends State<MatchingScreen>
   int _secondsLeft = 60;
   bool _isConnected = false; // true once the ring fills
   bool _isConnecting = false; // true once opponent matches and transition starts
+  Player? _liveOpponent;
+  bool _gameStarted = false;
 
   @override
   void initState() {
     super.initState();
+    _liveOpponent = widget.opponent;
     
     // 1. Rotation animation for the ticker circle
     _rotationController = AnimationController(
@@ -65,17 +78,143 @@ class _MatchingScreenState extends State<MatchingScreen>
     _startTimer();
 
     // If opponent is already present at start, trigger transition
-    if (widget.opponent != null) {
+    if (_liveOpponent != null) {
       _handleOpponentMatched();
     }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _setupSocketListener();
+        widget.onInitAction?.call();
+      }
+    });
+  }
+
+  void _setupSocketListener() {
+    final socketService = Provider.of<SocketService>(context, listen: false);
+    socketService.onStartGameReceived = (data) {
+      _handleStartGame(data);
+    };
+
+    final activeSocket = widget.socket ?? socketService.socket;
+    if (activeSocket != null) {
+      activeSocket.on('start_game', (data) {
+        _handleStartGame(data);
+      });
+
+      activeSocket.on('game_invite_declined', (data) {
+        if (!mounted) return;
+        final reason = (data is Map && data['reason'] != null)
+            ? data['reason'].toString()
+            : 'Invite was declined.';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(reason), backgroundColor: Colors.redAccent),
+        );
+        widget.onCancel();
+      });
+
+      activeSocket.on('error', (msg) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg.toString()), backgroundColor: Colors.redAccent),
+        );
+        widget.onCancel();
+      });
+    }
+  }
+
+  void _handleStartGame(dynamic data) async {
+    if (_gameStarted) return;
+    _gameStarted = true;
+    print('🎮 start_game executing in MatchingScreen: $data');
+    if (!mounted) return;
+
+    Map<String, dynamic>? oppMap;
+    String matchedRoom = widget.roomId ?? '';
+    bool youStart = true;
+
+    if (data is Map) {
+      if (data['opponent'] is Map) {
+        oppMap = Map<String, dynamic>.from(data['opponent']);
+      }
+      if (data['roomId'] != null) {
+        matchedRoom = data['roomId'].toString();
+      }
+      if (data['youStart'] != null) {
+        youStart = data['youStart'] == true;
+      }
+    }
+
+    final oppPlayer = oppMap != null
+        ? Player.fromJson(oppMap)
+        : Player(
+            id: 'friend_opponent',
+            username: 'Friend',
+            profileImage: '',
+            coins: 5000,
+            diamonds: 25,
+            wins: 0,
+            losses: 0,
+            averageScore: 0,
+            level: 1,
+            xp: 0,
+            totalScore: 0,
+            gamesPlayed: 0,
+            usernameSet: true,
+          );
+
+    setState(() {
+      _liveOpponent = oppPlayer;
+      _isConnecting = true;
+    });
+
+    _countdownTimer?.cancel();
+    _connectController.forward();
+
+    await Future.delayed(const Duration(milliseconds: 1500));
+    if (!mounted) return;
+
+    final socketService = Provider.of<SocketService>(context, listen: false);
+    final activeSocket = widget.socket ?? socketService.socket;
+
+    if (activeSocket == null) {
+      print('❌ Socket not available for starting game');
+      return;
+    }
+
+    final game = DotsAndBoxesGame(
+      socket: activeSocket,
+      roomId: matchedRoom,
+      onUpdateUI: () {},
+      isMultiplayerMode: true,
+      isComputerMode: false,
+      isPassAndPlayMode: false,
+      context: context,
+      player1: widget.you,
+      player2: oppPlayer,
+      initialTurn: youStart,
+    );
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SharedGameScreen(
+          game: game,
+          showFloatingMenu: true,
+          isGradientBackground: false,
+        ),
+      ),
+    );
   }
 
   void _startTimer() {
     _countdownTimer?.cancel();
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (mounted) {
-        // Pause countdown while still connecting to server
-        if (widget.isConnecting) return;
+        if (_isConnecting) {
+          timer.cancel();
+          return;
+        }
         if (_secondsLeft > 0) {
           setState(() {
             _secondsLeft--;
@@ -92,6 +231,9 @@ class _MatchingScreenState extends State<MatchingScreen>
   void didUpdateWidget(covariant MatchingScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.opponent != null && oldWidget.opponent == null) {
+      setState(() {
+        _liveOpponent = widget.opponent;
+      });
       _handleOpponentMatched();
     }
   }
@@ -334,10 +476,10 @@ class _MatchingScreenState extends State<MatchingScreen>
 
                                     // Right Avatar (Opponent or Empty)
                                     _buildPlayerSlot(
-                                      name: widget.opponent?.username ?? "Empty",
-                                      profileImage: widget.opponent?.profileImage,
+                                      name: _liveOpponent?.username ?? "Empty",
+                                      profileImage: _liveOpponent?.profileImage,
                                       isYou: false,
-                                      isEmpty: widget.opponent == null,
+                                      isEmpty: _liveOpponent == null,
                                     ),
                                   ],
                                 ),
@@ -466,36 +608,25 @@ class _MatchingScreenState extends State<MatchingScreen>
               ),
             ),
             // Avatar profile photo or placeholder
-            CircleAvatar(
-              radius: 34,
-              backgroundColor: isEmpty ? Colors.black38 : const Color(0xFF0D47A1),
-              backgroundImage: (profileImage != null &&
-                      profileImage.isNotEmpty &&
-                      !profileImage.startsWith('assets/'))
-                  ? NetworkImage(profileImage) as ImageProvider
-                  : (profileImage != null && profileImage.isNotEmpty)
-                      ? AssetImage(profileImage) as ImageProvider
-                      : null,
-              child: isEmpty
-                  ? const Text(
-                      "?",
-                      style: TextStyle(
-                        color: Colors.white24,
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    )
-                  : (profileImage == null || profileImage.isEmpty)
-                      ? Text(
-                          name.isNotEmpty ? name[0].toUpperCase() : 'P',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        )
-                      : null,
-            ),
+            if (isEmpty)
+              const CircleAvatar(
+                radius: 34,
+                backgroundColor: Colors.black38,
+                child: Text(
+                  "?",
+                  style: TextStyle(
+                    color: Colors.white24,
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              )
+            else
+              AvatarWidget(
+                username: name,
+                profileImage: profileImage,
+                radius: 34,
+              ),
           ],
         ),
         const SizedBox(height: 8),

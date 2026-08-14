@@ -11,6 +11,7 @@ class Player {
   final int xp;
   final int totalScore;
   final int gamesPlayed;
+  final bool usernameSet;
 
   Player({
     required this.id,
@@ -25,6 +26,7 @@ class Player {
     required this.totalScore,
     required this.gamesPlayed,
     required this.profileImage,
+    required this.usernameSet,
   });
   // Factory constructor for development mode
   factory Player.development() {
@@ -41,6 +43,7 @@ class Player {
       xp: 2500,
       totalScore: 17000,
       gamesPlayed: 30,
+      usernameSet: true,
     );
   }
 
@@ -59,6 +62,7 @@ class Player {
       xp: 0,
       totalScore: 0,
       gamesPlayed: 0,
+      usernameSet: true,
     );
   }
 
@@ -88,8 +92,9 @@ class Player {
         xp: json['xp'] ?? 0,
         totalScore: json['totalScore'] ?? 0,
         gamesPlayed: json['gamesPlayed'] ?? 0,
+        usernameSet: json['usernameSet'] ?? false,
     );
-}
+  }
   Map<String, dynamic> toJson() {
     return {
       // 🛑 FIX: Send the stored ID (which is the true User ID) as 'userId' to align with the server schema.
@@ -107,6 +112,7 @@ class Player {
       'xp': xp,
       'totalScore': totalScore,
       'gamesPlayed': gamesPlayed,
+      'usernameSet': usernameSet,
     };
   }
 
@@ -124,6 +130,7 @@ class Player {
     int? xp,
     int? totalScore,
     int? gamesPlayed,
+    bool? usernameSet,
   }) {
     return Player(
       id: id ?? this.id,
@@ -138,6 +145,7 @@ class Player {
       xp: xp ?? this.xp,
       totalScore: totalScore ?? this.totalScore,
       gamesPlayed: gamesPlayed ?? this.gamesPlayed,
+      usernameSet: usernameSet ?? this.usernameSet,
     );
   }
 }
