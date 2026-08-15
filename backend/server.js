@@ -761,6 +761,8 @@ io.on("connection", (socket) => {
           scores: { [peerUserId]: 0, [localUserId]: 0 },
           completedBoxes: [],
           createdAt: Date.now(),
+          isFinished: false,
+          cleanupTimer: null,
         };
 
         // Join both players to room
@@ -805,22 +807,29 @@ io.on("connection", (socket) => {
         } : { id: localUserId, username: socket.userData.username };
 
         // Send start game to both players with full live opponent stats
-        socket.emit("start_game", {
-          roomId,
-          opponent: peerPayload,
-          youStart: false
-        });
-
-        peerSocket.emit("start_game", {
+        const startPayloadPeer = {
           roomId,
           opponent: localPayload,
           youStart: true
-        });
+        };
+        const startPayloadLocal = {
+          roomId,
+          opponent: peerPayload,
+          youStart: false
+        };
+
+        socket.emit("start_game", startPayloadLocal);
+        peerSocket.emit("start_game", startPayloadPeer);
+
+        emitToUser(peerUserId, "start_game", startPayloadPeer);
+        emitToUser(localUserId, "start_game", startPayloadLocal);
 
         // Broadcast initial turn
         io.to(roomId).emit("turn_update", {
           currentPlayer: peerUserId
         });
+        emitToUser(peerUserId, "turn_update", { currentPlayer: peerUserId });
+        emitToUser(localUserId, "turn_update", { currentPlayer: peerUserId });
 
       } else {
         // Add to waiting queue
@@ -1028,6 +1037,11 @@ io.on("connection", (socket) => {
     if (!room) {
       console.log(`❌ Rejoin failed: Room ${roomId} not found`);
       return socket.emit("error", "Room not found or game finished");
+    }
+    if (room.cleanupTimer) {
+      clearTimeout(room.cleanupTimer);
+      room.cleanupTimer = null;
+      console.log(`⏱️ Cancelled cleanup timer for room ${roomId}`);
     }
     socket.join(roomId);
     socket.emit("game_state_sync", {
@@ -1562,10 +1576,21 @@ io.on("connection", (socket) => {
           console.log(`🔌 Player ${userId} in Room ${roomId} disconnected.`);
           io.to(roomId).emit("opponent_disconnected", { playerId: userId });
 
-          const activePlayers = room.players.filter(id => isUserConnected(id));
-          if (activePlayers.length === 0) {
-            console.log(`🧹 Room ${roomId} is empty. Deleting.`);
+          if (room.isFinished) {
+            console.log(`🧹 Room ${roomId} is finished. Deleting.`);
+            if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
             delete rooms[roomId];
+          } else if (!room.cleanupTimer) {
+            console.log(`⏱️ Starting 2-minute grace period before cleaning up room ${roomId}`);
+            room.cleanupTimer = setTimeout(() => {
+              const activePlayers = room.players.filter(id => isUserConnected(id));
+              if (activePlayers.length === 0) {
+                console.log(`🧹 Room ${roomId} is empty/abandoned. Deleting.`);
+                delete rooms[roomId];
+              } else {
+                room.cleanupTimer = null;
+              }
+            }, 120000); // 2 minutes grace period
           }
         }
       }
