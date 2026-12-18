@@ -71,15 +71,15 @@ class ComputerAI {
     for (int i = 0; i < game.gridSize - 1; i++) {
       for (int j = 0; j < game.gridSize - 1; j++) {
         var topLeft = game.dots[i * game.gridSize + j];
-        var topRight = game.dots[i * game.gridSize + j + 1];
-        var bottomLeft = game.dots[(i + 1) * game.gridSize + j];
+        var bottomLeft = game.dots[i * game.gridSize + j + 1];
+        var topRight = game.dots[(i + 1) * game.gridSize + j];
         var bottomRight = game.dots[(i + 1) * game.gridSize + j + 1];
 
         var boxSides = [
           Line(start: topLeft, end: topRight, color: Colors.red),
           Line(start: topRight, end: bottomRight, color: Colors.red),
-          Line(start: bottomRight, end: bottomLeft, color: Colors.red),
-          Line(start: bottomLeft, end: topLeft, color: Colors.red),
+          Line(start: bottomLeft, end: bottomRight, color: Colors.red),
+          Line(start: topLeft, end: bottomLeft, color: Colors.red),
         ];
 
         int existingLines = 0;
@@ -128,15 +128,15 @@ class ComputerAI {
     for (int i = 0; i < game.gridSize - 1; i++) {
       for (int j = 0; j < game.gridSize - 1; j++) {
         var topLeft = game.dots[i * game.gridSize + j];
-        var topRight = game.dots[i * game.gridSize + j + 1];
-        var bottomLeft = game.dots[(i + 1) * game.gridSize + j];
+        var bottomLeft = game.dots[i * game.gridSize + j + 1];
+        var topRight = game.dots[(i + 1) * game.gridSize + j];
         var bottomRight = game.dots[(i + 1) * game.gridSize + j + 1];
 
         var boxSides = [
           Line(start: topLeft, end: topRight, color: Colors.red),
           Line(start: topRight, end: bottomRight, color: Colors.red),
-          Line(start: bottomRight, end: bottomLeft, color: Colors.red),
-          Line(start: bottomLeft, end: topLeft, color: Colors.red),
+          Line(start: bottomLeft, end: bottomRight, color: Colors.red),
+          Line(start: topLeft, end: bottomLeft, color: Colors.red),
         ];
 
         List<Line> missing = [];
@@ -184,15 +184,15 @@ class ComputerAI {
     for (int i = 0; i < game.gridSize - 1; i++) {
       for (int j = 0; j < game.gridSize - 1; j++) {
         var topLeft = game.dots[i * game.gridSize + j];
-        var topRight = game.dots[i * game.gridSize + j + 1];
-        var bottomLeft = game.dots[(i + 1) * game.gridSize + j];
+        var bottomLeft = game.dots[i * game.gridSize + j + 1];
+        var topRight = game.dots[(i + 1) * game.gridSize + j];
         var bottomRight = game.dots[(i + 1) * game.gridSize + j + 1];
 
         var sides = [
           [topLeft, topRight],
           [topRight, bottomRight],
-          [bottomRight, bottomLeft],
-          [bottomLeft, topLeft],
+          [bottomLeft, bottomRight],
+          [topLeft, bottomLeft],
         ];
 
         int present = 0;

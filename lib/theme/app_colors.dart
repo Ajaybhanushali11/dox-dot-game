@@ -46,8 +46,39 @@ class AppColors {
   static const Color white30 = Colors.white30;
   static const Color white10 = Colors.white10;
 
+  // --- Arcade Navy UI Palette (17-screen design) ---
+  static const Color navyTop = Color(0xFF0A1F5C);
+  static const Color navyMid = Color(0xFF071645);
+  static const Color navyBottom = Color(0xFF040D2B);
+  static const Color navyCard = Color(0xFF0D2361);
+  static const Color navyCardLight = Color(0xFF132E78);
+  static const Color navyBorder = Color(0xFF2850A8);
+  static const Color cyanGlow = Color(0xFF29B6F6);
+  static const Color goldStart = Color(0xFFFFD54F);
+  static const Color goldEnd = Color(0xFFF59E0B);
+  static const Color greenBtn = Color(0xFF16A34A);
+  static const Color redBtn = Color(0xFFDC2626);
+  static const Color purpleCard = Color(0xFF6D28D9);
+
+  // --- Reference 24-screen arcade palette ---
+  // These values are intentionally centralized so the full UI can be
+  // recolored from one place without changing game behavior.
+  static const Color arcadeBlueTop = Color(0xFF1979E8);
+  static const Color arcadeBlueMid = Color(0xFF0F6FD9);
+  static const Color arcadeBlueBottom = Color(0xFF0757B7);
+  static const Color arcadeBlueDeep = Color(0xFF074392);
+  static const Color arcadeCard = Color(0xFFFFFFFF);
+  static const Color arcadeCardSoft = Color(0xFFF5FAFF);
+  static const Color arcadeCardBorder = Color(0xFFE2F2FF);
+  static const Color arcadeText = Color(0xFF102A43);
+  static const Color arcadeTextMuted = Color(0xFF5B7184);
+  static const Color arcadeGreen = Color(0xFF35CF72);
+  static const Color arcadeRed = Color(0xFFFF5A55);
+  static const Color arcadeYellow = Color(0xFFFFC928);
+  static const Color arcadePurple = Color(0xFFB84BFF);
+
   // --- Static Defaults (for non-context usage) ---
-  static const Color scaffoldBackground = Colors.blue;
+  static const Color scaffoldBackground = navyMid;
   static const Color primary = darkPrimary;
   static const Color primaryDark = darkPrimaryDark;
   static const Color primaryLight = darkPrimaryLight;

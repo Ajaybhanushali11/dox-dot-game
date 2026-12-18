@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -8,6 +7,7 @@ import '../component/animated_navigator.dart';
 import '../game/dot_and_box_game.dart';
 import '../models/player.dart';
 import '../screens/player_profile_overlay.dart';
+import '../theme/app_colors.dart';
 import '../widgets/avatar_widget.dart';
 
 class ScoreOverlay extends StatelessWidget {
@@ -18,47 +18,46 @@ class ScoreOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: game.uiUpdateNotifier,
-      builder: (context, _, __) {
-        final bool isComputerMode = game.isComputerMode;
-        final bool isMultiplayer = game.isMultiplayerMode;
-        final Player player1 = game.player1 ??
-            Player(
-                id: 'p1',
-                username: 'Player 1',
-                coins: 0,
-                diamonds: 0,
-                level: 1,
-                wins: 0,
-                losses: 0,
-                averageScore: 0,
-                xp: 0,
-                totalScore: 0,
-                gamesPlayed: 0,
-                profileImage: '',
-                usernameSet: true);
-        final Player player2 = game.player2 ?? Player.computer();
-        final bool isLocalTurn = game.isLocalPlayerTurn;
+    return Positioned(
+      top: MediaQuery.of(context).padding.top + 10,
+      left: 16,
+      right: 16,
+      child: ValueListenableBuilder<int>(
+        valueListenable: game.uiUpdateNotifier,
+        builder: (context, _, __) {
+          final bool isComputerMode = game.isComputerMode;
+          final Player player1 = game.player1 ??
+              Player(
+                  id: 'p1',
+                  username: 'Player 1',
+                  coins: 0,
+                  diamonds: 0,
+                  level: 1,
+                  wins: 0,
+                  losses: 0,
+                  averageScore: 0,
+                  xp: 0,
+                  totalScore: 0,
+                  gamesPlayed: 0,
+                  profileImage: '',
+                  usernameSet: true);
+          final Player player2 = game.player2 ?? Player.computer();
+          final bool isLocalTurn = game.isLocalPlayerTurn;
 
-        final String player1Name = player1.username;
-        final String player2Name =
-            isComputerMode ? "Computer" : player2.username;
+          final String player1Name = player1.username;
+          final String player2Name =
+              isComputerMode ? "Computer" : player2.username;
 
-        final String player1Image = player1.profileImage;
-        final String player2Image = isComputerMode
-            ? 'assets/images/computer_avatar.png'
-            : player2.profileImage;
+          final String player1Image = player1.profileImage;
+          final String player2Image = isComputerMode
+              ? 'assets/images/computer_avatar.png'
+              : player2.profileImage;
 
-        // Player 1 (left) is ALWAYS the local player; Player 2 (right) is ALWAYS the opponent/computer
-        final bool isPlayer1Active = isLocalTurn;
-        final bool isPlayer2Active = !isLocalTurn;
+          // Player 1 (left) is ALWAYS the local player; Player 2 (right) is ALWAYS the opponent/computer
+          final bool isPlayer1Active = isLocalTurn;
+          final bool isPlayer2Active = !isLocalTurn;
 
-        return Positioned(
-          top: MediaQuery.of(context).padding.top + 10,
-          left: 16,
-          right: 16,
-          child: Stack(
+          return Stack(
             clipBehavior: Clip.none,
             children: [
               // 1. The blurred background (Clipped)
@@ -69,10 +68,11 @@ class ScoreOverlay extends StatelessWidget {
                     filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Colors.blue.shade900.withValues(alpha: 0.15),
+                        color: AppColors.arcadeCard.withValues(alpha: 0.98),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                            color: Colors.blueAccent.withValues(alpha: 0.3)),
+                            color: Colors.white.withValues(alpha: 0.98),
+                            width: 2),
                       ),
                     ),
                   ),
@@ -82,7 +82,7 @@ class ScoreOverlay extends StatelessWidget {
               // 2. The Content (Not Clipped)
               Container(
                 padding:
-                    const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+                    const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -114,10 +114,10 @@ class ScoreOverlay extends StatelessWidget {
                   ],
                 ),
               ),
-            ],
-          ),
-        );
-      },
+              ],
+          );
+        },
+      ),
     );
   }
 
@@ -142,27 +142,67 @@ class ScoreOverlay extends StatelessWidget {
               SizedBox(
                 width: 56,
                 height: 56,
-                child: TweenAnimationBuilder<double>(
-                  key: ValueKey(
-                      "timer_${isActive}_${username}_${game.lines.length}"), // Reset animation when turn changes or a new line is drawn
-                  tween: Tween<double>(begin: 1.0, end: 0.0),
-                  duration: const Duration(seconds: 15), // 15 seconds per turn
-                  onEnd: () {
-                    if (isActive) {
-                      game.handlePlayerTimeout(
-                          isPlayer1: username == game.player1?.username);
-                    }
-                  },
-                  builder: (context, value, child) {
-                    return CircularProgressIndicator(
-                      value: value,
-                      strokeWidth: 4,
-                      backgroundColor: Colors.transparent,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                          Color.lerp(Colors.red, activeColor, value)!),
-                    );
-                  },
-                ),
+                child: Builder(builder: (context) {
+                  final now = DateTime.now().millisecondsSinceEpoch;
+                  final remainingMs =
+                      (game.turnEndsAt - now).clamp(0, 15000).toInt();
+                  final progress = remainingMs / 15000;
+                  return TweenAnimationBuilder<double>(
+                    key: ValueKey('timer_${game.turnEndsAt}'),
+                    tween: Tween<double>(begin: progress.toDouble(), end: 0.0),
+                    duration: Duration(milliseconds: remainingMs),
+                    builder: (context, value, child) {
+                      final bool isUrgent = value <= (5 / 15);
+                      final Color ringColor =
+                          isUrgent ? Colors.redAccent : activeColor;
+                      return Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              boxShadow: isUrgent
+                                  ? [
+                                      BoxShadow(
+                                        color: Colors.redAccent
+                                            .withValues(alpha: 0.55),
+                                        blurRadius: 10,
+                                        spreadRadius: 1,
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                            child: CircularProgressIndicator(
+                              value: value,
+                              strokeWidth: isUrgent ? 5 : 4,
+                              backgroundColor: Colors.transparent,
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(ringColor),
+                            ),
+                          ),
+                          Text(
+                            '${(value * 15).ceil()}',
+                            style: TextStyle(
+                              color: AppColors.arcadeText,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 12,
+                              shadows: isUrgent
+                                  ? [
+                                      const Shadow(
+                                        color: Colors.redAccent,
+                                        blurRadius: 5,
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  );
+                }),
               ),
             Container(
               padding: const EdgeInsets.all(2),
@@ -226,8 +266,8 @@ class ScoreOverlay extends StatelessWidget {
           username,
           style: const TextStyle(
             fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: Colors.white,
+            fontWeight: FontWeight.w800,
+            color: AppColors.arcadeText,
           ),
         ),
         const SizedBox(height: 4),
@@ -260,17 +300,17 @@ class ScoreOverlay extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
-            color: Colors.blue.shade800.withValues(alpha: 0.5),
+            color: AppColors.arcadeCardSoft,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
-            "Score: $score",
+            "$score BOXES",
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: AppColors.arcadeText,
             ),
           ),
         ),
@@ -301,9 +341,11 @@ class ScoreOverlay extends StatelessWidget {
           turnLabel,
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: isLocalTurn ? Colors.greenAccent : Colors.white70,
+            color: isLocalTurn
+                ? AppColors.arcadeGreen
+                : AppColors.arcadeTextMuted,
             fontSize: 11,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w900,
           ),
         ),
       ],
@@ -344,29 +386,29 @@ class ScoreOverlay extends StatelessWidget {
               right: isLeftPlayer ? 0 : 14,
             ),
             child: CustomPaint(
-              size: const Size(10, 5),
+              size: const Size(8, 4),
               painter: _TrianglePainter(color: Colors.white),
             ),
           ),
           // Bubble Body with crisp white card & dark typography
           Container(
-            constraints: const BoxConstraints(maxWidth: 120),
+            constraints: const BoxConstraints(maxWidth: 105, maxHeight: 38),
             padding: EdgeInsets.symmetric(
-              horizontal: isEmoji ? 8 : 10,
-              vertical: isEmoji ? 4 : 5,
+              horizontal: isEmoji ? 8 : 8,
+              vertical: isEmoji ? 2 : 3,
             ),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(12).copyWith(
-                topLeft: isLeftPlayer ? Radius.zero : const Radius.circular(12),
+              borderRadius: BorderRadius.circular(10).copyWith(
+                topLeft: isLeftPlayer ? Radius.zero : const Radius.circular(10),
                 topRight:
-                    !isLeftPlayer ? Radius.zero : const Radius.circular(12),
+                    !isLeftPlayer ? Radius.zero : const Radius.circular(10),
               ),
               boxShadow: const [
                 BoxShadow(
-                  color: Colors.black45,
-                  blurRadius: 8,
-                  offset: Offset(0, 3),
+                  color: Colors.black38,
+                  blurRadius: 6,
+                  offset: Offset(0, 2),
                 ),
               ],
             ),
@@ -374,7 +416,7 @@ class ScoreOverlay extends StatelessWidget {
                 ? Text(
                     message,
                     style: const TextStyle(
-                      fontSize: 26,
+                      fontSize: 22,
                       fontFamilyFallback: [
                         'Noto Color Emoji',
                         'Apple Color Emoji',
@@ -388,8 +430,9 @@ class ScoreOverlay extends StatelessWidget {
                     message,
                     style: GoogleFonts.inter(
                       color: const Color(0xFF0F172A),
-                      fontSize: 11.5,
+                      fontSize: 11,
                       fontWeight: FontWeight.w700,
+                      height: 1.15,
                       textStyle: const TextStyle(
                         fontFamilyFallback: [
                           'Noto Color Emoji',

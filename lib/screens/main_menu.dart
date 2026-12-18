@@ -10,9 +10,11 @@ import '../provider/friends_provider.dart';
 import '../provider/player_provider.dart';
 import '../widgets/header_section.dart';
 import '../widgets/menu_card.dart' show MenuCard;
+import '../widgets/arcade_background.dart';
 // import '../component/set_username_dialog.dart';
 import 'friends_screen.dart';
 import 'play_with_online_friends_screen.dart';
+import 'arcade_feature_screens.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_dimensions.dart';
 import '../theme/app_text_styles.dart';
@@ -55,6 +57,53 @@ class _MainMenuState extends State<MainMenu> {
       socketService.onFriendsListChanged = () {
         friendsProvider.silentRefresh();
       };
+      socketService.onMatchResultReceived = (data) {
+        final currentId = playerProvider.currentPlayer?.id;
+        final currentUsername = playerProvider.currentPlayer?.username;
+        final winnerId = data['winnerId']?.toString();
+        final loserId = data['loserId']?.toString();
+        final wd = data['winnerData'];
+        final ld = data['loserData'];
+
+        final bool isWinner = (currentId != null &&
+            (currentId == winnerId ||
+                (wd != null &&
+                    (currentId == wd['userId'] ||
+                        currentId == wd['_id'] ||
+                        currentUsername == wd['username']))));
+        final bool isLoser = (currentId != null &&
+            (currentId == loserId ||
+                (ld != null &&
+                    (currentId == ld['userId'] ||
+                        currentId == ld['_id'] ||
+                        currentUsername == ld['username']))));
+
+        if (isWinner && wd != null) {
+          playerProvider.updatePlayerStats(
+            coins: wd['coins'],
+            wins: wd['wins'],
+            losses: wd['losses'],
+            level: wd['level'],
+            xp: wd['xp'],
+            averageScore: (wd['averageScore'] as num?)?.toDouble(),
+            winStreak: wd['winStreak'],
+            bestWinStreak: wd['bestWinStreak'],
+            weeklyWins: wd['weeklyWins'],
+          );
+        } else if (isLoser && ld != null) {
+          playerProvider.updatePlayerStats(
+            coins: ld['coins'],
+            wins: ld['wins'],
+            losses: ld['losses'],
+            level: ld['level'],
+            xp: ld['xp'],
+            averageScore: (ld['averageScore'] as num?)?.toDouble(),
+            winStreak: ld['winStreak'],
+            bestWinStreak: ld['bestWinStreak'],
+            weeklyWins: ld['weeklyWins'],
+          );
+        }
+      };
 
       if (player != null && player.id.isNotEmpty && player.id != 'guest') {
         socketService.updateUserId(player.id);
@@ -81,12 +130,12 @@ class _MainMenuState extends State<MainMenu> {
       _buildHomeContent(player, screenSize),
       // 1: Friends / Play With Friends
       const PlayWithFriend(isEmbedded: true),
-      // 2: Equipment (Placeholder)
-      Center(child: Text("Equipment Coming Soon", style: AppTextStyles.headingMedium(color: Theme.of(context).colorScheme.onSurface))),
-      // 3: Events (Placeholder)
-      Center(child: Text("Events Coming Soon", style: AppTextStyles.headingMedium(color: Theme.of(context).colorScheme.onSurface))),
-      // 4: Shop (Placeholder)
-      Center(child: Text("Shop Coming Soon", style: AppTextStyles.headingMedium(color: Theme.of(context).colorScheme.onSurface))),
+      // 2: Equipment
+      const ArcadeEquipmentScreen(),
+      // 3: Daily rewards / missions
+      const ArcadeRewardsScreen(),
+      // 4: Shop
+      const ArcadeShopScreen(),
     ];
 
     return SafeArea(
@@ -105,7 +154,7 @@ class _MainMenuState extends State<MainMenu> {
     return Container(
       height: 75,
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
+        color: AppColors.arcadeBlueDeep,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.5),
@@ -115,7 +164,7 @@ class _MainMenuState extends State<MainMenu> {
         ],
         border: Border(
           top: BorderSide(
-            color: Theme.of(context).colorScheme.secondary.withValues(alpha: 0.2),
+            color: Colors.white.withValues(alpha: 0.22),
             width: 1,
           ),
         ),
@@ -147,7 +196,9 @@ class _MainMenuState extends State<MainMenu> {
           vertical: 8.0,
         ),
         decoration: BoxDecoration(
-          color: isSelected ? Theme.of(context).colorScheme.secondary.withValues(alpha: 0.1) : Colors.transparent,
+          color: isSelected
+              ? Colors.white.withValues(alpha: 0.16)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(AppDimensions.radiusLG),
         ),
         child: Column(
@@ -156,7 +207,7 @@ class _MainMenuState extends State<MainMenu> {
           children: [
             Consumer<FriendsProvider>(
               builder: (context, fp, _) {
-                final int badgeCount = index == 1 ? fp.requests.length : 0;
+                final int badgeCount = index == 1 ? fp.incomingRequestsCount : 0;
                 return Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -167,8 +218,8 @@ class _MainMenuState extends State<MainMenu> {
                       child: Icon(
                         icon,
                         color: isSelected
-                            ? Theme.of(context).colorScheme.secondary
-                            : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                            ? AppColors.arcadeYellow
+                            : Colors.white70,
                         size: AppDimensions.iconXL - 12,
                       ),
                     ),
@@ -219,7 +270,7 @@ class _MainMenuState extends State<MainMenu> {
             Text(
               label,
               style: AppTextStyles.inter(
-                color: isSelected ? Theme.of(context).colorScheme.secondary : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                color: isSelected ? Colors.white : Colors.white70,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                 fontSize: AppDimensions.fontXS + 1,
                 letterSpacing: 0.5,
@@ -232,36 +283,53 @@ class _MainMenuState extends State<MainMenu> {
   }
 
   Widget _buildHomeContent(dynamic player, Size screenSize) {
-    return Center(
-      child: SizedBox(
-        width: screenSize.width,
-        height: double.infinity,
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              const HeaderSection(),
-              Image.asset(
-                'assets/images/logo2.png',
-                height: 270,
-                width: 260,
-                color: Theme.of(context).primaryColor,
+    return ArcadeBackground(
+      child: SafeArea(
+        child: Column(
+          children: [
+            TopCurrencyHeader(
+              onOpenShop: () => _onItemTapped(4),
+            ),
+            const SizedBox(height: 2),
+            const DotsBoxesLogo(size: 84),
+            const SizedBox(height: 6),
+            Text(
+              'DOTS & BOXES',
+              style: AppTextStyles.bungee(
+                color: Colors.white,
+                fontSize: 24,
               ),
-              Container(
-                width: 340,
-                height: 370,
-                color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.1),
-                child: ListView(
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: menuData.map((item) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8.0),
-                      child: SizedBox(
-                        height: 75,
-                        child: MenuCard(
-                          icon: item.icon,
-                          title: item.title,
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 430),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(22, 4, 22, 22),
+                    children: menuData.map((item) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: GamePillButton(
+                          label: item.title,
                           subtitle: item.subtitle,
-                          backgroundColor: item.color,
+                          icon: item.icon,
+                          height: 56,
+                          borderRadius: 18,
+                          startColor: item.title.contains('MULTIPLAYER')
+                              ? AppColors.arcadeGreen
+                              : item.title.contains('FRIENDS')
+                                  ? AppColors.goldStart
+                                  : item.title.contains('COMPUTER')
+                                      ? AppColors.arcadeRed
+                                      : AppColors.cyanGlow,
+                          endColor: item.title.contains('MULTIPLAYER')
+                              ? const Color(0xFF17A852)
+                              : item.title.contains('FRIENDS')
+                                  ? AppColors.goldEnd
+                                  : item.title.contains('COMPUTER')
+                                      ? const Color(0xFFD32F2F)
+                                      : const Color(0xFF0288D1),
                           onTap: () {
                             AudioHelper.playLineTapSound(true);
                             if (player != null) {
@@ -277,14 +345,13 @@ class _MainMenuState extends State<MainMenu> {
                             }
                           },
                         ),
-                      ),
-                    );
-                  }).toList(),
+                      );
+                    }).toList(),
+                  ),
                 ),
               ),
-              const Gap(10),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

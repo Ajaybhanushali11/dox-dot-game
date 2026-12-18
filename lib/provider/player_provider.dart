@@ -49,6 +49,9 @@ class PlayerProvider extends ChangeNotifier {
     int? xp,
     int? totalScore,
     int? gamesPlayed,
+    int? winStreak,
+    int? bestWinStreak,
+    int? weeklyWins,
   }) async {
     if (_currentPlayer == null) return;
 
@@ -62,6 +65,9 @@ class PlayerProvider extends ChangeNotifier {
       xp: xp,
       totalScore: totalScore,
       gamesPlayed: gamesPlayed,
+      winStreak: winStreak,
+      bestWinStreak: bestWinStreak,
+      weeklyWins: weeklyWins,
     );
     notifyListeners();
   }

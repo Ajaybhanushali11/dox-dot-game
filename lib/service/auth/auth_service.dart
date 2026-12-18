@@ -10,7 +10,7 @@ import '../../provider/player_provider.dart';
 import '../../config/api_config.dart';
 
 class AuthService {
-  final String baseUrl = ApiConfig.baseUrl;
+  String get baseUrl => ApiConfig.baseUrl;
 
   /// Token save karne ka function
   Future<void> saveToken(String token) async {
@@ -29,17 +29,6 @@ class AuthService {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('token');
-      print('Fetched Token: $token');
-
-      // Token null hua to thodi der ke liye retry karega
-      if (token == null) {
-        print('Token null, retrying in 1 second...');
-        await Future.delayed(const Duration(seconds: 1));
-        final retryToken = prefs.getString('token');
-        print('Retry Fetched Token: $retryToken');
-        return retryToken;
-      }
-
       return token;
     } catch (e) {
       print('Token fetch error: $e');
@@ -47,10 +36,11 @@ class AuthService {
     }
   }
 
-  /// Logout function (token clear karega)
+  /// Logout function (token & player clear karega)
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('token');
+    await prefs.remove('player');
     print('User logged out.');
   }
 
@@ -133,36 +123,44 @@ class AuthService {
         headers: {'Content-Type': 'application/json'},
         body: requestBody,
       ).timeout(
-        const Duration(seconds: 10),
+        const Duration(seconds: 30),
         onTimeout: () => throw TimeoutException("Request timed out"),
       );
       print("📥 Response status: ${response.statusCode}");
       print("📥 Response body: ${response.body}");
 
-    if (response.statusCode == 201) {
-      final data = json.decode(response.body);
+      if (response.statusCode == 201) {
+        final data = json.decode(response.body);
 
-      if (data['token'] == null) {
-        throw Exception('Token missing in response');
-      }
-      final token = data['token'];
-      final playerJson = data['player'];
+        if (data['token'] == null || data['player'] == null) {
+          throw Exception('Token or player data missing in response');
+        }
+        final token = data['token'] as String;
+        final playerJson = data['player'] as Map<String, dynamic>;
 
-      if (token != null && token.isNotEmpty) {
-        await saveToken(token);
-        final player = Player.fromJson(playerJson); // convert Map to Player
-        await savePlayer(player);
-        return {
-          'success': true,
-          'message': 'User registered successfully',
-          'player': player,
-          'token': token,
-        };
-      } else {
-        return {'success': false, 'message': 'Token missing in response'};
+        if (token.isNotEmpty) {
+          await saveToken(token);
+          final player = Player.fromJson(playerJson);
+          await savePlayer(player);
+          return {
+            'success': true,
+            'message': 'User registered successfully',
+            'player': player,
+            'token': token,
+          };
+        } else {
+          return {'success': false, 'message': 'Token missing in response'};
+        }
       }
-    }
-    return {'success': false, 'message': 'Registration failed'};
+
+      String errorMessage = 'Registration failed (${response.statusCode})';
+      try {
+        final errorData = json.decode(response.body);
+        if (errorData is Map && errorData['message'] != null) {
+          errorMessage = errorData['message'].toString();
+        }
+      } catch (_) {}
+      return {'success': false, 'message': errorMessage};
     } on TimeoutException catch (e) {
       print("⏱️ TIMEOUT ERROR: $e");
       rethrow;
@@ -206,13 +204,17 @@ class AuthService {
         headers: {'Content-Type': 'application/json'},
         body: requestBody,
       ).timeout(
-        const Duration(seconds: 10),
+        const Duration(seconds: 30),
         onTimeout: () => throw TimeoutException("Request timed out"),
       );
       print("📥 Response status: ${response.statusCode}");
       print("📥 Response body: ${response.body}");
 
-      final data = json.decode(response.body);
+      Map<String, dynamic> data = {};
+      try {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) data = decoded;
+      } catch (_) {}
 
       if (response.statusCode == 200) {
         if (data['token'] == null || data['player'] == null) {

@@ -31,6 +31,7 @@ class SocketService extends ChangeNotifier {
   void Function(String reason)? onGameInviteDeclined;
   VoidCallback? onGameInviteCancelled;
   void Function(Map<String, dynamic> gameData)? onStartGameReceived;
+  void Function(Map<String, dynamic> matchResultData)? onMatchResultReceived;
 
   void updateUserId(String? userId) {
     if (userId == null) {
@@ -149,6 +150,16 @@ class SocketService extends ChangeNotifier {
     _socket!.on('friend_request_received', (data) {
       print('📬 Friend request received event: $data');
       if (data != null) {
+        final senderId = (data['senderId'] ??
+                (data['sender'] is Map ? (data['sender']['id'] ?? data['sender']['userId']) : ''))
+            .toString();
+        if (_currentUserId != null &&
+            _currentUserId!.isNotEmpty &&
+            senderId == _currentUserId) {
+          print('ℹ️ Ignoring friend_request_received since local user is the sender');
+          return;
+        }
+
         if (data['sender'] != null) {
           try {
             final sender = Player.fromJson(Map<String, dynamic>.from(data['sender']));
@@ -244,6 +255,13 @@ class SocketService extends ChangeNotifier {
       print('🎮 Global start_game received in SocketService: $data');
       if (data != null && data is Map) {
         onStartGameReceived?.call(Map<String, dynamic>.from(data));
+      }
+    });
+
+    _socket!.on('match_result', (data) {
+      print('🏆 match_result received in SocketService: $data');
+      if (data != null && data is Map) {
+        onMatchResultReceived?.call(Map<String, dynamic>.from(data));
       }
     });
 

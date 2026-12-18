@@ -7,14 +7,16 @@ import 'package:intl/intl.dart';
 
 import '../game/dot_and_box_game.dart';
 import '../provider/player_provider.dart';
+import '../theme/app_colors.dart';
 import '../widgets/avatar_widget.dart';
 
 class InGameChatOverlay extends StatefulWidget {
-  final Function(String) onSendMessage;
+  final void Function(String message, bool isPrivate) onSendMessage;
   final DotsAndBoxesGame? game;
   final ValueNotifier<List<Map<String, dynamic>>> chatNotifier;
   final VoidCallback onClose;
   final int initialTabIndex;
+  final bool allowFreeText;
 
   const InGameChatOverlay({
     super.key,
@@ -23,10 +25,18 @@ class InGameChatOverlay extends StatefulWidget {
     required this.chatNotifier,
     required this.onClose,
     this.initialTabIndex = 0,
+    this.allowFreeText = false,
   });
 
   @override
   State<InGameChatOverlay> createState() => _InGameChatOverlayState();
+}
+
+String _displayMessage(String message) {
+  final trimmed = message.trim();
+  return trimmed.characters.length > 40
+      ? '${trimmed.characters.take(40).toString()}...'
+      : trimmed;
 }
 
 class _InGameChatOverlayState extends State<InGameChatOverlay> {
@@ -81,12 +91,16 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
     }
   }
 
-  void _sendMessage(String text) {
+  void _sendMessage(String text, {bool isPrivate = false}) {
     if (text.trim().isEmpty) return;
-    widget.onSendMessage(text.trim());
+    final trimmed = text.trim();
+    final limited =
+        trimmed.characters.length > 40
+            ? '${trimmed.characters.take(40).toString()}...'
+            : trimmed;
+    widget.onSendMessage(limited, isPrivate);
     _textController.clear();
     _scrollToBottom();
-    // Automatically close chat panel after sending so the board and opponent moves are visible
     widget.onClose();
   }
 
@@ -115,10 +129,10 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
             width: panelWidth,
             height: panelHeight,
             decoration: BoxDecoration(
-              color: const Color(0xFF091C3E).withValues(alpha: 0.95),
+              color: AppColors.arcadeCard,
               borderRadius: BorderRadius.circular(22),
               border: Border.all(
-                color: const Color(0xFF2196F3).withValues(alpha: 0.45),
+                color: AppColors.arcadeCardBorder,
                 width: 1.5,
               ),
               boxShadow: [
@@ -159,8 +173,8 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
                   ),
                 ),
 
-                // ── Bottom Docked Input Field ──────────────────────────────
-                _buildInputArea(),
+                // ── Bottom Docked Input Field (Buddies only) ───────────────
+                if (widget.allowFreeText) _buildInputArea(),
               ],
             ),
           ),
@@ -174,10 +188,10 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.04),
+        color: AppColors.arcadeCardSoft,
         border: Border(
           bottom: BorderSide(
-            color: const Color(0xFF2196F3).withValues(alpha: 0.25),
+            color: AppColors.arcadeCardBorder,
           ),
         ),
       ),
@@ -187,7 +201,7 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
           _buildTabButton(
             index: 0,
             icon: Ionicons.chatbubble,
-            label: "Chat",
+            label: "Quick Chat",
           ),
           const SizedBox(width: 8),
 
@@ -195,7 +209,7 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
           _buildTabButton(
             index: 1,
             icon: Ionicons.happy,
-            label: "Reactions",
+            label: "Stickers",
           ),
 
           const Spacer(),
@@ -249,13 +263,13 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(0xFF154A9E).withValues(alpha: 0.95)
-              : Colors.white.withValues(alpha: 0.06),
+              ? AppColors.arcadeBlueMid
+              : AppColors.arcadeCardSoft,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF2196F3).withValues(alpha: 0.8)
-                : Colors.white.withValues(alpha: 0.08),
+                ? AppColors.arcadeBlueMid
+                : AppColors.arcadeCardBorder,
             width: 1.2,
           ),
           boxShadow: isSelected
@@ -274,13 +288,17 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
             Icon(
               icon,
               size: 15,
-              color: isSelected ? const Color(0xFFFFD54F) : Colors.white60,
+              color: isSelected
+                  ? AppColors.arcadeYellow
+                  : AppColors.arcadeTextMuted,
             ),
             const SizedBox(width: 6),
             Text(
               label,
               style: GoogleFonts.inter(
-                color: isSelected ? Colors.white : Colors.white60,
+                color: isSelected
+                    ? Colors.white
+                    : AppColors.arcadeTextMuted,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 fontSize: 12,
               ),
@@ -302,10 +320,10 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             decoration: BoxDecoration(
-              color: const Color(0xFF071833).withValues(alpha: 0.9),
+              color: AppColors.arcadeCardSoft,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.12),
+                color: AppColors.arcadeCardBorder,
                 width: 1,
               ),
               boxShadow: [
@@ -330,7 +348,7 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
                     Text(
                       "System message",
                       style: GoogleFonts.inter(
-                        color: const Color(0xFFFFD54F),
+                        color: AppColors.arcadeText,
                         fontWeight: FontWeight.w700,
                         fontSize: 11.5,
                         letterSpacing: 0.3,
@@ -342,7 +360,7 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
                 Text(
                   "Please keep chats friendly and civil. You can mute other players from their profile.",
                   style: GoogleFonts.inter(
-                    color: Colors.white.withValues(alpha: 0.8),
+                    color: AppColors.arcadeTextMuted,
                     fontSize: 10.5,
                     height: 1.35,
                   ),
@@ -397,11 +415,17 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
                       : (opponentPlayer?.username ??
                           widget.game?.player2?.username ??
                           'Opponent');
+                  final String avatarUsername = isMe
+                      ? (localPlayer?.username ??
+                          widget.game?.player1?.username ??
+                          username)
+                      : username;
 
                   return _buildMessageBubble(
                     msg['message'] ?? '',
                     isMe,
                     avatarUrl,
+                    avatarUsername,
                     username,
                     msg['timestamp'] as DateTime?,
                   );
@@ -490,7 +514,7 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
               ),
               const SizedBox(width: 5),
               Text(
-                "Quick Messages",
+                "Quick Chat",
                 style: GoogleFonts.inter(
                   color: const Color(0xFFFFD54F),
                   fontSize: 11.5,
@@ -511,17 +535,17 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF102A54).withValues(alpha: 0.9),
+                    color: AppColors.arcadeCardSoft,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: const Color(0xFF2196F3).withValues(alpha: 0.35),
+                      color: AppColors.arcadeCardBorder,
                       width: 1,
                     ),
                   ),
                   child: Text(
                     phrase,
                     style: GoogleFonts.inter(
-                      color: Colors.white,
+                      color: AppColors.arcadeText,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w500,
                       textStyle: const TextStyle(
@@ -548,6 +572,7 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
     String message,
     bool isMe,
     String avatarUrl,
+    String avatarUsername,
     String username,
     DateTime? timestamp,
   ) {
@@ -558,7 +583,7 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
             isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          if (!isMe) _buildAvatarCircle(avatarUrl, username),
+          if (!isMe) _buildAvatarCircle(avatarUrl, avatarUsername),
           if (!isMe) const SizedBox(width: 6),
           Flexible(
             child: Column(
@@ -620,7 +645,7 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
                           ),
                         )
                       : Text(
-                          message,
+                          _displayMessage(message),
                           style: GoogleFonts.inter(
                             color: Colors.white,
                             fontSize: 12.5,
@@ -653,7 +678,7 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
             ),
           ),
           if (isMe) const SizedBox(width: 6),
-          if (isMe) _buildAvatarCircle(avatarUrl, username),
+          if (isMe) _buildAvatarCircle(avatarUrl, avatarUsername),
         ],
       ),
     );
@@ -707,6 +732,7 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
                 filled: true,
                 fillColor: Colors.black.withValues(alpha: 0.35),
                 isDense: true,
+                counterText: '',
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 14,
                   vertical: 9,
@@ -731,12 +757,14 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
                   ),
                 ),
               ),
-              onSubmitted: _sendMessage,
+              onSubmitted: (text) =>
+                  _sendMessage(text, isPrivate: false),
             ),
           ),
           const SizedBox(width: 8),
           GestureDetector(
-            onTap: () => _sendMessage(_textController.text),
+            onTap: () =>
+                _sendMessage(_textController.text, isPrivate: false),
             child: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(

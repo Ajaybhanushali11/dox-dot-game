@@ -7,7 +7,7 @@ class AppTheme {
     return ThemeData(
       brightness: Brightness.light,
       primaryColor: AppColors.lightPrimary,
-      scaffoldBackgroundColor: AppColors.scaffoldBackground,
+      scaffoldBackgroundColor: AppColors.lightScaffoldBackground,
       cardColor: AppColors.lightSurface,
       dialogBackgroundColor: AppColors.lightSurface,
       dividerColor: AppColors.lightSurfaceMuted,
@@ -45,7 +45,7 @@ class AppTheme {
     return ThemeData(
       brightness: Brightness.dark,
       primaryColor: AppColors.darkPrimary,
-      scaffoldBackgroundColor: AppColors.scaffoldBackground,
+      scaffoldBackgroundColor: AppColors.darkScaffoldBackground,
       cardColor: AppColors.darkSurface,
       dialogBackgroundColor: AppColors.darkSurface,
       dividerColor: AppColors.darkSurfaceMuted,

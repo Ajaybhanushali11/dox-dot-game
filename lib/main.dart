@@ -5,12 +5,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'provider/friends_provider.dart';
+import 'provider/cosmetics_provider.dart';
 import 'provider/player_provider.dart';
 import 'screens/loading_screen.dart';
-import 'screens/main_menu.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_provider.dart';
 
+import 'config/api_config.dart';
 import 'service/socket_service.dart';
 
 import 'widgets/global_game_invite_overlay.dart';
@@ -23,7 +24,7 @@ void main() async {
 
   try {
     await dotenv.load(fileName: ".env");
-    print('Environment loaded: ${dotenv.env['SERVER_IP']}');
+    print('Environment loaded: ${ApiConfig.baseUrl}');
   } catch (e) {
     print('Failed to load .env: $e');
   }
@@ -48,6 +49,13 @@ void main() async {
         ChangeNotifierProvider<PlayerProvider>(create: (_) => PlayerProvider()),
         ChangeNotifierProvider<FriendsProvider>(
             create: (_) => FriendsProvider()),
+        ChangeNotifierProvider<CosmeticsProvider>(
+          create: (_) {
+            final provider = CosmeticsProvider();
+            provider.load();
+            return provider;
+          },
+        ),
         ChangeNotifierProvider<SocketService>(
             create: (_) => SocketService()),
       ],
@@ -85,6 +93,7 @@ class _MyAppState extends State<MyApp> {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: themeProvider.themeMode,
+
           builder: (context, child) {
             return GlobalGameInviteOverlay(
               navigatorKey: rootNavigatorKey,
@@ -96,7 +105,7 @@ class _MyAppState extends State<MyApp> {
               ),
             );
           },
-          home: widget.isLoggedIn ? const MainMenu() : LoadingScreen(),
+          home: const LoadingScreen(),
         );
       },
     );

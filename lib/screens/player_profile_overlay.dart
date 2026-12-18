@@ -5,7 +5,9 @@ import '../audio/audio_manager.dart';
 import '../models/player.dart';
 import '../provider/friends_provider.dart';
 import '../service/friend_service.dart';
+import '../service/player_feature_service.dart';
 import '../service/socket_service.dart';
+import '../theme/app_colors.dart';
 import '../widgets/avatar_widget.dart';
 
 class PlayerProfileOverlay extends StatefulWidget {
@@ -151,6 +153,7 @@ class _PlayerProfileOverlayState extends State<PlayerProfileOverlay>
       if (mounted) {
         setState(() => _requestSent = true);
       }
+
       return;
     }
 
@@ -174,6 +177,40 @@ class _PlayerProfileOverlayState extends State<PlayerProfileOverlay>
             success ? const Color(0xFF1565C0) : Colors.orange.shade800,
       ));
     }
+  }
+
+  Future<void> _acceptFriendRequest() async {
+    final playerId = widget.playerId;
+    if (playerId == null || playerId.isEmpty) return;
+    final fp = Provider.of<FriendsProvider>(context, listen: false);
+    final success = await fp.acceptRequest(playerId);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success ? 'Buddy request accepted!' : 'Could not accept request.',
+        ),
+        backgroundColor:
+            success ? const Color(0xFF1565C0) : Colors.orange.shade800,
+      ),
+    );
+  }
+
+  Future<void> _declineFriendRequest() async {
+    final playerId = widget.playerId;
+    if (playerId == null || playerId.isEmpty) return;
+    final fp = Provider.of<FriendsProvider>(context, listen: false);
+    final success = await fp.declineRequest(playerId);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success ? 'Buddy request declined.' : 'Could not decline request.',
+        ),
+        backgroundColor:
+            success ? Colors.grey.shade700 : Colors.orange.shade800,
+      ),
+    );
   }
 
   @override
@@ -200,15 +237,15 @@ class _PlayerProfileOverlayState extends State<PlayerProfileOverlay>
                 width: 310,
                 margin: const EdgeInsets.symmetric(horizontal: 16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0D3B8E),
+                  color: AppColors.arcadeCard,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: const Color(0xFF4FC3F7),
+                    color: Colors.white,
                     width: 2.5,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF1565C0).withValues(alpha: 0.6),
+                      color: AppColors.arcadeBlueMid.withValues(alpha: 0.35),
                       blurRadius: 24,
                       spreadRadius: 4,
                     ),
@@ -234,7 +271,7 @@ class _PlayerProfileOverlayState extends State<PlayerProfileOverlay>
                     Container(
                       height: 1.5,
                       margin: const EdgeInsets.symmetric(horizontal: 16),
-                      color: const Color(0xFF4FC3F7).withValues(alpha: 0.3),
+                      color: AppColors.arcadeCardBorder,
                     ),
 
                     // ── Online Multiplayer Label ──
@@ -243,7 +280,7 @@ class _PlayerProfileOverlayState extends State<PlayerProfileOverlay>
                       child: Text(
                         'Online Multiplayer',
                         style: TextStyle(
-                          color: Color(0xFFFFD54F),
+                          color: AppColors.arcadeText,
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
                           letterSpacing: 0.5,
@@ -265,7 +302,7 @@ class _PlayerProfileOverlayState extends State<PlayerProfileOverlay>
                     Container(
                       height: 1.5,
                       margin: const EdgeInsets.symmetric(horizontal: 16),
-                      color: const Color(0xFF4FC3F7).withValues(alpha: 0.3),
+                      color: AppColors.arcadeCardBorder,
                     ),
 
                     // ── Action Buttons ──
@@ -291,15 +328,19 @@ class _PlayerProfileOverlayState extends State<PlayerProfileOverlay>
 
     final bool isAlreadyBuddy = fp.isBuddy(widget.playerId, widget.username);
 
-    final bool isPendingRequest = _requestSent ||
-        fp.isRequestPending(widget.playerId, widget.username) ||
+    final bool isIncomingRequest =
         fp.isIncomingRequest(widget.playerId, widget.username);
+    final bool isPendingRequest = _requestSent ||
+        fp.isRequestPending(widget.playerId, widget.username);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF1565C0), Color(0xFF0D47A1)],
+          colors: [
+            AppColors.arcadeBlueTop,
+            AppColors.arcadeBlueBottom,
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -318,7 +359,26 @@ class _PlayerProfileOverlayState extends State<PlayerProfileOverlay>
                       textColor: Colors.white60,
                       onTap: () {},
                     )
-                  : isPendingRequest
+                  : isIncomingRequest
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _largeActionBtn(
+                              label: 'ACCEPT',
+                              color: AppColors.arcadeGreen,
+                              textColor: Colors.white,
+                              onTap: _acceptFriendRequest,
+                            ),
+                            const SizedBox(width: 8),
+                            _largeActionBtn(
+                              label: 'DECLINE',
+                              color: AppColors.arcadeRed,
+                              textColor: Colors.white,
+                              onTap: _declineFriendRequest,
+                            ),
+                          ],
+                        )
+                      : isPendingRequest
                       ? _largeActionBtn(
                           label: 'Pending...',
                           color: const Color(0xFF546E7A),
@@ -576,13 +636,13 @@ class _PlayerProfileOverlayState extends State<PlayerProfileOverlay>
       children: [
         _thumbStat(
           emoji: '👍',
-          value: _formatNumber(_liveWins * 587 + 763),
+          value: _liveWins.toString(),
           color: const Color(0xFFFFD54F),
         ),
         const SizedBox(width: 40),
         _thumbStat(
           emoji: '👎',
-          value: _formatNumber(_liveLosses * 349 + 1200),
+          value: _liveLosses.toString(),
           color: const Color(0xFFEF9A9A),
         ),
       ],
@@ -655,10 +715,19 @@ class _PlayerProfileOverlayState extends State<PlayerProfileOverlay>
             icon: Icons.block,
             label: 'Block',
             color: const Color(0xFF1565C0),
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Player blocked.')),
-              );
+            onTap: () async {
+              if (widget.playerId == null) return;
+              try {
+                await PlayerFeatureService().blockPlayer(widget.playerId!);
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Player blocked.')),
+                );
+              } catch (e) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text(e.toString())));
+              }
             },
           ),
           _circleActionBtn(
@@ -737,10 +806,20 @@ class _PlayerProfileOverlayState extends State<PlayerProfileOverlay>
 
   Widget _reportBtn() {
     return GestureDetector(
-      onTap: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Player reported.')),
-        );
+      onTap: () async {
+        if (widget.playerId == null) return;
+        try {
+          await PlayerFeatureService()
+              .reportPlayer(widget.playerId!, 'Reported in player profile');
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Player reported.')),
+          );
+        } catch (e) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(e.toString())));
+        }
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),

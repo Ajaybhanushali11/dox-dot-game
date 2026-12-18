@@ -13,6 +13,8 @@ class FriendsProvider extends ChangeNotifier {
   List<Player> get friends => List.unmodifiable(_friends);
   List<Player> get requests => List.unmodifiable(_requests);
   List<Player> get sentRequests => List.unmodifiable(_sentRequests);
+  int get incomingRequestsCount => _requests.length;
+  int get sentRequestsCount => _sentRequests.length;
   bool get isLoading => _isLoading;
 
   bool isBuddy(String? playerId, String? username) {

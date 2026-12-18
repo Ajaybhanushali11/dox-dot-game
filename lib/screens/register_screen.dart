@@ -1,13 +1,16 @@
 // lib/screens/register_screen.dart
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../component/animated_navigator.dart';
 import '../component/audio_helper.dart';
+import '../models/player.dart';
+import '../provider/player_provider.dart';
 import '../service/auth/auth_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_dimensions.dart';
 import '../theme/app_text_styles.dart';
+import '../widgets/arcade_background.dart';
 import 'main_menu.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -148,8 +151,15 @@ class _RegisterScreenState extends State<RegisterScreen>
       );
 
       if (response['success'] == true) {
+        final player = response['player'] as Player?;
+        if (player != null && mounted) {
+          Provider.of<PlayerProvider>(context, listen: false).setPlayer(player);
+        }
         if (mounted) {
-          AnimatedNavigator.navigateWithFadeAndSlide(context, const MainMenu());
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => const MainMenu()),
+            (route) => false,
+          );
         }
       } else {
         if (mounted) {
@@ -180,16 +190,17 @@ class _RegisterScreenState extends State<RegisterScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: SafeArea(
-        child: Center(
-          child: FadeTransition(
-            opacity: _fadeAnim,
-            child: SlideTransition(
-              position: _slideAnim,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 32),
-                child: _buildCard(),
+      body: ArcadeBackground(
+        child: SafeArea(
+          child: Center(
+            child: FadeTransition(
+              opacity: _fadeAnim,
+              child: SlideTransition(
+                position: _slideAnim,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: _buildCard(),
+                ),
               ),
             ),
           ),
@@ -199,7 +210,7 @@ class _RegisterScreenState extends State<RegisterScreen>
   }
 
   Widget _buildCard() {
-    const cardColor = Color(0xFFF5F5F5);
+    const cardColor = AppColors.arcadeCard;
 
     return Container(
       width: double.infinity,
@@ -223,7 +234,16 @@ class _RegisterScreenState extends State<RegisterScreen>
         children: [
           // Logo
           _buildLogo(),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+          Text(
+            'CREATE ACCOUNT',
+            style: AppTextStyles.outfit(
+              color: AppColors.arcadeText,
+              fontWeight: FontWeight.w900,
+              fontSize: 22,
+            ),
+          ),
+          const SizedBox(height: 20),
 
           // Email field
           _buildFilledField(
@@ -245,7 +265,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                   setState(() => _obscurePassword = !_obscurePassword),
               child: Icon(
                 _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                color: AppColors.white54,
+                color: AppColors.arcadeTextMuted,
                 size: AppDimensions.iconSM,
               ),
             ),
@@ -263,7 +283,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                   setState(() => _obscureConfirm = !_obscureConfirm),
               child: Icon(
                 _obscureConfirm ? Icons.visibility_off : Icons.visibility,
-                color: AppColors.white54,
+                color: AppColors.arcadeTextMuted,
                 size: AppDimensions.iconSM,
               ),
             ),
@@ -300,25 +320,7 @@ class _RegisterScreenState extends State<RegisterScreen>
   }
 
   Widget _buildLogo() {
-    return Container(
-      width: 100,
-      height: 100,
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXXL),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.20),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXXL),
-        child: Image.asset('assets/images/logo.png', fit: BoxFit.cover),
-      ),
-    );
+    return const DotsBoxesLogo(size: 86);
   }
 
   Widget _buildFilledField({
@@ -334,7 +336,7 @@ class _RegisterScreenState extends State<RegisterScreen>
       children: [
         Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF3C3C3C),
+            color: AppColors.arcadeCardSoft,
             borderRadius: BorderRadius.circular(12),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -345,11 +347,13 @@ class _RegisterScreenState extends State<RegisterScreen>
                   controller: controller,
                   keyboardType: keyboardType,
                   obscureText: obscureText,
-                  style: AppTextStyles.bodyMedium(color: AppColors.white),
+                  style:
+                      AppTextStyles.bodyMedium(color: AppColors.arcadeText),
                   decoration: InputDecoration(
                     hintText: hintText,
                     hintStyle:
-                        AppTextStyles.bodyMedium(color: AppColors.white54),
+                        AppTextStyles.bodyMedium(
+                            color: AppColors.arcadeTextMuted),
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding:
@@ -382,12 +386,15 @@ class _RegisterScreenState extends State<RegisterScreen>
             }
           : null,
       style: ElevatedButton.styleFrom(
-        backgroundColor: canPress ? Colors.orange : Colors.grey.shade400,
+        backgroundColor:
+            canPress ? AppColors.arcadeGreen : Colors.grey.shade400,
         disabledBackgroundColor: Colors.grey.shade400,
         foregroundColor: AppColors.white,
         disabledForegroundColor: Colors.white70,
         elevation: canPress ? 6 : 0,
-        shadowColor: canPress ? Colors.orange.withValues(alpha: 0.6) : Colors.transparent,
+        shadowColor: canPress
+            ? AppColors.arcadeGreen.withValues(alpha: 0.6)
+            : Colors.transparent,
         padding:
             const EdgeInsets.symmetric(horizontal: 48, vertical: 14),
         shape: RoundedRectangleBorder(

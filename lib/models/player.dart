@@ -12,6 +12,9 @@ class Player {
   final int totalScore;
   final int gamesPlayed;
   final bool usernameSet;
+  final int winStreak;
+  final int bestWinStreak;
+  final int weeklyWins;
 
   Player({
     required this.id,
@@ -27,6 +30,9 @@ class Player {
     required this.gamesPlayed,
     required this.profileImage,
     required this.usernameSet,
+    this.winStreak = 0,
+    this.bestWinStreak = 0,
+    this.weeklyWins = 0,
   });
   // Factory constructor for development mode
   factory Player.development() {
@@ -93,6 +99,9 @@ class Player {
         totalScore: json['totalScore'] ?? 0,
         gamesPlayed: json['gamesPlayed'] ?? 0,
         usernameSet: json['usernameSet'] ?? false,
+        winStreak: json['winStreak'] ?? 0,
+        bestWinStreak: json['bestWinStreak'] ?? 0,
+        weeklyWins: json['weeklyWins'] ?? 0,
     );
   }
   Map<String, dynamic> toJson() {
@@ -113,6 +122,9 @@ class Player {
       'totalScore': totalScore,
       'gamesPlayed': gamesPlayed,
       'usernameSet': usernameSet,
+      'winStreak': winStreak,
+      'bestWinStreak': bestWinStreak,
+      'weeklyWins': weeklyWins,
     };
   }
 
@@ -131,6 +143,9 @@ class Player {
     int? totalScore,
     int? gamesPlayed,
     bool? usernameSet,
+    int? winStreak,
+    int? bestWinStreak,
+    int? weeklyWins,
   }) {
     return Player(
       id: id ?? this.id,
@@ -146,6 +161,9 @@ class Player {
       totalScore: totalScore ?? this.totalScore,
       gamesPlayed: gamesPlayed ?? this.gamesPlayed,
       usernameSet: usernameSet ?? this.usernameSet,
+      winStreak: winStreak ?? this.winStreak,
+      bestWinStreak: bestWinStreak ?? this.bestWinStreak,
+      weeklyWins: weeklyWins ?? this.weeklyWins,
     );
   }
 }

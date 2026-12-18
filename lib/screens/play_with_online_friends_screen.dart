@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../models/player.dart';
 import '../provider/player_provider.dart';
 import '../service/socket_service.dart';
+import '../theme/app_colors.dart';
+import '../widgets/arcade_background.dart';
 import 'create_join_room_screen.dart';
 import 'friends_screen.dart';
 import 'matching_screen.dart';
@@ -43,7 +44,7 @@ class _PlayWithFriendState extends State<PlayWithFriend>
     super.dispose();
   }
 
-  void _handleCreateRoom(int entryFee) {
+  void _handleCreateRoom(int entryFee, int boardSize) {
     final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
     final socketService = Provider.of<SocketService>(context, listen: false);
     final you = playerProvider.currentPlayer;
@@ -70,6 +71,7 @@ class _PlayWithFriendState extends State<PlayWithFriend>
           you: you,
           opponent: null, // Empty until opponent joins
           entryFee: entryFee,
+          gridSize: boardSize,
           isFriendMode: true,
           socket: socketService.socket,
           onInitAction: () {
@@ -78,15 +80,16 @@ class _PlayWithFriendState extends State<PlayWithFriend>
               'roomId': code,
               'userId': you.id,
               'entryFee': entryFee,
+              'gridSize': boardSize,
             });
           },
           onCancel: () {
             socketService.socket?.emit('leave_room', code);
-            Navigator.pop(context);
+            if (mounted) Navigator.maybePop(context);
           },
           onTimeout: () {
             socketService.socket?.emit('leave_room', code);
-            Navigator.pop(context);
+            if (mounted) Navigator.maybePop(context);
           },
         ),
       ),
@@ -128,11 +131,11 @@ class _PlayWithFriendState extends State<PlayWithFriend>
           },
           onCancel: () {
             socketService.socket?.emit('leave_room', code);
-            Navigator.pop(context);
+            if (mounted) Navigator.maybePop(context);
           },
           onTimeout: () {
             socketService.socket?.emit('leave_room', code);
-            Navigator.pop(context);
+            if (mounted) Navigator.maybePop(context);
           },
         ),
       ),
@@ -144,7 +147,7 @@ class _PlayWithFriendState extends State<PlayWithFriend>
     return Scaffold(
       extendBodyBehindAppBar: false,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0A192F),
+        backgroundColor: AppColors.arcadeBlueDeep,
         elevation: 0,
         title: Text(
           "Play with Friends",
@@ -168,15 +171,14 @@ class _PlayWithFriendState extends State<PlayWithFriend>
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             decoration: BoxDecoration(
-              color: const Color(0xFF0D2B6B).withValues(alpha: 0.5),
+              color: Colors.white.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(14),
-              border:
-                  Border.all(color: Colors.blueAccent.withValues(alpha: 0.2)),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
             ),
             child: TabBar(
               controller: _tabController,
               indicator: BoxDecoration(
-                color: const Color(0xFF1565C0),
+                color: AppColors.arcadeBlueMid,
                 borderRadius: BorderRadius.circular(12),
               ),
               indicatorSize: TabBarIndicatorSize.tab,
@@ -206,14 +208,7 @@ class _PlayWithFriendState extends State<PlayWithFriend>
           ),
         ),
       ),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF0A192F), Color(0xFF0D2B6B), Color(0xFF1565C0)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
+      body: ArcadeBackground(
         child: TabBarView(
           controller: _tabController,
           children: [
@@ -221,10 +216,11 @@ class _PlayWithFriendState extends State<PlayWithFriend>
             CreateJoinRoomScreen(
               onCreateWithFee: _handleCreateRoom,
               onJoin: _handleJoinRoom,
+              onInvite: () => _tabController.animateTo(1),
             ),
 
             // Tab 2: Buddies (Reuses complete FriendsScreen with invite & requests flow)
-            const FriendsScreen(showHeader: false),
+            const FriendsScreen(showHeader: false, inviteMode: true),
           ],
         ),
       ),

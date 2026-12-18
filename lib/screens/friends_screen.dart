@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -12,10 +11,17 @@ import 'matching_screen.dart';
 import 'player_profile_overlay.dart';
 import '../widgets/avatar_widget.dart';
 import '../service/socket_service.dart';
+import '../theme/app_colors.dart';
 
 class FriendsScreen extends StatefulWidget {
   final bool showHeader;
-  const FriendsScreen({super.key, this.showHeader = true});
+  final bool inviteMode;
+
+  const FriendsScreen({
+    super.key,
+    this.showHeader = true,
+    this.inviteMode = false,
+  });
 
   @override
   State<FriendsScreen> createState() => _FriendsScreenState();
@@ -25,6 +31,7 @@ class _FriendsScreenState extends State<FriendsScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _addBuddyController = TextEditingController();
   String _searchQuery = '';
 
   @override
@@ -87,7 +94,6 @@ class _FriendsScreenState extends State<FriendsScreen>
           isFriendMode: true,
           socket: socketService.socket,
           onInitAction: () {
-            print('🎮 Emitting send_game_invite for $roomCode to ${friend.id}');
             socketService.sendGameInvite(
               fromUserId: you.id,
               fromUsername: you.username,
@@ -100,11 +106,25 @@ class _FriendsScreenState extends State<FriendsScreen>
           onCancel: () {
             socketService.cancelGameInvite(
                 roomCode: roomCode, toUserId: friend.id);
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('They are not playing this time.'),
+                duration: Duration(seconds: 2),
+                backgroundColor: Colors.orange,
+              ),
+            );
             Navigator.pop(context);
           },
           onTimeout: () {
             socketService.cancelGameInvite(
                 roomCode: roomCode, toUserId: friend.id);
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('They are not playing this time.'),
+                duration: Duration(seconds: 2),
+                backgroundColor: Colors.orange,
+              ),
+            );
             Navigator.pop(context);
           },
         ),
@@ -116,6 +136,7 @@ class _FriendsScreenState extends State<FriendsScreen>
   void dispose() {
     _tabController.dispose();
     _searchController.dispose();
+    _addBuddyController.dispose();
     super.dispose();
   }
 
@@ -147,6 +168,9 @@ class _FriendsScreenState extends State<FriendsScreen>
             // ── Search bar ───────────────────────────────────────────────────
             _buildSearchBar(),
 
+            // ── Add buddy ───────────────────────────────────────────────────
+            _buildAddBuddyField(),
+
             // ── Tab Bar ──────────────────────────────────────────────────────
             _buildTabBar(fp),
 
@@ -166,7 +190,8 @@ class _FriendsScreenState extends State<FriendsScreen>
                             .loadOnlineFriends();
                       }
                     },
-                    onFriendTap: _openProfile,
+                    onFriendTap:
+                        widget.inviteMode ? _sendGameInvite : _openProfile,
                     onDeleteFriend: _showRemoveBuddyConfirmation,
                     onInviteFriend: _sendGameInvite,
                   ),
@@ -207,12 +232,30 @@ class _FriendsScreenState extends State<FriendsScreen>
     }
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
       decoration: const BoxDecoration(
         color: Colors.transparent,
       ),
       child: Row(
         children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(24),
+            onTap: () => Navigator.pop(context),
+            child: Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: AppColors.arcadeCard,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+              child: const Icon(
+                Icons.arrow_back_rounded,
+                color: AppColors.arcadeText,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
@@ -271,24 +314,25 @@ class _FriendsScreenState extends State<FriendsScreen>
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF0D2B6B).withValues(alpha: 0.6),
+        color: AppColors.arcadeCard,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-            color: const Color(0xFF4FC3F7).withValues(alpha: 0.25), width: 1),
+            color: AppColors.arcadeCardBorder, width: 1),
       ),
       child: TextField(
         controller: _searchController,
-        style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
+        style:
+            GoogleFonts.inter(color: AppColors.arcadeText, fontSize: 14),
         decoration: InputDecoration(
           hintText: 'Search buddies...',
           hintStyle: GoogleFonts.inter(
-              color: Colors.white.withValues(alpha: 0.35), fontSize: 14),
+              color: AppColors.arcadeTextMuted, fontSize: 14),
           prefixIcon: const Icon(Icons.search_rounded,
-              color: Color(0xFF4FC3F7), size: 20),
+              color: AppColors.arcadeBlueMid, size: 20),
           suffixIcon: _searchQuery.isNotEmpty
               ? IconButton(
                   icon: const Icon(Icons.clear_rounded,
-                      color: Colors.white54, size: 18),
+                      color: AppColors.arcadeTextMuted, size: 18),
                   onPressed: () {
                     _searchController.clear();
                     setState(() => _searchQuery = '');
@@ -304,23 +348,108 @@ class _FriendsScreenState extends State<FriendsScreen>
     );
   }
 
+  Widget _buildAddBuddyField() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: AppColors.arcadeCard,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.arcadeCardBorder),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.person_add_alt_1_rounded,
+            color: AppColors.arcadeBlueMid,
+            size: 20,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextField(
+              controller: _addBuddyController,
+              style: GoogleFonts.inter(
+                color: AppColors.arcadeText,
+                fontSize: 13,
+              ),
+              decoration: InputDecoration(
+                hintText: 'Add buddy by username',
+                hintStyle: GoogleFonts.inter(
+                  color: AppColors.arcadeTextMuted,
+                  fontSize: 13,
+                ),
+                border: InputBorder.none,
+                isDense: true,
+              ),
+              onSubmitted: (_) => _sendBuddyRequest(),
+            ),
+          ),
+          const SizedBox(width: 8),
+          ElevatedButton(
+            onPressed: _sendBuddyRequest,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.arcadeGreen,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Text(
+              'ADD',
+              style: GoogleFonts.outfit(
+                fontWeight: FontWeight.w900,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _sendBuddyRequest() async {
+    final username = _addBuddyController.text.trim();
+    if (username.isEmpty) return;
+
+    final friendsProvider =
+        Provider.of<FriendsProvider>(context, listen: false);
+    final success =
+        await friendsProvider.sendFriendRequest(recipientUsername: username);
+    if (!mounted) return;
+
+    _addBuddyController.clear();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? 'Buddy request sent to $username'
+              : 'Could not send buddy request',
+        ),
+        backgroundColor:
+            success ? AppColors.arcadeGreen : AppColors.arcadeRed,
+      ),
+    );
+  }
+
   Widget _buildTabBar(FriendsProvider fp) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFF0D2B6B).withValues(alpha: 0.5),
+        color: AppColors.arcadeCardSoft,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.blueAccent.withValues(alpha: 0.2)),
+        border: Border.all(color: AppColors.arcadeCardBorder),
       ),
       child: TabBar(
         controller: _tabController,
         indicator: BoxDecoration(
-          color: const Color(0xFF1565C0),
+          color: AppColors.arcadeBlueMid,
           borderRadius: BorderRadius.circular(12),
         ),
         indicatorSize: TabBarIndicatorSize.tab,
         labelColor: Colors.white,
-        unselectedLabelColor: Colors.white54,
+        unselectedLabelColor: AppColors.arcadeTextMuted,
         labelStyle:
             GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13),
         unselectedLabelStyle:
@@ -332,7 +461,7 @@ class _FriendsScreenState extends State<FriendsScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text('Requests'),
-                if (fp.requests.isNotEmpty) ...[
+                if (fp.incomingRequestsCount > 0) ...[
                   const SizedBox(width: 6),
                   Container(
                     padding:
@@ -341,7 +470,7 @@ class _FriendsScreenState extends State<FriendsScreen>
                       color: Colors.redAccent,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Text('${fp.requests.length}',
+                    child: Text('${fp.incomingRequestsCount}',
                         style: const TextStyle(
                             fontSize: 11, fontWeight: FontWeight.bold)),
                   ),
@@ -526,10 +655,10 @@ class _FriendTile extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: const Color(0xFF0D2B6B).withValues(alpha: 0.6),
+          color: AppColors.arcadeCard,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-              color: const Color(0xFF4FC3F7).withValues(alpha: 0.2), width: 1),
+              color: AppColors.arcadeCardBorder, width: 1),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.2),
@@ -580,7 +709,7 @@ class _FriendTile extends StatelessWidget {
                   Text(
                     friend.username,
                     style: GoogleFonts.outfit(
-                        color: Colors.white,
+                        color: AppColors.arcadeText,
                         fontWeight: FontWeight.w700,
                         fontSize: 15),
                   ),
@@ -597,12 +726,12 @@ class _FriendTile extends StatelessWidget {
                       ),
                       const SizedBox(width: 5),
                       Text(
-                        isOnline ? 'Online' : 'Offline',
+                        isOnline ? 'Online · Challenge' : 'Offline',
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           color: isOnline
-                              ? Colors.greenAccent
-                              : Colors.grey.shade500,
+                              ? AppColors.arcadeGreen
+                              : AppColors.arcadeTextMuted,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -613,7 +742,7 @@ class _FriendTile extends StatelessWidget {
                       Text(
                         '${friend.wins} W',
                         style: GoogleFonts.inter(
-                            fontSize: 12, color: Colors.white54),
+                            fontSize: 12, color: AppColors.arcadeTextMuted),
                       ),
                     ],
                   ),
@@ -638,8 +767,22 @@ class _FriendTile extends StatelessWidget {
                 const SizedBox(width: 6),
                 _iconBtn(
                   icon: Icons.sports_esports_rounded,
-                  color: Colors.green.shade700,
-                  onTap: onInvite,
+                  color: isOnline
+                      ? AppColors.arcadeGreen
+                      : AppColors.arcadeTextMuted,
+                  onTap: isOnline
+                      ? onInvite
+                      : () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'This friend is offline. Try again when online.',
+                              ),
+                              duration: Duration(seconds: 2),
+                              backgroundColor: Colors.orange,
+                            ),
+                          );
+                        },
                 ),
                 const SizedBox(width: 6),
                 _iconBtn(
@@ -821,10 +964,9 @@ class _SentRequestTile extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: const Color(0xFF0B1F4A).withValues(alpha: 0.6),
+          color: AppColors.arcadeCard,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-              color: Colors.blueGrey.withValues(alpha: 0.3), width: 1),
+          border: Border.all(color: AppColors.arcadeCardBorder, width: 1),
         ),
         child: Row(
           children: [
@@ -841,7 +983,7 @@ class _SentRequestTile extends StatelessWidget {
                   Text(
                     request.username,
                     style: GoogleFonts.outfit(
-                      color: Colors.white,
+                      color: AppColors.arcadeText,
                       fontWeight: FontWeight.w700,
                       fontSize: 14,
                     ),
@@ -849,7 +991,7 @@ class _SentRequestTile extends StatelessWidget {
                   Text(
                     'Buddy request sent',
                     style: GoogleFonts.inter(
-                      color: Colors.white54,
+                      color: AppColors.arcadeTextMuted,
                       fontSize: 11,
                     ),
                   ),
@@ -859,14 +1001,14 @@ class _SentRequestTile extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
               decoration: BoxDecoration(
-                color: const Color(0xFF37474F),
+                color: AppColors.arcadeCardSoft,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white24, width: 1),
+                border: Border.all(color: AppColors.arcadeCardBorder, width: 1),
               ),
               child: Text(
                 'Pending...',
                 style: GoogleFonts.inter(
-                  color: Colors.white70,
+                  color: AppColors.arcadeTextMuted,
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                 ),
@@ -900,10 +1042,10 @@ class _RequestTile extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: const Color(0xFF0F2A5A).withValues(alpha: 0.7),
+          color: AppColors.arcadeCard,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-              color: const Color(0xFFFFD54F).withValues(alpha: 0.35), width: 1),
+              color: AppColors.goldStart.withValues(alpha: 0.55), width: 1.5),
         ),
         child: Row(
           children: [
@@ -919,12 +1061,12 @@ class _RequestTile extends StatelessWidget {
                 children: [
                   Text(request.username,
                       style: GoogleFonts.outfit(
-                          color: Colors.white,
+                          color: AppColors.arcadeText,
                           fontWeight: FontWeight.w700,
                           fontSize: 14)),
                   Text('Wants to be your Buddy!',
                       style: GoogleFonts.inter(
-                          color: const Color(0xFFFFD54F), fontSize: 11)),
+                          color: AppColors.goldEnd, fontSize: 11)),
                 ],
               ),
             ),
@@ -932,13 +1074,13 @@ class _RequestTile extends StatelessWidget {
               children: [
                 _actionBtn(
                   icon: Icons.check_rounded,
-                  color: Colors.green.shade700,
+                  color: AppColors.arcadeGreen,
                   onTap: onAccept,
                 ),
                 const SizedBox(width: 6),
                 _actionBtn(
                   icon: Icons.close_rounded,
-                  color: Colors.red.shade700,
+                  color: AppColors.arcadeRed,
                   onTap: onDecline,
                 ),
               ],

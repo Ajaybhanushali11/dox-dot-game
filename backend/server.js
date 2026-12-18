@@ -1,4 +1,10 @@
-require("dotenv").config();
+const path = require("path");
+const dotenv = require("dotenv");
+
+// Project-root .env is the shared source for server/frontend URLs.
+dotenv.config({ path: path.join(__dirname, "../.env") });
+// Backend-only values load from backend/.env without overriding shared URLs.
+dotenv.config({ path: path.join(__dirname, ".env") });
 
 const express = require("express");
 const mongoose = require("mongoose");
@@ -19,11 +25,18 @@ const Player = require("./models/Player");
 const app = express();
 const server = http.createServer(app);
 
-const frontendOrigin = `http://${process.env.FRONTEND_IP || "localhost"}:${process.env.FRONTEND_PORT || "3000"}`;
+const SERVER_IP = (process.env.SERVER_IP || "0.0.0.0").trim();
+const PORT = (process.env.SERVER_PORT || "3000").trim();
+const FRONTEND_IP = (process.env.FRONTEND_IP || process.env.SERVER_IP || "localhost").trim();
+const FRONTEND_PORT = (process.env.FRONTEND_PORT || process.env.SERVER_PORT || "3000").trim();
 
-const allowedOrigins = [
+const frontendOrigin = `http://${FRONTEND_IP}:${FRONTEND_PORT}`;
+const serverOrigin = `http://${SERVER_IP}:${PORT}`;
+
+const allowedOrigins = Array.from(new Set([
   frontendOrigin,
-];
+  serverOrigin,
+]));
 
 // Add wildcard localhost and LAN IPs for development
 if (process.env.NODE_ENV !== "production") {
@@ -68,6 +81,100 @@ const io = new Server(server, {
 
 let rooms = {};
 const waiting = [];
+
+// ── Type B (Reset Style) XP & Leveling System ──────────────────────────────
+const baseXP = 90;
+const growthRate = 1.043485;
+const LEVEL_UP_REWARD = 2000;
+
+function getXPTarget(level) {
+  return Math.floor(baseXP * Math.pow(growthRate, Math.max(0, (level || 1) - 1)));
+}
+
+// Carry Reset: XP resets toward 0 each level, excess XP carries forward
+function addXP(currentXP, currentLevel, earnedXP) {
+  let xp = (currentXP || 0) + earnedXP;
+  let level = currentLevel || 1;
+  let target = getXPTarget(level);
+
+  while (xp >= target) {
+    xp -= target;
+    level++;
+    target = getXPTarget(level);
+  }
+
+  return {
+    level: level,
+    currentXP: xp,
+    targetXP: target,
+  };
+}
+
+// Call this after every match: Win -> +30 XP, Loss -> 0 XP
+function applyMatchXP(currentXP, currentLevel, isWinner) {
+  const earnedXP = isWinner ? 30 : 0;
+  return addXP(currentXP, currentLevel, earnedXP);
+}
+
+function getWeekStartKey() {
+  const now = new Date();
+  const day = now.getDay();
+  const mondayOffset = day === 0 ? -6 : 1 - day;
+  const monday = new Date(now);
+  monday.setDate(now.getDate() + mondayOffset);
+  monday.setHours(0, 0, 0, 0);
+  return monday.toISOString().slice(0, 10);
+}
+
+async function ensureWeeklyReset(weekKey) {
+  const players = await Player.find({ weeklyResetAt: { $ne: new Date(`${weekKey}T00:00:00Z`) } });
+  if (players.length === 0) return;
+  const candidates = await Player.find({ weeklyWins: { $gt: 0 } })
+    .sort({ weeklyWins: -1, wins: -1 })
+    .limit(3);
+  const rewards = [500, 300, 150];
+  for (let i = 0; i < candidates.length; i++) {
+    candidates[i].coins = (candidates[i].coins || 0) + rewards[i];
+    await candidates[i].save();
+  }
+  await Player.updateMany({}, {
+    $set: { weeklyWins: 0, weeklyResetAt: new Date(`${weekKey}T00:00:00Z`) },
+  });
+}
+
+function normalizePlayerXP(player) {
+  if (!player) return;
+  if (!player.level || player.level < 1) player.level = 1;
+  const target = getXPTarget(player.level);
+  // Migration: Existing accounts with old raw/incompatible XP reset to 0 at current level
+  if (player.xp === undefined || player.xp === null || player.xp < 0 || player.xp >= target) {
+    player.xp = 0;
+  }
+}
+
+async function findPlayerDoc(identifier) {
+  if (!identifier || identifier === 'draw' || identifier === 'guest') return null;
+  const idStr = identifier.toString().trim();
+
+  try {
+    // 1. Try finding by userId as ObjectId or String
+    if (mongoose.isValidObjectId(idStr)) {
+      let p = await Player.findOne({ userId: new mongoose.Types.ObjectId(idStr) });
+      if (p) return p;
+      p = await Player.findById(idStr);
+      if (p) return p;
+    }
+    let p = await Player.findOne({ userId: idStr });
+    if (p) return p;
+
+    // 2. Try finding by username
+    p = await Player.findOne({ username: idStr });
+    if (p) return p;
+  } catch (err) {
+    console.error('Error in findPlayerDoc:', err);
+  }
+  return null;
+}
 
 // ── Online Presence ──────────────────────────────────────────────────────────
 // Maps userId / playerId string → Set of active socketId strings
@@ -202,7 +309,30 @@ app.post("/login", async (req, res) => {
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
-    const player = await Player.findOne({ userId: user._id });
+    let player = await Player.findOne({ userId: user._id });
+    if (!player) {
+      const base = (user.email || "user").split("@")[0].replace(/[^a-zA-Z0-9_]/g, "") || "user";
+      const safeBase = base.length < 3 ? base.padEnd(3, "_") : base;
+      let finalUsername = safeBase;
+      let suffixCounter = 2;
+      while (await Player.findOne({ username: finalUsername })) {
+        finalUsername = `${safeBase}_${suffixCounter++}`;
+      }
+      player = await new Player({
+        userId: user._id,
+        username: finalUsername,
+        wins: 0,
+        losses: 0,
+        averageScore: 0,
+        coins: 5000,
+        diamonds: 10,
+        level: 1,
+        xp: 0,
+        totalScore: 0,
+        gamesPlayed: 0,
+        usernameSet: true,
+      }).save();
+    }
 
     const token = jwt.sign({ userId: user._id }, JWT_SECRET, {
       expiresIn: "1d",
@@ -410,6 +540,8 @@ app.post("/update-username", async (req, res) => {
 const GRID_SIZE = 5; // Must match Dart's gridSize
 const SPACING = 100; // Must match Dart's spacing (Essential for synchronization)
 const TOLERANCE = 5;
+const TURN_DURATION_MS = 15000;
+const DISCONNECT_GRACE_MS = 30000;
 // For safe float comparison
 
 // Helper: Safely check if a line exists (essential for float accuracy)
@@ -431,6 +563,118 @@ function isLineDrawn(roomLines, p1, p2) {
 
     return matchForward || matchReverse;
   });
+}
+
+function getRoomGridSize(room) {
+  const gridSize = Number(room?.gridSize);
+  return [4, 5, 6].includes(gridSize) ? gridSize : GRID_SIZE;
+}
+
+function normalizeGridPoint(point) {
+  return {
+    x: Math.round(Number(point.x) / SPACING) * SPACING,
+    y: Math.round(Number(point.y) / SPACING) * SPACING,
+  };
+}
+
+function isValidGridLine(room, move) {
+  if (!move?.from || !move?.to) return false;
+  const from = normalizeGridPoint(move.from);
+  const to = normalizeGridPoint(move.to);
+  const gridSize = getRoomGridSize(room);
+  const maxCoord = (gridSize - 1) * SPACING;
+  const withinGrid =
+    from.x >= 0 && from.y >= 0 && to.x >= 0 && to.y >= 0 &&
+    from.x <= maxCoord && from.y <= maxCoord &&
+    to.x <= maxCoord && to.y <= maxCoord;
+  const distance = Math.abs(from.x - to.x) + Math.abs(from.y - to.y);
+  return withinGrid && distance === SPACING;
+}
+
+function getValidMoves(room) {
+  const gridSize = getRoomGridSize(room);
+  const validMoves = [];
+  for (let row = 0; row < gridSize; row++) {
+    for (let col = 0; col < gridSize; col++) {
+      const from = { x: col * SPACING, y: row * SPACING };
+      if (col + 1 < gridSize) {
+        validMoves.push({ from, to: { x: (col + 1) * SPACING, y: row * SPACING } });
+      }
+      if (row + 1 < gridSize) {
+        validMoves.push({ from, to: { x: col * SPACING, y: (row + 1) * SPACING } });
+      }
+    }
+  }
+  return validMoves.filter((candidate) =>
+    !isLineDrawn(room.lines || [], candidate.from, candidate.to)
+  );
+}
+
+function scheduleTurnTimer(roomId) {
+  const room = rooms[roomId];
+  if (!room || room.isFinished || !room.currentPlayer) return;
+  if (room.turnTimer) clearTimeout(room.turnTimer);
+  room.turnEndsAt = Date.now() + TURN_DURATION_MS;
+  room.turnTimer = setTimeout(() => {
+    handleTurnTimeout(roomId, room.currentPlayer);
+  }, TURN_DURATION_MS);
+  io.to(roomId).emit("turn_update", {
+    currentPlayer: room.currentPlayer,
+    turnEndsAt: room.turnEndsAt,
+  });
+}
+
+async function handleTurnTimeout(roomId, playerId) {
+  const room = rooms[roomId];
+  if (!room || room.isFinished || room.currentPlayer !== playerId) return;
+
+  room.timeoutCounts ||= {};
+  room.timeoutCounts[playerId] = (room.timeoutCounts[playerId] || 0) + 1;
+  const timeoutCount = room.timeoutCounts[playerId];
+
+  if (timeoutCount >= 3) {
+    const winnerId = room.players.find((id) => id !== playerId);
+    await endMatch(roomId, winnerId, playerId, room.scores[winnerId] || 0, room.scores[playerId] || 0);
+    return;
+  }
+
+  const validMoves = getValidMoves(room);
+  if (validMoves.length === 0) {
+    const p1 = room.players[0];
+    const p2 = room.players[1];
+    const winnerId = (room.scores[p1] || 0) >= (room.scores[p2] || 0) ? p1 : p2;
+    const loserId = winnerId === p1 ? p2 : p1;
+    await endMatch(roomId, winnerId, loserId, room.scores[winnerId] || 0, room.scores[loserId] || 0);
+    return;
+  }
+
+  const randomMove = validMoves[Math.floor(Math.random() * validMoves.length)];
+  const exactMove = {
+    from: normalizeGridPoint(randomMove.from),
+    to: normalizeGridPoint(randomMove.to),
+    playerId,
+  };
+  room.lines.push(exactMove);
+  const boxCompleted = checkForBoxCompletion(room, exactMove);
+
+  io.to(roomId).emit("receive_move", {
+    move: exactMove,
+    playerId,
+    boxCompleted,
+    scores: room.scores,
+    isTimeout: true,
+  });
+
+  if (!boxCompleted) {
+    room.currentPlayer = room.players.find((id) => id !== playerId);
+  }
+
+  io.to(roomId).emit("player_timeout", {
+    timedOutPlayerId: playerId,
+    nextPlayerId: room.currentPlayer,
+    timeoutCount,
+  });
+  scheduleTurnTimer(roomId);
 }
 
 // The core box completion checker (REPLACE the existing placeholder function)
@@ -562,6 +806,9 @@ io.on("connection", (socket) => {
         profileImage: '',
       };
     }
+    if (profile) {
+      normalizePlayerXP(profile);
+    }
     return {
       id: profile.userId ? profile.userId.toString() : profile._id.toString(),
       userId: profile.userId ? profile.userId.toString() : profile._id.toString(),
@@ -573,6 +820,7 @@ io.on("connection", (socket) => {
       losses: profile.losses ?? 0,
       level: profile.level ?? 1,
       xp: profile.xp ?? 0,
+      targetXP: getXPTarget(profile.level ?? 1),
       averageScore: profile.averageScore ?? 0,
       totalScore: profile.totalScore ?? 0,
       gamesPlayed: profile.gamesPlayed ?? 0,
@@ -585,6 +833,9 @@ io.on("connection", (socket) => {
     const roomId = typeof data === "object" && data !== null ? data.roomId : data;
     const userId = typeof data === "object" && data !== null ? (data.userId || socket.data?.userId) : socket.data?.userId;
     const entryFee = typeof data === "object" && data !== null ? (data.entryFee || 100) : 100;
+    const gridSize = typeof data === "object" && data !== null
+      ? ([4, 5, 6].includes(Number(data.gridSize)) ? Number(data.gridSize) : GRID_SIZE)
+      : GRID_SIZE;
 
     if (!roomId) {
       return socket.emit("error", "Room ID is required");
@@ -598,14 +849,16 @@ io.on("connection", (socket) => {
       players: [hostIdStr],
       socketIds: [socket.id],
       entryFee,
+      gridSize,
       lines: [],
       scores: { [hostIdStr]: 0 },
       completedBoxes: [],
       createdAt: Date.now(),
+      timeoutCounts: {},
     };
     socket.join(roomId);
     console.log(`🏠 Private room created: ${roomId} by user ${hostIdStr} (Socket ID: ${socket.id})`);
-    socket.emit("room_created", { roomId, entryFee });
+    socket.emit("room_created", { roomId, entryFee, gridSize });
   });
 
   socket.on("join_room", async (data) => {
@@ -653,12 +906,14 @@ io.on("connection", (socket) => {
         roomId,
         opponent: guestPayload,
         youStart: true,
+        gridSize: room.gridSize,
       };
 
       const guestStartPayload = {
         roomId,
         opponent: hostPayload,
         youStart: false,
+        gridSize: room.gridSize,
       };
 
       // Emit to direct socket connections
@@ -671,7 +926,9 @@ io.on("connection", (socket) => {
 
       io.to(roomId).emit("turn_update", {
         currentPlayer: hostId,
+        turnEndsAt: Date.now() + TURN_DURATION_MS,
       });
+      scheduleTurnTimer(roomId);
 
       console.log(`🎮 MATCH STARTED in room ${roomId}: ${hostId} vs ${guestId}`);
     }
@@ -692,6 +949,14 @@ io.on("connection", (socket) => {
     console.log("Data:", data);
 
     const localUserId = data?.userId;
+    const requestedGridSize = [4, 5, 6].includes(Number(data?.gridSize))
+      ? Number(data.gridSize)
+      : GRID_SIZE;
+    const requestedEntryFee = [100, 500, 1000, 2500, 5000].includes(
+      Number(data?.entryFee)
+    )
+      ? Number(data.entryFee)
+      : 100;
 
     // --- 1. Validate User ID ---
     if (!localUserId) {
@@ -712,6 +977,8 @@ io.on("connection", (socket) => {
       socket.userData = {
         userId: localUserId,
         username: localPlayerProfile.username || `Player${localUserId.slice(-4)}`,
+        gridSize: requestedGridSize,
+        entryFee: requestedEntryFee,
       };
       socket.data.userId = localUserId;
 
@@ -743,7 +1010,11 @@ io.on("connection", (socket) => {
       }
 
       // --- 3. Matchmaking Logic ---
-      if (waiting.length > 0 && waiting[0].userData.userId !== localUserId) {
+      if (
+        waiting.length > 0 &&
+        waiting[0].userData.userId !== localUserId &&
+        waiting[0].userData.entryFee === requestedEntryFee
+      ) {
         const peerSocket = waiting.shift();
         const peerUserId = peerSocket.userData.userId;
         const peerUsername = peerSocket.userData.username;
@@ -752,6 +1023,7 @@ io.on("connection", (socket) => {
 
         // Create unique room
         const roomId = `room-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        const roomGridSize = peerSocket.userData?.gridSize || requestedGridSize;
         
         // Create room with proper structure
         rooms[roomId] = {
@@ -760,9 +1032,12 @@ io.on("connection", (socket) => {
           lines: [],
           scores: { [peerUserId]: 0, [localUserId]: 0 },
           completedBoxes: [],
+          gridSize: roomGridSize,
+          entryFee: requestedEntryFee,
           createdAt: Date.now(),
           isFinished: false,
           cleanupTimer: null,
+          timeoutCounts: {},
         };
 
         // Join both players to room
@@ -810,16 +1085,19 @@ io.on("connection", (socket) => {
         const startPayloadPeer = {
           roomId,
           opponent: localPayload,
-          youStart: true
+          youStart: true,
+          gridSize: roomGridSize,
         };
         const startPayloadLocal = {
           roomId,
           opponent: peerPayload,
-          youStart: false
+          youStart: false,
+          gridSize: roomGridSize,
         };
 
         socket.emit("start_game", startPayloadLocal);
         peerSocket.emit("start_game", startPayloadPeer);
+        scheduleTurnTimer(roomId);
 
         emitToUser(peerUserId, "start_game", startPayloadPeer);
         emitToUser(localUserId, "start_game", startPayloadLocal);
@@ -942,16 +1220,14 @@ io.on("connection", (socket) => {
 
     // --- 3. CONVERT TO EXACT GRID COORDINATES ---
     const exactMove = {
-      from: {
-        x: Math.round(move.from.x / SPACING) * SPACING,
-        y: Math.round(move.from.y / SPACING) * SPACING
-      },
-      to: {
-        x: Math.round(move.to.x / SPACING) * SPACING,
-        y: Math.round(move.to.y / SPACING) * SPACING
-      },
+      from: normalizeGridPoint(move.from),
+      to: normalizeGridPoint(move.to),
       playerId: move.playerId
     };
+
+    if (!isValidGridLine(room, exactMove)) {
+      return socket.emit("move_error", { error: "Invalid line" });
+    }
 
     console.log("🔄 COORDINATE CONVERSION:");
     console.log("  Original -> From:", move.from);
@@ -975,6 +1251,8 @@ io.on("connection", (socket) => {
 
     // --- 5. ADD EXACT MOVE ---
     room.lines.push(exactMove);
+    room.timeoutCounts ||= {};
+    room.timeoutCounts[move.playerId] = 0;
     console.log("✅ Move added. Total lines:", room.lines.length);
 
     // --- 6. CHECK BOX COMPLETION ---
@@ -996,16 +1274,19 @@ io.on("connection", (socket) => {
       
       io.to(roomId).emit("turn_update", {
         currentPlayer: room.currentPlayer,
+        turnEndsAt: Date.now() + TURN_DURATION_MS,
       });
+      scheduleTurnTimer(roomId);
       console.log("🔄 Turn changed to:", nextPlayerId);
     } else {
       console.log("🎉 Player gets another turn");
+      scheduleTurnTimer(roomId);
     }
 
     console.log("✅ Move processed successfully\n");
   });
 
-  socket.on("timeout_occurred", ({ roomId, playerId }) => {
+  socket.on("timeout_occurred", async ({ roomId, playerId }) => {
     console.log(`⏱️ TIMEOUT OCCURRED in Room: ${roomId}, Player: ${playerId}`);
     const room = rooms[roomId];
     if (!room) {
@@ -1019,16 +1300,7 @@ io.on("connection", (socket) => {
       return;
     }
 
-    // Switch turn to the other player
-    const nextPlayerId = room.players.find(id => id !== playerId);
-    room.currentPlayer = nextPlayerId;
-
-    // Broadcast player_timeout to the room
-    io.to(roomId).emit("player_timeout", {
-      timedOutPlayerId: playerId,
-      nextPlayerId: nextPlayerId
-    });
-    console.log(`🔄 Turn changed due to timeout to: ${nextPlayerId}`);
+    await handleTurnTimeout(roomId, playerId);
   });
 
   socket.on("rejoin_room", ({ roomId, playerId }) => {
@@ -1051,22 +1323,54 @@ io.on("connection", (socket) => {
       completedBoxes: room.completedBoxes || [],
       currentPlayer: room.currentPlayer,
       players: room.players,
+      gridSize: getRoomGridSize(room),
+      turnEndsAt: room.turnEndsAt || 0,
     });
     socket.to(roomId).emit("opponent_reconnected", { playerId });
     console.log(`✅ Game state synced to rejoining player ${playerId}`);
   });
 
-  socket.on("send_chat", ({ roomId, playerId, message, isPrivate }) => {
+  socket.on("send_chat", async ({ roomId, playerId, message, isPrivate }) => {
     const room = rooms[roomId];
     if (!room || room.isFinished) {
       console.log(`🚫 Chat blocked: Room ${roomId} does not exist or game is finished.`);
       return;
     }
+    const sender = await findPlayerDoc(playerId);
+    const opponentId = room.players.find((id) => id !== playerId);
+    const receiver = await findPlayerDoc(opponentId);
+    if (isPrivate) {
+      const senderAllows = sender?.allowFreeText !== false;
+      const receiverAllows = receiver?.allowFreeText !== false;
+      const isBuddy = sender?.friends?.some((id) => id.toString() === receiver?._id?.toString());
+      if (!senderAllows || !receiverAllows || !isBuddy) {
+        return socket.emit("chat_error", { error: "Free text is only available between buddies." });
+      }
+    }
+    if (sender?.blockedPlayers?.some((id) => id.toString() === receiver?._id?.toString()) ||
+        receiver?.blockedPlayers?.some((id) => id.toString() === sender?._id?.toString())) {
+      return socket.emit("chat_error", { error: "Chat is blocked." });
+    }
     const messageId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
     const timestamp = new Date().toISOString();
     console.log(`💬 CHAT in Room: ${roomId}, Player: ${playerId}, Message: ${message}, Private: ${!!isPrivate}, MsgID: ${messageId}`);
-    // Broadcast to everyone in the room
-    io.to(roomId).emit("chat_message", { messageId, playerId, message, isPrivate, timestamp });
+    const chatPayload = {
+      messageId,
+      playerId,
+      message,
+      isPrivate,
+      timestamp,
+    };
+
+    // Broadcast to room and directly to both registered player sockets.
+    // Direct delivery prevents one-way chat when a reconnect missed room join.
+    io.to(roomId).emit("chat_message", chatPayload);
+    for (const roomPlayerId of room.players || []) {
+      emitToUser(roomPlayerId, "chat_message", chatPayload);
+    }
+    for (const socketId of room.socketIds || []) {
+      io.to(socketId).emit("chat_message", chatPayload);
+    }
   });
 
   // Buddy Request Events
@@ -1091,6 +1395,10 @@ io.on("connection", (socket) => {
       if (!sender || !recipient) {
         console.log(`❌ Buddy request failed: Player profile(s) not found`);
         return;
+      }
+      if (sender.blockedPlayers?.some((id) => id.toString() === recipient._id.toString()) ||
+          recipient.blockedPlayers?.some((id) => id.toString() === sender._id.toString())) {
+        return socket.emit('buddy_request_failed', { reason: 'Player blocked.' });
       }
 
       const senderIdStr = sender._id.toString();
@@ -1269,11 +1577,18 @@ io.on("connection", (socket) => {
     io.to(roomId).emit('rematch_request', { fromPlayerId });
   });
 
-  socket.on('rematch_accepted', ({ roomId, fromPlayerId }) => {
+  socket.on('rematch_accepted', async ({ roomId, fromPlayerId }) => {
     console.log(`✅ Rematch accepted in room: ${roomId}`);
     const room = rooms[roomId];
     if (room) {
+      const fee = Number(room.entryFee || 100);
+      const players = await Promise.all(room.players.map(findPlayerDoc));
+      if (players.some((player) => !player || (player.coins || 0) < fee)) {
+        io.to(roomId).emit('rematch_declined', { reason: 'Not enough coins.' });
+        return;
+      }
       room.isFinished = false;
+      room.outcomeProcessed = false;
       // Reset room state for a fresh game
       room.lines = [];
       room.completedBoxes = [];
@@ -1281,11 +1596,13 @@ io.on("connection", (socket) => {
       room.scores = { [p1]: 0, [p2]: 0 };
       // Swap who starts (loser starts rematch)
       room.currentPlayer = fromPlayerId;
+      room.timeoutCounts = {};
       io.to(roomId).emit('rematch_start', {
         roomId,
         firstPlayer: fromPlayerId,
       });
       io.to(roomId).emit('turn_update', { currentPlayer: fromPlayerId });
+      scheduleTurnTimer(roomId);
     }
   });
 
@@ -1302,6 +1619,13 @@ io.on("connection", (socket) => {
       return socket.emit('game_invite_failed', { reason: 'Invalid invite data' });
     }
 
+    const sender = await findPlayerDoc(fromUserId);
+    const receiver = await findPlayerDoc(toUserId);
+    if (sender?.blockedPlayers?.some((id) => id.toString() === receiver?._id?.toString()) ||
+        receiver?.blockedPlayers?.some((id) => id.toString() === sender?._id?.toString())) {
+      return socket.emit('game_invite_failed', { reason: 'Invite blocked.' });
+    }
+
     // Register host room
     rooms[roomCode] = {
       roomId: roomCode,
@@ -1313,6 +1637,8 @@ io.on("connection", (socket) => {
       scores: {},
       completedBoxes: [],
       createdAt: Date.now(),
+      gridSize: GRID_SIZE,
+      timeoutCounts: {},
     };
     socket.join(roomCode);
 
@@ -1434,49 +1760,181 @@ io.on("connection", (socket) => {
     }
   });
 
+  async function endMatch(roomId, winnerId, loserId, winnerScore = 0, loserScore = 0) {
+    const room = rooms[roomId];
+    if (room?.outcomeProcessed) return;
+    if (room) room.outcomeProcessed = true;
+    if (room) room.isFinished = true;
+    if (room?.turnTimer) clearTimeout(room.turnTimer);
+    const entryFee = (room && room.entryFee) ? Number(room.entryFee) : 100;
+    const prizeCoins = Math.floor(entryFee * 1.9); // 100 fee -> +190 coins win payout
+
+    console.log(`🏆 Processing match outcome for Room ${roomId}: Winner=${winnerId}, Loser=${loserId}, Fee=${entryFee}, Prize=${prizeCoins}`);
+
+    let winnerData = null;
+    let loserData = null;
+
+    try {
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const currentWeek = getWeekStartKey();
+      await ensureWeeklyReset(currentWeek);
+
+      if (winnerId && winnerId !== 'draw') {
+        const winner = await findPlayerDoc(winnerId);
+        if (winner) {
+          normalizePlayerXP(winner);
+          if (winner.missionDate !== todayKey) {
+            winner.missionDate = todayKey;
+            winner.missions = {
+              matchesPlayed: 0,
+              boxesMade: 0,
+              matchesWon: 0,
+              claimed: { matchesPlayed: false, boxesMade: false, matchesWon: false },
+            };
+          }
+          winner.missions ||= {};
+          winner.missions.claimed ||= {};
+          winner.wins = (winner.wins || 0) + 1;
+          winner.winStreak = (winner.winStreak || 0) + 1;
+          winner.bestWinStreak = Math.max(winner.bestWinStreak || 0, winner.winStreak);
+          winner.weeklyWins = (winner.weeklyWins || 0) + 1;
+          const streakBonus = winner.winStreak === 3 ? 50 : winner.winStreak === 5 ? 100 : 0;
+          winner.coins = (winner.coins || 0) + prizeCoins + streakBonus;
+          winner.gamesPlayed = (winner.gamesPlayed || 0) + 1;
+          winner.totalScore = (winner.totalScore || 0) + (Number(winnerScore) || 0);
+          winner.missions.matchesPlayed = (winner.missions.matchesPlayed || 0) + 1;
+          winner.missions.matchesWon = (winner.missions.matchesWon || 0) + 1;
+          winner.missions.boxesMade = (winner.missions.boxesMade || 0) + (Number(winnerScore) || 0);
+
+          // Average is the win ratio: wins / (wins + losses)
+          const totalWinnerGames = (winner.wins || 0) + (winner.losses || 0);
+          winner.averageScore = totalWinnerGames > 0
+              ? winner.wins / totalWinnerGames
+              : 0;
+
+          // Apply Type B Carry Reset XP Leveling (+30 XP on Win)
+          const previousLevel = winner.level || 1;
+          const xpResult = applyMatchXP(winner.xp, winner.level, true);
+          winner.level = xpResult.level;
+          winner.xp = xpResult.currentXP;
+          const levelUpReward =
+            xpResult.level > previousLevel ? LEVEL_UP_REWARD : 0;
+          if (levelUpReward > 0) {
+            winner.coins = (winner.coins || 0) + levelUpReward;
+          }
+
+          await winner.save();
+          winnerData = {
+            id: winner.userId ? winner.userId.toString() : winner._id.toString(),
+            userId: winner.userId ? winner.userId.toString() : winner._id.toString(),
+            _id: winner._id.toString(),
+            username: winner.username,
+            coins: winner.coins,
+            wins: winner.wins,
+            losses: winner.losses,
+            level: winner.level,
+            xp: winner.xp,
+            targetXP: xpResult.targetXP,
+            averageScore: winner.averageScore,
+            gamesPlayed: winner.gamesPlayed,
+            totalScore: winner.totalScore,
+            winStreak: winner.winStreak,
+            bestWinStreak: winner.bestWinStreak,
+            streakBonus,
+            weeklyWins: winner.weeklyWins,
+            missions: winner.missions,
+            levelUpReward,
+          };
+          console.log(`✅ [Winner Saved] ${winner.username} -> Coins: ${winner.coins} (+${prizeCoins}), Wins: ${winner.wins}, Losses: ${winner.losses}, Level: ${winner.level}, XP: ${winner.xp}/${xpResult.targetXP}, Avg: ${winner.averageScore.toFixed(1)}%`);
+        } else {
+          console.error(`❌ [Winner Not Found] Could not find player doc for winnerId: ${winnerId}`);
+        }
+      }
+
+      if (loserId && loserId !== 'draw') {
+        const loser = await findPlayerDoc(loserId);
+        if (loser) {
+          normalizePlayerXP(loser);
+          if (loser.missionDate !== todayKey) {
+            loser.missionDate = todayKey;
+            loser.missions = {
+              matchesPlayed: 0,
+              boxesMade: 0,
+              matchesWon: 0,
+              claimed: { matchesPlayed: false, boxesMade: false, matchesWon: false },
+            };
+          }
+          loser.missions ||= {};
+          loser.missions.claimed ||= {};
+          loser.losses = (loser.losses || 0) + 1;
+          loser.winStreak = 0;
+          loser.coins = Math.max(0, (loser.coins || 0) - entryFee);
+          loser.gamesPlayed = (loser.gamesPlayed || 0) + 1;
+          loser.totalScore = (loser.totalScore || 0) + (Number(loserScore) || 0);
+          loser.missions.matchesPlayed = (loser.missions.matchesPlayed || 0) + 1;
+          loser.missions.boxesMade = (loser.missions.boxesMade || 0) + (Number(loserScore) || 0);
+
+          // Average is the win ratio: wins / (wins + losses)
+          const totalLoserGames = (loser.wins || 0) + (loser.losses || 0);
+          loser.averageScore = totalLoserGames > 0
+              ? loser.wins / totalLoserGames
+              : 0;
+
+          // Apply Type B Carry Reset XP Leveling (0 XP on Loss, stats unchanged)
+          const xpResult = applyMatchXP(loser.xp, loser.level, false);
+          loser.level = xpResult.level;
+          loser.xp = xpResult.currentXP;
+
+          await loser.save();
+          loserData = {
+            id: loser.userId ? loser.userId.toString() : loser._id.toString(),
+            userId: loser.userId ? loser.userId.toString() : loser._id.toString(),
+            _id: loser._id.toString(),
+            username: loser.username,
+            coins: loser.coins,
+            wins: loser.wins,
+            losses: loser.losses,
+            level: loser.level,
+            xp: loser.xp,
+            targetXP: xpResult.targetXP,
+            averageScore: loser.averageScore,
+            gamesPlayed: loser.gamesPlayed,
+            totalScore: loser.totalScore,
+            winStreak: loser.winStreak,
+            weeklyWins: loser.weeklyWins,
+            missions: loser.missions,
+          };
+          console.log(`✅ [Loser Saved] ${loser.username} -> Coins: ${loser.coins} (-${entryFee}), Wins: ${loser.wins}, Losses: ${loser.losses}, Level: ${loser.level}, XP: ${loser.xp}/${xpResult.targetXP}, Avg: ${loser.averageScore.toFixed(1)}%`);
+        } else {
+          console.error(`❌ [Loser Not Found] Could not find player doc for loserId: ${loserId}`);
+        }
+      }
+
+      const outcomePayload = {
+        roomId,
+        winnerId,
+        loserId,
+        entryFee,
+        prizeCoins,
+        winnerData,
+        loserData,
+        levelUpReward: winnerData?.levelUpReward || 0,
+      };
+
+      io.to(roomId).emit("match_result", outcomePayload);
+      io.to(roomId).emit("game_stats_updated", { success: true });
+
+      if (winnerId && winnerId !== 'draw') emitToUser(winnerId, "match_result", outcomePayload);
+      if (loserId && loserId !== 'draw') emitToUser(loserId, "match_result", outcomePayload);
+    } catch (error) {
+      console.error("Error in endMatch:", error);
+    }
+  }
+
   socket.on(
     "game_over",
     async ({ roomId, winnerId, loserId, winnerScore, loserScore }) => {
-      const room = rooms[roomId];
-      if (room) {
-        room.isFinished = true;
-      }
-      try {
-        // Update winner stats
-        const winner = await Player.findOne({ userId: winnerId });
-        if (winner) {
-          winner.wins += 1;
-          winner.coins += 10;
-          winner.xp += 20;
-          winner.totalScore += winnerScore;
-          winner.gamesPlayed += 1;
-          winner.averageScore = winner.totalScore / winner.gamesPlayed;
-          if (winner.xp >= 100) {
-            winner.level += 1;
-            winner.xp -= 100;
-          }
-          await winner.save();
-        }
-
-        // Update loser stats
-        const loser = await Player.findOne({ userId: loserId });
-        if (loser) {
-          loser.losses += 1;
-          loser.xp += 5;
-          loser.totalScore += loserScore;
-          loser.gamesPlayed += 1;
-          loser.averageScore = loser.totalScore / loser.gamesPlayed;
-          if (loser.xp >= 100) {
-            loser.level += 1;
-            loser.xp -= 100;
-          }
-          await loser.save();
-        }
-
-        io.to(roomId).emit("game_stats_updated", { success: true });
-      } catch (error) {
-        console.error("Error updating stats:", error);
-      }
+      await endMatch(roomId, winnerId, loserId, winnerScore, loserScore);
     },
   );
 
@@ -1495,38 +1953,7 @@ io.on("connection", (socket) => {
         winnerPlayerId: winnerId,
       });
 
-      // Update player stats server-side
-      try {
-        if (winnerId) {
-          const winner = await Player.findOne({ userId: winnerId });
-          if (winner) {
-            winner.wins += 1;
-            winner.coins += 10;
-            winner.xp += 20;
-            winner.gamesPlayed += 1;
-            if (winner.xp >= 100) {
-              winner.level += 1;
-              winner.xp -= 100;
-            }
-            await winner.save();
-          }
-        }
-        if (loserId) {
-          const loser = await Player.findOne({ userId: loserId });
-          if (loser) {
-            loser.losses += 1;
-            loser.xp += 5;
-            loser.gamesPlayed += 1;
-            if (loser.xp >= 100) {
-              loser.level += 1;
-              loser.xp -= 100;
-            }
-            await loser.save();
-          }
-        }
-      } catch (err) {
-        console.error("Error updating stats for forfeit:", err);
-      }
+      await endMatch(roomId, winnerId, loserId, 0, 0);
 
       delete rooms[roomId];
     }
@@ -1581,16 +2008,21 @@ io.on("connection", (socket) => {
             if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
             delete rooms[roomId];
           } else if (!room.cleanupTimer) {
-            console.log(`⏱️ Starting 2-minute grace period before cleaning up room ${roomId}`);
-            room.cleanupTimer = setTimeout(() => {
+            console.log(`⏱️ Starting 30-second grace period for room ${roomId}`);
+            room.cleanupTimer = setTimeout(async () => {
               const activePlayers = room.players.filter(id => isUserConnected(id));
-              if (activePlayers.length === 0) {
-                console.log(`🧹 Room ${roomId} is empty/abandoned. Deleting.`);
+              if (activePlayers.length === 1) {
+                const winnerId = activePlayers[0];
+                const loserId = room.players.find(id => id !== winnerId);
+                await endMatch(roomId, winnerId, loserId, room.scores[winnerId] || 0, room.scores[loserId] || 0);
                 delete rooms[roomId];
+              } else if (activePlayers.length === 0) {
+                console.log(`🧹 Room ${roomId} remains available for reconnect.`);
+                room.cleanupTimer = null;
               } else {
                 room.cleanupTimer = null;
               }
-            }, 120000); // 2 minutes grace period
+            }, DISCONNECT_GRACE_MS);
           }
         }
       }
@@ -1620,7 +2052,7 @@ function checkForBoxCompletion(room, move) {
   let newBoxCompleted = false;
   const allLines = room.lines;
   const playerId = move.playerId;
-  const boxSize = GRID_SIZE - 1; // 4x4 boxes
+  const boxSize = getRoomGridSize(room) - 1;
 
   if (!room.completedBoxes) {
     room.completedBoxes = [];
@@ -1764,26 +2196,34 @@ app.patch('/api/players/reward', async (req, res) => {
     const player = await Player.findOne({ userId: decoded.userId });
     if (!player) return res.status(404).json({ message: 'Player not found' });
 
-    const coinsGained = isWinner ? 50 : 10;
-    const xpGained = isWinner ? 25 : 5;
+    normalizePlayerXP(player);
+    const coinsGained = isWinner ? 50 : 0;
+    const xpGained = isWinner ? 30 : 0;
 
     if (isWinner) player.wins += 1;
     else player.losses += 1;
 
     player.coins += coinsGained;
-    player.xp += xpGained;
     player.gamesPlayed += 1;
     player.totalScore = (player.totalScore || 0) + (scoreGained || 0);
-    player.averageScore = player.gamesPlayed > 0 ? player.totalScore / player.gamesPlayed : 0;
+    player.averageScore = player.gamesPlayed > 0
+        ? (player.wins / (player.wins + player.losses)) * 100
+        : 0;
 
-    // Level up check
-    while (player.xp >= 100) {
-      player.level += 1;
-      player.xp -= 100;
-    }
+    const xpResult = applyMatchXP(player.xp, player.level, isWinner);
+    player.level = xpResult.level;
+    player.xp = xpResult.currentXP;
 
     await player.save();
-    res.json({ success: true, coinsGained, xpGained, newLevel: player.level, newXp: player.xp, newCoins: player.coins });
+    res.json({
+      success: true,
+      coinsGained,
+      xpGained,
+      newLevel: player.level,
+      newXp: player.xp,
+      targetXP: xpResult.targetXP,
+      newCoins: player.coins,
+    });
   } catch (e) {
     console.error('Reward error:', e);
     res.status(500).json({ message: 'Server error' });
@@ -1791,6 +2231,155 @@ app.patch('/api/players/reward', async (req, res) => {
 });
 
 app.get("/", (req, res) => res.send("Backend is running!"));
+
+function getUserIdFromRequest(req) {
+  const authHeader = req.headers['authorization'];
+  if (!authHeader?.startsWith('Bearer ')) return null;
+  try {
+    return jwt.verify(authHeader.split(' ')[1], JWT_SECRET).userId;
+  } catch (_) {
+    return null;
+  }
+}
+
+app.get("/api/players/missions", async (req, res) => {
+  const userId = getUserIdFromRequest(req);
+  if (!userId) return res.status(401).json({ message: 'Token required' });
+  const player = await Player.findOne({ userId });
+  if (!player) return res.status(404).json({ message: 'Player not found' });
+  const todayKey = new Date().toISOString().slice(0, 10);
+  if (player.missionDate !== todayKey) {
+    player.missionDate = todayKey;
+    player.missions = {
+      matchesPlayed: 0,
+      boxesMade: 0,
+      matchesWon: 0,
+      claimed: { matchesPlayed: false, boxesMade: false, matchesWon: false },
+    };
+    await player.save();
+  }
+  res.json({ date: todayKey, missions: player.missions });
+});
+
+app.post("/api/players/missions/claim", async (req, res) => {
+  const userId = getUserIdFromRequest(req);
+  if (!userId) return res.status(401).json({ message: 'Token required' });
+  const { missionId } = req.body || {};
+  const targets = { matchesPlayed: 3, boxesMade: 10, matchesWon: 2 };
+  const rewards = { matchesPlayed: 100, boxesMade: 120, matchesWon: 150 };
+  if (!targets[missionId]) return res.status(400).json({ message: 'Invalid mission' });
+  const player = await Player.findOne({ userId });
+  if (!player) return res.status(404).json({ message: 'Player not found' });
+  const todayKey = new Date().toISOString().slice(0, 10);
+  if (player.missionDate !== todayKey) {
+    return res.status(400).json({ message: 'Mission progress has reset' });
+  }
+  if (player.missions.claimed[missionId]) {
+    return res.status(400).json({ message: 'Already claimed', alreadyClaimed: true });
+  }
+  if ((player.missions[missionId] || 0) < targets[missionId]) {
+    return res.status(400).json({ message: 'Mission not complete' });
+  }
+  player.missions.claimed[missionId] = true;
+  player.coins = (player.coins || 0) + rewards[missionId];
+  await player.save();
+  res.json({ success: true, reward: rewards[missionId], coins: player.coins, missions: player.missions });
+});
+
+app.get("/api/players/leaderboard/weekly", async (req, res) => {
+  const userId = getUserIdFromRequest(req);
+  if (!userId) return res.status(401).json({ message: 'Token required' });
+  const weekKey = getWeekStartKey();
+  await ensureWeeklyReset(weekKey);
+  const players = await Player.find({ weeklyWins: { $gt: 0 } })
+    .sort({ weeklyWins: -1, wins: -1 })
+    .limit(50)
+    .select('username profileImage weeklyWins wins level');
+  const current = await Player.findOne({ userId });
+  const rank = current
+    ? await Player.countDocuments({ weeklyWins: { $gt: current.weeklyWins || 0 } }) + 1
+    : null;
+  res.json({ weekStart: weekKey, rank, players });
+});
+
+app.post("/api/players/block", async (req, res) => {
+  const userId = getUserIdFromRequest(req);
+  if (!userId) return res.status(401).json({ message: 'Token required' });
+  const { playerId } = req.body || {};
+  const player = await Player.findOne({ userId });
+  const target = await findPlayerDoc(playerId);
+  if (!player || !target) return res.status(404).json({ message: 'Player not found' });
+  if (!player.blockedPlayers.some((id) => id.toString() === target._id.toString())) {
+    player.blockedPlayers.push(target._id);
+    await player.save();
+  }
+  res.json({ success: true });
+});
+
+app.post("/api/players/unblock", async (req, res) => {
+  const userId = getUserIdFromRequest(req);
+  if (!userId) return res.status(401).json({ message: 'Token required' });
+  const { playerId } = req.body || {};
+  const player = await Player.findOne({ userId });
+  const target = await findPlayerDoc(playerId);
+  if (!player || !target) return res.status(404).json({ message: 'Player not found' });
+  player.blockedPlayers = player.blockedPlayers.filter((id) => id.toString() !== target._id.toString());
+  await player.save();
+  res.json({ success: true });
+});
+
+app.get("/api/players/blocked", async (req, res) => {
+  const userId = getUserIdFromRequest(req);
+  if (!userId) return res.status(401).json({ message: 'Token required' });
+  const player = await Player.findOne({ userId }).populate('blockedPlayers', 'username profileImage');
+  if (!player) return res.status(404).json({ message: 'Player not found' });
+  res.json({ blockedPlayers: player.blockedPlayers });
+});
+
+app.post("/api/players/report", async (req, res) => {
+  const userId = getUserIdFromRequest(req);
+  if (!userId) return res.status(401).json({ message: 'Token required' });
+  const { playerId, reason } = req.body || {};
+  const player = await Player.findOne({ userId });
+  const target = await findPlayerDoc(playerId);
+  if (!player || !target) return res.status(404).json({ message: 'Player not found' });
+  player.reports.push({ reportedPlayerId: target._id, reason: String(reason || '').slice(0, 240) });
+  await player.save();
+  res.json({ success: true });
+});
+
+app.post("/api/players/shop/purchase", async (req, res) => {
+  const userId = getUserIdFromRequest(req);
+  if (!userId) return res.status(401).json({ message: 'Token required' });
+  const { itemId, price } = req.body || {};
+  const cost = Number(price);
+  if (!itemId || !Number.isFinite(cost) || cost < 0) {
+    return res.status(400).json({ message: 'Invalid purchase' });
+  }
+  const player = await Player.findOne({ userId });
+  if (!player) return res.status(404).json({ message: 'Player not found' });
+  if (player.ownedCosmetics?.includes(itemId)) {
+    return res.json({ success: true, coins: player.coins, owned: true });
+  }
+  if ((player.coins || 0) < cost) {
+    return res.status(400).json({ message: 'Not enough coins' });
+  }
+  player.coins -= cost;
+  player.ownedCosmetics ||= [];
+  player.ownedCosmetics.push(itemId);
+  await player.save();
+  res.json({ success: true, coins: player.coins, owned: true });
+});
+
+app.patch("/api/players/chat-settings", async (req, res) => {
+  const userId = getUserIdFromRequest(req);
+  if (!userId) return res.status(401).json({ message: 'Token required' });
+  const player = await Player.findOne({ userId });
+  if (!player) return res.status(404).json({ message: 'Player not found' });
+  player.allowFreeText = req.body?.allowFreeText === true;
+  await player.save();
+  res.json({ success: true, allowFreeText: player.allowFreeText });
+});
 
 app.get("/profile", async (req, res) => {
   const authHeader = req.headers["authorization"];
@@ -1812,6 +2401,9 @@ app.get("/profile", async (req, res) => {
       return res.status(404).json({ message: "Player not found" });
     }
 
+    normalizePlayerXP(player);
+    await player.save();
+
     res.status(200).json(player);
   } catch (err) {
     console.error("Profile error:", err);
@@ -1819,8 +2411,16 @@ app.get("/profile", async (req, res) => {
   }
 });
 
-const PORT = process.env.SERVER_PORT || 3000;
-const SERVER_IP = process.env.SERVER_IP || "0.0.0.0";
+server.on("error", (err) => {
+  if (err.code === "EADDRINUSE") {
+    console.error(`Port ${PORT} is already in use. Stop the existing server process before starting a new one.`);
+    process.exit(1);
+  }
+  console.error("Server error:", err);
+  process.exit(1);
+});
+
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Server running on http://${SERVER_IP}:${PORT}`);
+  console.log(`Frontend origin: ${frontendOrigin}`);
 });

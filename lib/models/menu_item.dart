@@ -21,6 +21,18 @@ class MenuItem {
 // Menu data (the list of menu items)
 final List menuData = [
   MenuItem(
+    icon: Icons.sports_esports_rounded,
+    title: 'PLAY WITH MULTIPLAYER',
+    subtitle: 'Quick online match',
+    color: AppColors.primary,
+  ),
+  MenuItem(
+    icon: Icons.people_alt_rounded,
+    title: 'PLAY WITH FRIENDS',
+    subtitle: 'Private room with friends',
+    color: AppColors.primary,
+  ),
+  MenuItem(
     icon: Icons.computer,
     title: 'COMPUTER',
     subtitle: 'Single player',
@@ -30,18 +42,6 @@ final List menuData = [
     icon: Icons.gamepad,
     title: 'PASS & PLAY',
     subtitle: 'Local multiplayer',
-    color: AppColors.primary,
-  ),
-  MenuItem(
-    icon: Icons.gamepad,
-    title: 'PLAY WITH MULTIPLAYER',
-    subtitle: 'Online multiplayer',
-    color: AppColors.primary,
-  ),
-  MenuItem(
-    icon: Icons.gamepad,
-    title: 'PLAY WITH FRIENDS',
-    subtitle: 'Online PLAY WITH FRIENDS',
     color: AppColors.primary,
   ),
 ];

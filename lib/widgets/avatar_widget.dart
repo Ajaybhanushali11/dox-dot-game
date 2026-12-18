@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
@@ -23,17 +24,19 @@ class AvatarWidget extends StatelessWidget {
     final double size = radius * 2;
     ImageProvider? provider;
 
-    if (localImage != null) {
+    if (localImage != null && !kIsWeb) {
       provider = FileImage(localImage!);
     } else if (profileImage != null &&
         profileImage!.isNotEmpty &&
         !profileImage!.contains('default_avatar') &&
         !profileImage!.contains('profile_pic')) {
-      if (profileImage!.startsWith('http')) {
+      if (profileImage!.startsWith('http') ||
+          profileImage!.startsWith('blob:') ||
+          profileImage!.startsWith('data:')) {
         provider = NetworkImage(profileImage!);
       } else if (profileImage!.startsWith('assets/')) {
         provider = AssetImage(profileImage!);
-      } else {
+      } else if (!kIsWeb) {
         provider = FileImage(File(profileImage!));
       }
     }

@@ -1,6 +1,8 @@
 import 'dart:ui';
+import 'dart:async';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:ionicons/ionicons.dart';
 
@@ -11,9 +13,13 @@ import '../component/restart_overlay.dart';
 import '../game/dot_and_box_game.dart';
 import '../provider/friends_provider.dart';
 import '../provider/player_provider.dart';
+import '../service/auth/auth_service.dart';
 import '../ui/buddy_request_banner.dart';
 import '../ui/in_game_chat_overlay.dart';
 import '../ui/score_overlay.dart';
+import '../widgets/glass_toast.dart';
+import '../widgets/arcade_background.dart';
+import '../theme/app_colors.dart';
 import 'main_menu.dart';
 
 enum BuddyStatus { none, sent, received, accepted }
@@ -39,9 +45,6 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
   final ValueNotifier<List<Map<String, dynamic>>> privateChatNotifier =
       ValueNotifier([]);
 
-  String? _toastMessage;
-  bool _showToast = false;
-
   BuddyStatus buddyStatus = BuddyStatus.none;
   bool _showChatOverlay = false;
 
@@ -53,37 +56,53 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
 
   bool isOpponentOffline = false;
   bool _hasUnreadMessages = false;
+  bool _showStartAnimation = true;
+  Timer? _startAnimationTimer;
 
-  @override
-  void initState() {
-    super.initState();
-    game = widget.game;
+  final Set<String> _receivedMessageIds = {};
 
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (game.isMultiplayerMode && mounted) {
-        try {
-          final fp = Provider.of<FriendsProvider>(context, listen: false);
-          await fp.silentRefresh();
-          final oppId = game.player1?.id == game.localPlayerId
-              ? game.player2?.id
-              : game.player1?.id;
-          final oppUsername = game.player1?.id == game.localPlayerId
-              ? game.player2?.username
-              : game.player1?.username;
-          if (fp.isBuddy(oppId, oppUsername)) {
-            setState(() {
-              buddyStatus = BuddyStatus.accepted;
-            });
-          } else if (fp.isRequestPending(oppId, oppUsername)) {
-            setState(() {
-              buddyStatus = BuddyStatus.sent;
-            });
-          }
-        } catch (_) {}
+  Future<void> _recordOfflineMatch({
+    required bool didWin,
+    required bool isDraw,
+  }) async {
+    if (!mounted) return;
+    final playerProvider =
+        Provider.of<PlayerProvider>(context, listen: false);
+    final player = playerProvider.currentPlayer;
+    if (player == null) return;
+
+    final wins = player.wins + (didWin ? 1 : 0);
+    final losses = player.losses + (isDraw ? 0 : (didWin ? 0 : 1));
+    final totalGames = wins + losses;
+    final averageScore =
+        totalGames > 0 ? wins / totalGames.toDouble() : 0.0;
+
+    await playerProvider.updatePlayerStats(
+      wins: wins,
+      losses: losses,
+      averageScore: averageScore,
+      gamesPlayed: player.gamesPlayed + 1,
+    );
+    if (!mounted) return;
+
+    final updatedPlayer = playerProvider.currentPlayer;
+    if (updatedPlayer != null) {
+      await AuthService().savePlayer(updatedPlayer);
+    }
+  }
+
+  void _setupGameCallbacks() {
+    game.onOfflineMatchCompleted = (didWin, isDraw) {
+      _recordOfflineMatch(didWin: didWin, isDraw: isDraw);
+    };
+    game.onShowToast = (msg) {
+      if (mounted) {
+        showGlassToast(context, msg);
       }
-    });
 
-    // ── Local Buddy Request Sent Callback (Issue 1) ────────────────────────
+    };
+
+    // ── Local Buddy Request Sent Callback ────────────────────────
     game.onLocalBuddyRequestSent = () {
       if (!mounted) return;
       setState(() {
@@ -92,7 +111,6 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
     };
 
     // ── Chat messages ──────────────────────────────────────────────────────
-    final Set<String> _receivedMessageIds = {};
     game.onChatMessageReceived = (messageId, playerId, msg, isPrivate) {
       if (!mounted) return;
       if (messageId.isNotEmpty) {
@@ -100,17 +118,22 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
         _receivedMessageIds.add(messageId);
       }
       final currentList = privateChatNotifier.value;
-      privateChatNotifier.value = List.from(currentList)
-        ..add({
-          'messageId': messageId,
-          'playerId': playerId,
-          'message': msg,
-          'timestamp': DateTime.now(),
-        });
-
-      final bool isGameFinished = !game.isGameActive ||
-          game.overlays.isActive('restartOverlay') ||
-          game.winnerText.isNotEmpty;
+      final bool alreadyExists = currentList.any((m) =>
+          (messageId.isNotEmpty && m['messageId'] == messageId) ||
+          (m['playerId'] == playerId &&
+              m['message'] == msg &&
+              m['timestamp'] is DateTime &&
+              DateTime.now().difference(m['timestamp'] as DateTime).inSeconds <
+                  3));
+      if (!alreadyExists) {
+        privateChatNotifier.value = List.from(currentList)
+          ..add({
+            'messageId': messageId,
+            'playerId': playerId,
+            'message': msg,
+            'timestamp': DateTime.now(),
+          });
+      }
 
       final bool isOpponentMessage = playerId != game.localPlayerId;
       if (isOpponentMessage && !_showChatOverlay) {
@@ -118,17 +141,12 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
           _hasUnreadMessages = true;
         });
       }
-      // Note: Avatar speech bubble in ScoreOverlay serves as the contextual new message notification.
-      // Top-center toast notification is omitted to prevent duplicate/redundant notifications.
     };
 
-    // ── Buddy request received (Issue 5: only show in-game popup once per session) ──
-    bool _hasReceivedBuddyBanner = false;
+    // ── Buddy request received ──
     game.onBuddyRequestReceived = (senderId) {
       if (!mounted) return;
-      if (_hasReceivedBuddyBanner || buddyStatus == BuddyStatus.accepted)
-        return;
-      _hasReceivedBuddyBanner = true;
+      if (buddyStatus == BuddyStatus.accepted) return;
 
       // Look up opponent name/avatar from game object
       final opponent =
@@ -155,7 +173,7 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
         _showBuddyBanner = false;
       });
       _persistBuddyToDatabase(opponentId);
-      _showToastMessage('🤝 You are now Buddies! Private chat unlocked.');
+      showGlassToast(context, '🤝 You are now Buddies! Private chat unlocked.');
     };
 
     // ── Buddy request rejected ─────────────────────────────────────────────
@@ -165,7 +183,7 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
         buddyStatus = BuddyStatus.none;
         _showBuddyBanner = false;
       });
-      _showToastMessage('Buddy request was declined.');
+      showGlassToast(context, 'Buddy request was declined.');
     };
 
     // ── Opponent connection updates ──────────────────────────────────────────
@@ -174,8 +192,8 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
       setState(() {
         isOpponentOffline = true;
       });
-      _showToastMessage(
-          '🔌 Opponent disconnected! Waiting for them to reconnect...');
+      showGlassToast(
+          context, '🔌 Opponent disconnected! Waiting for reconnect...');
     };
 
     game.onOpponentReconnected = () {
@@ -183,13 +201,100 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
       setState(() {
         isOpponentOffline = false;
       });
-      _showToastMessage('🔌 Opponent reconnected!');
     };
+
+    game.onRematchRequest = () {
+      if (!mounted) return;
+      Timer? timeoutTimer;
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('REMATCH?'),
+          content: const Text('Opponent wants a rematch. Accept in 10 seconds.'),
+          actions: [
+            TextButton(
+              onPressed: () {
+                game.declineRematch();
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Decline'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                game.acceptRematch();
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Accept'),
+            ),
+          ],
+        ),
+      ).whenComplete(() => timeoutTimer?.cancel());
+      timeoutTimer = Timer(const Duration(seconds: 10), () {
+        if (!mounted || !Navigator.of(context).canPop()) return;
+        Navigator.of(context).pop();
+      });
+    };
+
+    game.onRematchDeclined = () {
+      if (!mounted) return;
+      showGlassToast(context, 'Opponent declined the rematch.');
+    };
+
+    game.onChatError = (error) {
+      if (!mounted) return;
+      showGlassToast(context, error);
+    };
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    game = widget.game;
+    _setupGameCallbacks();
+    _startAnimationTimer = Timer(const Duration(seconds: 1), () {
+      if (mounted) {
+        setState(() => _showStartAnimation = false);
+      }
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (game.isMultiplayerMode && mounted) {
+        try {
+          final fp = Provider.of<FriendsProvider>(context, listen: false);
+          await fp.silentRefresh();
+          final oppId = game.player1?.id == game.localPlayerId
+              ? game.player2?.id
+              : game.player1?.id;
+          final oppUsername = game.player1?.id == game.localPlayerId
+              ? game.player2?.username
+              : game.player1?.username;
+          if (fp.isBuddy(oppId, oppUsername)) {
+            setState(() {
+              buddyStatus = BuddyStatus.accepted;
+            });
+          } else if (fp.isRequestPending(oppId, oppUsername)) {
+            setState(() {
+              buddyStatus = BuddyStatus.sent;
+            });
+          }
+        } catch (_) {}
+      }
+    });
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   PlayerProvider? _playerProvider;
+
+  @override
+  void didUpdateWidget(covariant SharedGameScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.game != oldWidget.game) {
+      game = widget.game;
+      _setupGameCallbacks();
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -199,25 +304,23 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
 
   @override
   void dispose() {
-    try {
-      _playerProvider?.setOpponent(null);
-    } catch (e) {
-      debugPrint('Error clearing opponent in dispose: $e');
-    }
-    privateChatNotifier.dispose();
-    super.dispose();
-  }
-
-  void _showToastMessage(String msg) {
-    setState(() {
-      _toastMessage = msg;
-      _showToast = true;
-    });
-    Future.delayed(const Duration(seconds: 4), () {
-      if (mounted && _toastMessage == msg) {
-        setState(() => _showToast = false);
+    game.onShowToast = null;
+    game.onLocalBuddyRequestSent = null;
+    game.onChatMessageReceived = null;
+    game.onBuddyRequestReceived = null;
+    game.onBuddyRequestAccepted = null;
+    game.onBuddyRequestRejected = null;
+    _startAnimationTimer?.cancel();
+    final provider = _playerProvider;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        provider?.setOpponent(null);
+      } catch (e) {
+        debugPrint('Error clearing opponent in dispose: $e');
       }
     });
+    privateChatNotifier.dispose();
+    super.dispose();
   }
 
   Widget _buildDirectChatBtn() {
@@ -288,7 +391,7 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
       _showBuddyBanner = false;
     });
     _persistBuddyToDatabase(_bannerSenderPlayerId);
-    _showToastMessage('🤝 You are now Buddies! Private chat unlocked.');
+    showGlassToast(context, '🤝 You are now Buddies! Private chat unlocked.');
   }
 
   void _onBannerDismiss() {
@@ -329,7 +432,7 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
       barrierDismissible: false,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: const Color(0xFF0D2B6B),
+          backgroundColor: AppColors.arcadeCard,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
             side: const BorderSide(color: Color(0xFF4FC3F7), width: 1.5),
@@ -342,7 +445,7 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
               Text(
                 'QUIT GAME?',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: AppColors.arcadeText,
                   fontWeight: FontWeight.bold,
                   fontSize: 18,
                   letterSpacing: 0.5,
@@ -352,7 +455,8 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
           ),
           content: const Text(
             'Your opponent will win if you quit the match!',
-            style: TextStyle(color: Colors.white70, fontSize: 14),
+            style:
+                TextStyle(color: AppColors.arcadeTextMuted, fontSize: 14),
           ),
           actions: [
             TextButton(
@@ -360,7 +464,7 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
               child: const Text(
                 'No, Stay',
                 style: TextStyle(
-                  color: Colors.white70,
+                  color: AppColors.arcadeTextMuted,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -401,10 +505,67 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
       body: Stack(
         children: [
           // ── Game Area ────────────────────────────────────────────────────
-          Container(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            child: buildGameArea(),
-          ),
+          ArcadeBackground(child: buildGameArea()),
+
+          if (_showStartAnimation)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Container(
+                  color: Colors.black.withValues(alpha: 0.25),
+                  alignment: Alignment.center,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0.72, end: 1.0),
+                    duration: const Duration(milliseconds: 650),
+                    curve: Curves.easeOutBack,
+                    builder: (context, scale, child) {
+                      return Transform.scale(
+                        scale: scale,
+                        child: Opacity(
+                          opacity: ((scale - 0.72) / 0.28).clamp(0.0, 1.0),
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 28, vertical: 16),
+                      decoration: BoxDecoration(
+                        color: AppColors.arcadeCard,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: Colors.white, width: 2.5),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.32),
+                            blurRadius: 18,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.sports_esports_rounded,
+                            color: AppColors.arcadeBlueMid,
+                            size: 34,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'GET READY!',
+                            style: GoogleFonts.outfit(
+                              color: AppColors.arcadeText,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
 
           // ── Reactive HUD & Chat Overlay (Active Match Only) ───────
           ValueListenableBuilder<int>(
@@ -431,7 +592,11 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
                 children: [
                   // ── Floating Menu (Hide when match ends so result overlay is completely clean)
                   if (widget.showFloatingMenu && !isGameFinished)
-                    FloatingMenu(onRestart: restartGame, onBack: goBack),
+                    FloatingMenu(
+                      onRestart: restartGame,
+                      onBack: goBack,
+                      showPauseMenu: !game.isMultiplayerMode,
+                    ),
 
                   // ── Direct Chat Button (Single tap, disappears after game over)
                   if (canShowChat)
@@ -460,7 +625,19 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
                         game: game,
                         chatNotifier: privateChatNotifier,
                         initialTabIndex: 0,
-                        onSendMessage: (msg) {
+                        allowFreeText: true,
+                        onSendMessage: (msg, isPrivate) {
+                          final clientMsgId =
+                              'client-${DateTime.now().millisecondsSinceEpoch}';
+                          final currentList = privateChatNotifier.value;
+                          privateChatNotifier.value = List.from(currentList)
+                            ..add({
+                              'messageId': clientMsgId,
+                              'playerId': game.localPlayerId ?? 'me',
+                              'message': msg,
+                              'timestamp': DateTime.now(),
+                            });
+
                           if (game.player1 != null &&
                               game.localPlayerId == game.player1!.id) {
                             game.player1Message = msg;
@@ -481,7 +658,7 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
                           }
                           game.uiUpdateNotifier.value++;
                           game.onUpdateUI();
-                          game.sendChatMessage(msg, isPrivate: false);
+                          game.sendChatMessage(msg, isPrivate: isPrivate);
                           setState(() {
                             _showChatOverlay = false;
                             _hasUnreadMessages = false;
@@ -553,53 +730,6 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
                 onAccept: _onBannerAccept,
                 onDismiss: _onBannerDismiss,
                 autoDismissAfter: const Duration(seconds: 2),
-              ),
-            ),
-
-          // ── Toast ────────────────────────────────────────────────────────
-          if (game.isMultiplayerMode && _showToast)
-            Positioned(
-              top: safeTop + 100,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: AnimatedOpacity(
-                  opacity: _showToast ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 300),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 18, vertical: 11),
-                    decoration: BoxDecoration(
-                      color: Colors.blue.shade900.withValues(alpha: 0.95),
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(
-                          color: Colors.blueAccent.withValues(alpha: 0.4)),
-                      boxShadow: const [
-                        BoxShadow(
-                            color: Colors.black26,
-                            blurRadius: 8,
-                            offset: Offset(0, 3)),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Ionicons.information_circle_outline,
-                            color: Colors.cyanAccent, size: 18),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            _toastMessage ?? '',
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
               ),
             ),
         ],

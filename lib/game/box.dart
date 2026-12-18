@@ -10,6 +10,8 @@ class Box extends PositionComponent {
   final Color color;
   final double borderRadius;
   final double innerPadding;
+  final DateTime createdAt;
+  final bool animate;
 
   Box({
     required this.topLeft,
@@ -18,5 +20,7 @@ class Box extends PositionComponent {
     required this.color,
     this.borderRadius = 12.0,
     this.innerPadding = 10.0,
-  });
+    this.animate = true,
+    DateTime? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now();
 }

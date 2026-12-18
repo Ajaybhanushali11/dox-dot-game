@@ -3,9 +3,9 @@ import 'package:flame/extensions.dart';
 
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
-import 'package:flame/events.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'package:vector_math/vector_math_64.dart' as vmath;
@@ -18,8 +18,9 @@ import 'box.dart' show Box;
 import 'computer_ai.dart';
 import 'line.dart';
 
-class DotsAndBoxesGame extends FlameGame with TapCallbacks {
+class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
   final VoidCallback onUpdateUI;
+  void Function(bool didWin, bool isDraw)? onOfflineMatchCompleted;
 
   bool isMultiplayerMode;
 
@@ -40,8 +41,12 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
   VoidCallback? onLocalBuddyRequestSent;
   VoidCallback? onOpponentDisconnected;
   VoidCallback? onOpponentReconnected;
+  VoidCallback? onRematchRequest;
+  VoidCallback? onRematchDeclined;
+  void Function(String error)? onChatError;
+  Function(String message)? onShowToast;
 
-  final BuildContext context; // Add this
+  final BuildContext? context; // Optional, do not look up context directly
 
   final Color opponentLineColor;
 
@@ -51,7 +56,7 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
 
   Player? player2;
 
-  // yha ser multiplayer ke liye property he 4  5
+  // yha ser multiplayer ke liye property he 4  5
 
   // Add these new properties for multiplayer
 
@@ -63,20 +68,24 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
   final ValueNotifier<int> uiUpdateNotifier = ValueNotifier<int>(0);
 
   bool isLocalPlayerTurn = false;
+  int turnEndsAt = 0;
   final bool? initialTurn; // Added for initial turn state from server
   final Set<String> _processedMessageIds = {};
 
   DotsAndBoxesGame({
     required this.onUpdateUI,
+    this.onOfflineMatchCompleted,
     this.onTutorialLineDrawn,
     required this.isComputerMode,
     this.isPassAndPlayMode = false,
     this.isMultiplayerMode = false,
     this.socket,
     this.roomId,
-    required this.context,
+    this.context,
+    this.onShowToast,
     this.player2,
     this.player1,
+    this.entryFee = 100,
     this.initialTurn, // Optional parameter for multiplayer initial turn
     this.onChatMessageReceived,
     this.onBuddyRequestReceived,
@@ -106,15 +115,12 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
     }
   }
 
-  //Offset? selectedDot; // Yeh store karega first dot
-
-  // List<Offset> allDots = []; // Sabhi dots ki list
-
-  //List<List<Offset>> drawnLines = []; // Jo lines draw ho chuki hain
+  vmath.Vector2? dragStartDot; // For drag-to-connect mode
+  vmath.Vector2? dragCurrentPos; // Current touch position while dragging
 
   List<vmath.Vector2> dots = [];
 
-  late List<Line> lines;
+  List<Line> lines = [];
 
   // late Player player1; // ye edit krna he online mode ke liye
 
@@ -163,6 +169,53 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
 
   ValueNotifier<int> scoreNotifier = ValueNotifier<int>(0); // Add this
 
+  bool _gameOverEmitted = false;
+  bool _offlineMatchRecorded = false;
+  int? _serverPrizeCoins;
+  int entryFee = 100;
+  int get prizeCoins => _serverPrizeCoins ?? (entryFee * 1.9).toInt();
+
+  void _recordOfflineMatchResult(bool didWin, bool isDraw) {
+    if (isMultiplayerMode || _offlineMatchRecorded) return;
+    _offlineMatchRecorded = true;
+    onOfflineMatchCompleted?.call(didWin, isDraw);
+  }
+
+  void _notifyGameOverToServer({String? explicitWinnerId}) {
+    if (!isMultiplayerMode || socket == null || roomId == null) return;
+    if (_gameOverEmitted) return;
+    _gameOverEmitted = true;
+
+    final String p1Id = player1?.id ?? 'p1';
+    final String p2Id = player2?.id ?? 'p2';
+
+    String winnerId;
+    String loserId;
+    if (explicitWinnerId != null) {
+      winnerId = explicitWinnerId;
+      loserId = (winnerId == p1Id) ? p2Id : p1Id;
+    } else {
+      if (scorePlayer > scoreComputer) {
+        winnerId = p1Id;
+        loserId = p2Id;
+      } else if (scoreComputer > scorePlayer) {
+        winnerId = p2Id;
+        loserId = p1Id;
+      } else {
+        winnerId = 'draw';
+        loserId = 'draw';
+      }
+    }
+
+    socket!.emit("game_over", {
+      "roomId": roomId,
+      "winnerId": winnerId,
+      "loserId": loserId,
+      "winnerScore": max(scorePlayer, scoreComputer),
+      "loserScore": min(scorePlayer, scoreComputer),
+    });
+  }
+
 // DotsAndBoxesGame me add kro
 
   ValueNotifier<int> playerScoreNotifier = ValueNotifier(0);
@@ -186,60 +239,47 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
     return Offset(vector.x, vector.y);
   }
 
-/*
-  Offset? findClosestDot(Offset position) {
-    const double threshold = 25.0;
+  /// Calculates perpendicular distance from point p to the segment between a and b.
+  double distanceToSegment(vmath.Vector2 p, vmath.Vector2 a, vmath.Vector2 b) {
+    final double l2 = a.distanceToSquared(b);
+    if (l2 == 0) return p.distanceTo(a);
+    final double t = max(0.0,
+        min(1.0, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l2));
+    final vmath.Vector2 projection =
+        vmath.Vector2(a.x + t * (b.x - a.x), a.y + t * (b.y - a.y));
+    return p.distanceTo(projection);
+  }
+
+  /// Finds the closest grid dot within [maxDistance] of [position].
+  vmath.Vector2? findClosestDot(vmath.Vector2 position, {double? maxDistance}) {
+    final double threshold = maxDistance ?? (spacing * 0.42);
+    vmath.Vector2? closest;
+    double minDistance = double.infinity;
 
     for (final dot in dots) {
-      if ((dot.toOffset() - position).distance <= threshold) {
-        return dot.toOffset();
+      final double distance = dot.distanceTo(position);
+      if (distance < threshold && distance < minDistance) {
+        minDistance = distance;
+        closest = dot;
       }
     }
-
-    return null;
+    return closest;
   }
-*/
-  void addLine(Offset start, Offset end) {
-    if (!isGameActive || (isMultiplayerMode && !isLocalPlayerTurn)) return;
-    final line = Line(
-      start: offsetToVector2(start),
-      end: offsetToVector2(end),
-      color: isMultiplayerMode
-          ? localLineColor
-          : (isLocalPlayerTurn ? Colors.green.shade500 : Colors.red.shade500),
-    );
 
-    if (isMultiplayerMode) {
-      // Send raw coordinates without offset to server
-      final rawStart = offsetToVector2(start);
-      final rawEnd = offsetToVector2(end);
-
-      print('🔥 DEBUG: Sending move to server');
-      print('🔥 DEBUG: Room ID: $roomId');
-      print(
-          '🔥 DEBUG: Raw start: (${rawStart.x - offsetX}, ${rawStart.y - offsetY})');
-      print(
-          '🔥 DEBUG: Raw end: (${rawEnd.x - offsetX}, ${rawEnd.y - offsetY})');
-      print('🔥 DEBUG: Player ID: $_localPlayerId');
-
-      socket!.emit('make_move', {
-        'roomId': roomId,
-        'move': {
-          'from': {'x': rawStart.x - offsetX, 'y': rawStart.y - offsetY},
-          'to': {'x': rawEnd.x - offsetX, 'y': rawEnd.y - offsetY},
-          'playerId': _localPlayerId,
-        },
-      });
-
-      print('🔥 DEBUG: Move sent to server');
-    } else {
-      lines.add(line);
-
-      final boxCompleted =
-          checkForCompletedBoxes(isLocalPlayerTurn ? "P1" : "P2");
-      if (!boxCompleted) togglePlayerTurn();
+  /// Returns the exact grid dot for given column and row.
+  vmath.Vector2 getGridDot(int col, int row) {
+    if (col >= 0 &&
+        col < gridSize &&
+        row >= 0 &&
+        row < gridSize &&
+        dots.length == gridSize * gridSize) {
+      return dots[col * gridSize + row];
     }
-    onUpdateUI();
+    return vmath.Vector2((col * spacing) + offsetX, (row * spacing) + offsetY);
+  }
+
+  void addLine(Offset start, Offset end) {
+    drawLineBetweenDots(offsetToVector2(start), offsetToVector2(end));
   }
 
   void updateScore() {
@@ -297,29 +337,26 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
   }
 
   void initializePlayersFromProvider() {
-    final provider = Provider.of<PlayerProvider>(context, listen: false);
-
-    player1 ??= provider.currentPlayer!;
+    player1 ??= Player.development();
 
     if (isComputerMode) {
       player2 ??= Player.computer();
     } else {
-      player2 ??= provider.opponentPlayer ??
-          Player(
-            id: 'opponent',
-            username: 'Opponent',
-            profileImage: 'assets/images/default_avatar.png',
-            coins: 0,
-            diamonds: 0,
-            wins: 0,
-            losses: 0,
-            averageScore: 0.0,
-            level: 1,
-            xp: 0,
-            totalScore: 0,
-            gamesPlayed: 0,
-            usernameSet: true,
-          );
+      player2 ??= Player(
+        id: 'opponent',
+        username: 'Opponent',
+        profileImage: 'assets/images/default_avatar.png',
+        coins: 0,
+        diamonds: 0,
+        wins: 0,
+        losses: 0,
+        averageScore: 0.0,
+        level: 1,
+        xp: 0,
+        totalScore: 0,
+        gamesPlayed: 0,
+        usernameSet: true,
+      );
     }
   }
 
@@ -377,6 +414,13 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
 
     initializePlayersFromProvider();
 
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (isGameActive && size.x > 0 && size.y > 0) {
+        recalculateBoardLayout();
+        onUpdateUI();
+      }
+    });
+
 //initializeSocket(); // yahin call karna
 
     if (isMultiplayerMode) {
@@ -395,49 +439,58 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
         roomId!.isEmpty ||
         player1 == null ||
         player2 == null) {
-      // We require player1 and player2 objects which contain the necessary IDs.
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text(
-              "Game room not properly initialized or player data missing!")));
+      onShowToast
+          ?.call("Game room not properly initialized or player data missing!");
       return;
     }
 
-    // 2. CRITICAL FIX: Set Local and Opponent IDs directly from the instance variables.
-    // player1 and player2 were passed from _PlayWithMultiplayerState and contain the correct IDs.
     _localPlayerId = player1!.id;
-    _opponentId = player2!
-        .id; // ✅ This uses the opponent ID which should now be non-null.
+    _opponentId = player2!.id;
 
-    // Add this simple connection check
     if (!socket!.connected) {
       socket!.connect();
     }
 
-    print('🔁 Multiplayer setup: local=$_localPlayerId, opp=$_opponentId');
+    print(
+        '🔁 Multiplayer setup: local=$_localPlayerId, opp=$_opponentId, room=$roomId');
 
     // Initialize socket listeners
     _initializeSocketListeners();
 
-    // Server automatically sends turn_update when game starts via start_game event
-    // No need to request starting player separately
+    // 🛑 CRITICAL: Emit rejoin_room to ensure the socket channel is actively joined
+    // to the room on the server and to fetch authoritative turn/game state.
+    socket!.emit('rejoin_room', {
+      'roomId': roomId,
+      'playerId': _localPlayerId,
+    });
 
     socket!.on('move_rejected', (data) {
-      // ... (existing move_rejected logic) ...
       if (lines.isNotEmpty &&
           lines.last.start.x == data['from']['x'] &&
           lines.last.start.y == data['from']['y']) {
         lines.removeLast();
         onUpdateUI();
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Invalid move: ${data['reason']}")));
+      onShowToast?.call("Invalid move: ${data['reason']}");
     });
   }
 
   @override
   void onRemove() {
-// AudioManager.stopBackgroundMusic();
-
+    socket?.off('receive_move');
+    socket?.off('turn_update');
+    socket?.off('move_error');
+    socket?.off('player_timeout');
+    socket?.off('chat_message');
+    socket?.off('buddy_request_received');
+    socket?.off('buddy_request_accepted');
+    socket?.off('buddy_request_rejected');
+    socket?.off('game_state_sync');
+    socket?.off('disconnect');
+    socket?.off('opponent_disconnected');
+    socket?.off('opponent_reconnected');
+    socket?.off('player_forfeited');
+    socket?.off('move_rejected');
     super.onRemove();
   }
 
@@ -471,15 +524,16 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
 
   void initializeGame() {
     isGameActive = true;
+    _offlineMatchRecorded = false;
 
     dots = [];
-
     lines = [];
     completedBoxes = [];
+    dragStartDot = null;
+    dragCurrentPos = null;
 
-    scorePlayer = 0; //
-
-    scoreComputer = 0; //
+    scorePlayer = 0;
+    scoreComputer = 0;
 
     player1Timeouts = 0;
     player2Timeouts = 0;
@@ -487,7 +541,7 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
 
     // ✅ CRITICAL FIX: Offline modes MUST start with Player 1's turn!
     if (!isMultiplayerMode) {
-      isLocalPlayerTurn = true;
+      isLocalPlayerTurn = initialTurn ?? true;
       isAITurn = false;
       turnMessage = "Player 1's Turn";
     } else {
@@ -498,21 +552,34 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
 
     recalculateBoardLayout();
 
-    overlays.clear(); //  Reset overlays
-    overlays.add("scoreOverlay"); //  Score UI ko enable karo
+    overlays.clear(); //  Reset overlays
+    overlays.add("scoreOverlay"); //  Score UI ko enable karo
   }
 
   @override
   void render(Canvas canvas) {
     super.render(canvas);
 
-    print(
-        "🖊️ RENDER START - Lines: ${lines.length}, Boxes: ${completedBoxes.length}, Dots: ${dots.length}");
-
     // 1. Draw completed boxes FIRST
     for (final box in completedBoxes) {
-      print(
-          "  🎨 Rendering box for player: ${box.player} at (${box.topLeft.x},${box.topLeft.y})");
+      final elapsedMs =
+          DateTime.now().difference(box.createdAt).inMilliseconds;
+      final animationProgress = box.animate
+          ? (elapsedMs / 500).clamp(0.0, 1.0).toDouble()
+          : 1.0;
+      final scale = box.animate
+          ? (animationProgress < 0.7
+              ? animationProgress / 0.7
+              : 1.1 - ((animationProgress - 0.7) / 0.3) * 0.1)
+          : 1.0;
+      final center = Offset(
+        (box.topLeft.x + box.bottomRight.x) / 2,
+        (box.topLeft.y + box.bottomRight.y) / 2,
+      );
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      canvas.scale(scale);
+      canvas.translate(-center.dx, -center.dy);
 
       // Outer Box (White border) with circular radius
       // Margin 2.0 makes it touch the line perfectly without leaving a gap
@@ -577,6 +644,32 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
       final centerY =
           (box.topLeft.y + box.bottomRight.y) / 2 - textPainter.height / 2;
       textPainter.paint(canvas, Offset(centerX, centerY));
+
+      if (box.animate && elapsedMs < 500) {
+        final starPaint = Paint()..color = Colors.amber;
+        for (final offset in const [
+          Offset(-18, -18),
+          Offset(18, -18),
+          Offset(0, -26),
+        ]) {
+          canvas.drawCircle(center + offset, 2.5, starPaint);
+        }
+        final plusPainter = TextPainter(
+          text: const TextSpan(
+            text: '+1',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w900,
+              fontSize: 18,
+              shadows: [Shadow(color: Colors.black54, blurRadius: 3)],
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        plusPainter.paint(canvas,
+            center + Offset(-plusPainter.width / 2, -42 - (elapsedMs / 12)));
+      }
+      canvas.restore();
     }
 
     // 2. Draw lines
@@ -596,9 +689,24 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
       );
     }
 
+    // 2.1 Draw in-progress drag preview line
+    if (dragStartDot != null && dragCurrentPos != null) {
+      final previewPaint = Paint()
+        ..color = (isMultiplayerMode ? localLineColor : Colors.green.shade400)
+            .withValues(alpha: 0.75)
+        ..strokeWidth = 5
+        ..strokeCap = StrokeCap.round;
+
+      canvas.drawLine(
+        Offset(dragStartDot!.x, dragStartDot!.y),
+        Offset(dragCurrentPos!.x, dragCurrentPos!.y),
+        previewPaint,
+      );
+    }
+
     // 3. Draw dots on top
     for (final dot in dots) {
-      // Outer dot
+      // Outer dot shadow
       canvas.drawCircle(
         Offset(dot.x, dot.y),
         10,
@@ -612,8 +720,6 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
         Paint()..color = Colors.black,
       );
     }
-
-    print("RENDER COMPLETED");
   }
 
   bool handleBoxCompletion() {
@@ -625,64 +731,168 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
     return checkForCompletedBoxes(tag);
   }
 
+  /// Unified entry point to draw a line between two grid dots across all modes.
+  bool drawLineBetweenDots(vmath.Vector2 start, vmath.Vector2 end) {
+    if (!isGameActive) return false;
+
+    if (isAITurn) {
+      onShowToast?.call("Please wait, computer's turn");
+      return false;
+    }
+
+    // Multiplayer turn check: disable input on opponent's turn
+    if (isMultiplayerMode && !isLocalPlayerTurn) {
+      onShowToast?.call("Please wait, opponent's turn");
+      return false;
+    }
+
+    if (!isValidLine(start, end) || lineExists(start, end)) {
+      return false;
+    }
+
+    final line = Line(
+      start: start,
+      end: end,
+      color: isMultiplayerMode
+          ? localLineColor
+          : (isLocalPlayerTurn ? Colors.green.shade500 : Colors.red.shade500),
+    );
+
+    if (isMultiplayerMode) {
+      handleMultiplayerMove(line);
+      return true;
+    }
+
+    if (isComputerMode) {
+      handleComputerMove(line);
+      return true;
+    }
+
+    if (isPassAndPlayMode) {
+      handlePassAndPlayMove(line);
+      return true;
+    }
+
+    // Default fallback
+    lines.add(line);
+    bool boxCompleted = handleBoxCompletion();
+    checkGameOver();
+    if (!boxCompleted && isGameActive) togglePlayerTurn();
+    onUpdateUI();
+    return true;
+  }
+
   @override
   void onTapDown(TapDownEvent event) {
-    if (isAITurn || !isGameActive) return;
+    if (!isGameActive) return;
 
-    // 💡 Multiplayer turn check: disable input on opponent's turn
+    if (isAITurn) {
+      onShowToast?.call("Please wait, computer's turn");
+      return;
+    }
+
     if (isMultiplayerMode && !isLocalPlayerTurn) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Opponent's Turn - Please wait..."),
-          duration: Duration(seconds: 1),
-        ),
-      );
+      onShowToast?.call("Please wait, opponent's turn");
       return;
     }
 
     final vmath.Vector2 tapPoint =
         vmath.Vector2(event.localPosition.x, event.localPosition.y);
 
+    // Directly find and draw the nearest line on single tap
     final nearestLine = findNearestLine(tapPoint);
+    if (nearestLine != null &&
+        !lineExists(nearestLine.start, nearestLine.end)) {
+      drawLineBetweenDots(nearestLine.start, nearestLine.end);
+    }
+  }
 
-    if (nearestLine == null || lineExists(nearestLine.start, nearestLine.end)) {
+  @override
+  void onDragStart(DragStartEvent event) {
+    super.onDragStart(event);
+    if (!isGameActive) return;
+
+    if (isAITurn) {
+      onShowToast?.call("Please wait, computer's turn");
       return;
     }
 
-    if (isMultiplayerMode) {
-      handleMultiplayerMove(nearestLine);
+    if (isMultiplayerMode && !isLocalPlayerTurn) {
+      onShowToast?.call("Please wait, opponent's turn");
       return;
     }
 
-    if (isComputerMode) {
-      handleComputerMove(nearestLine);
+    final vmath.Vector2 startPos =
+        vmath.Vector2(event.localPosition.x, event.localPosition.y);
+
+    final closestDot = findClosestDot(startPos, maxDistance: spacing * 0.45);
+    if (closestDot != null) {
+      dragStartDot = closestDot;
+      dragCurrentPos = startPos;
+      uiUpdateNotifier.value++;
+      onUpdateUI();
+    }
+  }
+
+  @override
+  void onDragUpdate(DragUpdateEvent event) {
+    super.onDragUpdate(event);
+    if (dragStartDot == null) return;
+
+    dragCurrentPos =
+        vmath.Vector2(event.localEndPosition.x, event.localEndPosition.y);
+
+    // Check if dragged near a valid adjacent destination dot
+    final targetDot =
+        findClosestDot(dragCurrentPos!, maxDistance: spacing * 0.38);
+    if (targetDot != null &&
+        targetDot != dragStartDot &&
+        isValidLine(dragStartDot!, targetDot) &&
+        !lineExists(dragStartDot!, targetDot)) {
+      final start = dragStartDot!;
+      dragStartDot = null;
+      dragCurrentPos = null;
+      drawLineBetweenDots(start, targetDot);
       return;
     }
 
-    if (isPassAndPlayMode) {
-      handlePassAndPlayMove(nearestLine);
-      return;
+    uiUpdateNotifier.value++;
+    onUpdateUI();
+  }
+
+  @override
+  void onDragEnd(DragEndEvent event) {
+    super.onDragEnd(event);
+    if (dragStartDot != null && dragCurrentPos != null) {
+      final targetDot =
+          findClosestDot(dragCurrentPos!, maxDistance: spacing * 0.45);
+      if (targetDot != null &&
+          targetDot != dragStartDot &&
+          isValidLine(dragStartDot!, targetDot) &&
+          !lineExists(dragStartDot!, targetDot)) {
+        final start = dragStartDot!;
+        dragStartDot = null;
+        dragCurrentPos = null;
+        drawLineBetweenDots(start, targetDot);
+        return;
+      }
     }
+    dragStartDot = null;
+    dragCurrentPos = null;
+    uiUpdateNotifier.value++;
+    onUpdateUI();
+  }
 
-    // Default fallback
-    lines.add(Line(
-      start: nearestLine.start,
-      end: nearestLine.end,
-      color: isLocalPlayerTurn ? localLineColor : opponentLineColor,
-    ));
-
-    bool boxCompleted = handleBoxCompletion();
-
-    checkGameOver();
-
-    if (!boxCompleted && isGameActive) togglePlayerTurn();
-
+  @override
+  void onDragCancel(DragCancelEvent event) {
+    super.onDragCancel(event);
+    dragStartDot = null;
+    dragCurrentPos = null;
+    uiUpdateNotifier.value++;
     onUpdateUI();
   }
 
   void handleComputerMove(Line nearestLine) {
-// We already checked for isLocalPlayerTurn in handleTap, so we can be sure it's the player's turn.
     final line = Line(
       start: nearestLine.start,
       end: nearestLine.end,
@@ -694,6 +904,10 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
     bool boxCompleted = checkForCompletedBoxes('P');
 
     checkGameOver();
+
+    if (!boxCompleted && isGameActive) {
+      AudioHelper.playLineTapSound(true);
+    }
 
     if (!boxCompleted && isGameActive) {
       togglePlayerTurn(); // Switch to the AI's turn.
@@ -716,6 +930,10 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
     checkGameOver();
 
     if (!boxCompleted && isGameActive) {
+      AudioHelper.playLineTapSound(isLocalPlayerTurn);
+    }
+
+    if (!boxCompleted && isGameActive) {
       togglePlayerTurn(); // Switch to the other local player's turn.
     }
     onUpdateUI();
@@ -723,8 +941,12 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
 
   void handleMultiplayerMove(Line line) {
     if (!isLocalPlayerTurn) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text("Wait for your turn!")));
+      onShowToast?.call("Please wait, opponent's turn");
+      return;
+    }
+
+    if (socket == null || roomId == null) {
+      print('❌ Error: socket or roomId is null in handleMultiplayerMove');
       return;
     }
 
@@ -732,6 +954,7 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
     // The server's turn_update/receive_move will set it back if needed.
     isLocalPlayerTurn = false;
     turnMessage = "Opponent's Turn";
+    uiUpdateNotifier.value++;
     onUpdateUI();
 
     // 1. Calculate raw offset-free values (Absolute screen pixel - Centering Offset)
@@ -748,12 +971,12 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
 
     print('✅ SENDING NORMALIZED MOVE:');
     print(
-        '  Start: (${normalizedStartX.toStringAsFixed(2)}, ${normalizedStartY.toStringAsFixed(2)})');
+        '  Start: (${normalizedStartX.toStringAsFixed(2)}, ${normalizedStartY.toStringAsFixed(2)}) -> End: (${normalizedEndX.toStringAsFixed(2)}, ${normalizedEndY.toStringAsFixed(2)})');
 
     final moveData = {
       'roomId': roomId,
       'move': {
-        //  Send the CLEANED, normalized coordinates
+        // Send the CLEANED, normalized coordinates
         'from': {'x': normalizedStartX, 'y': normalizedStartY},
         'to': {'x': normalizedEndX, 'y': normalizedEndY},
         'playerId': _localPlayerId,
@@ -798,18 +1021,50 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
     socket!.off('opponent_disconnected');
     socket!.off('opponent_reconnected');
     socket!.off('player_forfeited');
+    socket!.off('chat_error');
+    socket!.off('rematch_request');
+    socket!.off('rematch_declined');
+    socket!.off('rematch_start');
+    socket!.off('match_result');
 
     socket!.on('player_forfeited', (data) {
       print('🏳️ player_forfeited event received! data: $data');
-      final String forfeitedPlayerId =
-          data['forfeitedPlayerId']?.toString() ?? '';
-      final String winnerPlayerId =
-          data['winnerPlayerId']?.toString() ?? '';
+      final String winnerPlayerId = data['winnerPlayerId']?.toString() ?? '';
 
-      final bool isLocalWinner = (_localPlayerId == winnerPlayerId) ||
-          (_localPlayerId != forfeitedPlayerId);
+      final bool isLocalWinner = _localPlayerId == winnerPlayerId;
 
       triggerForfeitGameOver(isLocalWinner: isLocalWinner);
+    });
+
+    socket!.on('match_result', (data) {
+      final prize = (data['prizeCoins'] as num?)?.toInt();
+      if (prize != null) {
+        _serverPrizeCoins = prize;
+        uiUpdateNotifier.value++;
+        onUpdateUI();
+      }
+    });
+
+    socket!.on('chat_error', (data) {
+      final error = data['error']?.toString() ?? 'Chat blocked';
+      if (onChatError != null) onChatError!(error);
+    });
+
+    socket!.on('rematch_request', (_) {
+      if (onRematchRequest != null) onRematchRequest!();
+    });
+
+    socket!.on('rematch_declined', (_) {
+      if (onRematchDeclined != null) onRematchDeclined!();
+    });
+
+    socket!.on('rematch_start', (data) {
+      initializeGame();
+      overlays.remove('restartOverlay');
+      isLocalPlayerTurn = data['firstPlayer'] == _localPlayerId;
+      turnMessage = isLocalPlayerTurn ? 'Your Turn' : "Opponent's Turn";
+      uiUpdateNotifier.value++;
+      onUpdateUI();
     });
 
     socket!.on('disconnect', (_) {
@@ -845,21 +1100,17 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
       final serverScores = Map<String, int>.from(data['scores'] ?? {});
 
       // ✅ Convert exact grid coordinates (multiples of 100) back to local spacing
-      final double gridColStart =
-          (moveData['from']['x'] as num).toDouble() / 100.0;
-      final double gridRowStart =
-          (moveData['from']['y'] as num).toDouble() / 100.0;
-      final double gridColEnd = (moveData['to']['x'] as num).toDouble() / 100.0;
-      final double gridRowEnd = (moveData['to']['y'] as num).toDouble() / 100.0;
+      final int colStart =
+          ((moveData['from']['x'] as num).toDouble() / 100.0).round();
+      final int rowStart =
+          ((moveData['from']['y'] as num).toDouble() / 100.0).round();
+      final int colEnd =
+          ((moveData['to']['x'] as num).toDouble() / 100.0).round();
+      final int rowEnd =
+          ((moveData['to']['y'] as num).toDouble() / 100.0).round();
 
-      final lineStart = vmath.Vector2(
-        (gridColStart * spacing) + offsetX,
-        (gridRowStart * spacing) + offsetY,
-      );
-      final lineEnd = vmath.Vector2(
-        (gridColEnd * spacing) + offsetX,
-        (gridRowEnd * spacing) + offsetY,
-      );
+      final lineStart = getGridDot(colStart, rowStart);
+      final lineEnd = getGridDot(colEnd, rowEnd);
 
       if (lineExists(lineStart, lineEnd)) {
         print('⚠️ Line already exists, ignoring duplicate move from server.');
@@ -883,6 +1134,7 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
         final localBoxCompleted =
             checkForCompletedBoxes(playerId == _localPlayerId ? 'P1' : 'P2');
         AudioHelper.playBoxCompleteSound(playerId == _localPlayerId);
+        HapticFeedback.lightImpact();
 
         if (playerId == _localPlayerId) {
           isLocalPlayerTurn = true;
@@ -908,6 +1160,7 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
     socket!.on('turn_update', (data) {
       print('🔄 turn_update received: $data');
       isLocalPlayerTurn = data['currentPlayer'] == _localPlayerId;
+      turnEndsAt = (data['turnEndsAt'] as num?)?.toInt() ?? turnEndsAt;
       turnMessage =
           isLocalPlayerTurn ? "Your Turn" : "Opponent's Turn - Please wait...";
       uiUpdateNotifier.value++;
@@ -921,6 +1174,7 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
       final serverLines = data['lines'] as List? ?? [];
       final serverScores = Map<String, int>.from(data['scores'] ?? {});
       final serverCurrentPlayer = data['currentPlayer'] as String?;
+      turnEndsAt = (data['turnEndsAt'] as num?)?.toInt() ?? turnEndsAt;
 
       lines.clear();
       for (final move in serverLines) {
@@ -928,52 +1182,48 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
         final moveTo = move['to'];
         final pId = move['playerId'];
 
-        final double gridColStart = (moveFrom['x'] as num).toDouble() / 100.0;
-        final double gridRowStart = (moveFrom['y'] as num).toDouble() / 100.0;
-        final double gridColEnd = (moveTo['x'] as num).toDouble() / 100.0;
-        final double gridRowEnd = (moveTo['y'] as num).toDouble() / 100.0;
+        final int colStart =
+            ((moveFrom['x'] as num).toDouble() / 100.0).round();
+        final int rowStart =
+            ((moveFrom['y'] as num).toDouble() / 100.0).round();
+        final int colEnd = ((moveTo['x'] as num).toDouble() / 100.0).round();
+        final int rowEnd = ((moveTo['y'] as num).toDouble() / 100.0).round();
 
-        final lineStart = vmath.Vector2(
-          (gridColStart * spacing) + offsetX,
-          (gridRowStart * spacing) + offsetY,
-        );
-        final lineEnd = vmath.Vector2(
-          (gridColEnd * spacing) + offsetX,
-          (gridRowEnd * spacing) + offsetY,
-        );
+        final lineStart = getGridDot(colStart, rowStart);
+        final lineEnd = getGridDot(colEnd, rowEnd);
 
-        lines.add(Line(
-          start: lineStart,
-          end: lineEnd,
-          color: (pId == _localPlayerId) ? localLineColor : opponentLineColor,
-        ));
+        if (!lineExists(lineStart, lineEnd)) {
+          lines.add(Line(
+            start: lineStart,
+            end: lineEnd,
+            color: (pId == _localPlayerId) ? localLineColor : opponentLineColor,
+          ));
+        }
       }
 
+      final serverBoxes = data['completedBoxes'] as List? ?? [];
       completedBoxes.clear();
-      final List<dynamic> serverCompletedBoxes = data['completedBoxes'] as List? ?? [];
-      for (final boxData in serverCompletedBoxes) {
-        if (boxData is Map) {
-          final String boxId = boxData['boxId'] as String;
-          final String pId = boxData['playerId'] as String;
-
+      for (final boxData in serverBoxes) {
+        final boxId = boxData['boxId'] as String?;
+        final pId = boxData['playerId'] as String?;
+        if (boxId != null) {
           final coords = boxId.split(',');
-          final double x = double.parse(coords[0]);
-          final double y = double.parse(coords[1]);
+          final int col = (double.parse(coords[0]) / 100.0).round();
+          final int row = (double.parse(coords[1]) / 100.0).round();
 
-          final double localX = (x / 100.0 * spacing) + offsetX;
-          final double localY = (y / 100.0 * spacing) + offsetY;
-
-          final vmath.Vector2 topLeft = vmath.Vector2(localX, localY);
-          final vmath.Vector2 bottomRight = vmath.Vector2(localX + spacing, localY + spacing);
+          final vmath.Vector2 topLeft = getGridDot(col, row);
+          final vmath.Vector2 bottomRight = getGridDot(col + 1, row + 1);
 
           final String boxOwnerTag = (pId == _localPlayerId) ? 'P1' : 'P2';
-          final Color boxColor = (boxOwnerTag == 'P1') ? Colors.green : Colors.red;
+          final Color boxColor =
+              (boxOwnerTag == 'P1') ? Colors.green : Colors.red;
 
           completedBoxes.add(Box(
             topLeft: topLeft,
             bottomRight: bottomRight,
             player: boxOwnerTag,
             color: boxColor,
+            animate: false,
           ));
         }
       }
@@ -1004,8 +1254,7 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
       turnMessage = "Your Turn";
       uiUpdateNotifier.value++;
       onUpdateUI();
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text("Error: ${data['error']}")));
+      onShowToast?.call("Error: ${data['error']}");
     });
 
     socket!.on('player_timeout', (data) {
@@ -1057,19 +1306,18 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
         _processedMessageIds.add(messageId);
       }
 
-      if (!isPrivate) {
-        if (playerId == player1?.id || (playerId == _localPlayerId && _localPlayerId != null)) {
-          player1Message = message;
-          p1MessageExpiresAt = DateTime.now().add(const Duration(seconds: 3));
-          p1MessageTimer = 3.0;
-        } else {
-          player2Message = message;
-          p2MessageExpiresAt = DateTime.now().add(const Duration(seconds: 3));
-          p2MessageTimer = 3.0;
-        }
-        uiUpdateNotifier.value++;
-        onUpdateUI();
+      if (playerId == player1?.id ||
+          (playerId == _localPlayerId && _localPlayerId != null)) {
+        player1Message = message;
+        p1MessageExpiresAt = DateTime.now().add(const Duration(seconds: 3));
+        p1MessageTimer = 3.0;
+      } else {
+        player2Message = message;
+        p2MessageExpiresAt = DateTime.now().add(const Duration(seconds: 3));
+        p2MessageTimer = 3.0;
       }
+      uiUpdateNotifier.value++;
+      onUpdateUI();
 
       if (onChatMessageReceived != null) {
         onChatMessageReceived!(messageId ?? '', playerId, message, isPrivate);
@@ -1140,6 +1388,24 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
     socket?.disconnect();
   }
 
+  void requestRematch() {
+    socket?.emit('rematch_request', {
+      'roomId': roomId,
+      'fromPlayerId': _localPlayerId,
+    });
+  }
+
+  void acceptRematch() {
+    socket?.emit('rematch_accepted', {
+      'roomId': roomId,
+      'fromPlayerId': _localPlayerId,
+    });
+  }
+
+  void declineRematch() {
+    socket?.emit('rematch_declined', {'roomId': roomId});
+  }
+
 // ✅ NEW: Convert server coordinates to exact grid positions
   vmath.Vector2 convertServerToExactGridPosition(
       double serverX, double serverY) {
@@ -1192,25 +1458,31 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
   }
 
   Line? findNearestLine(vmath.Vector2 point) {
-    double threshold = spacing * 0.3;
+    // Generous threshold: 45% of spacing
+    final double threshold = spacing * 0.45;
+    Line? bestLine;
+    double minDistance = double.infinity;
 
-    for (var dot1 in dots) {
-      for (var dot2 in dots) {
-        if (isValidLine(dot1, dot2) &&
-            !lineExists(dot1, dot2) &&
-            vmath.Vector2((dot1.x + dot2.x) / 2, (dot1.y + dot2.y) / 2)
-                    .distanceTo(point) <
-                threshold) {
-          return Line(start: dot1, end: dot2, color: Colors.black);
+    for (int i = 0; i < dots.length; i++) {
+      for (int j = i + 1; j < dots.length; j++) {
+        final dot1 = dots[i];
+        final dot2 = dots[j];
+        if (isValidLine(dot1, dot2) && !lineExists(dot1, dot2)) {
+          final double dist = distanceToSegment(point, dot1, dot2);
+          if (dist < threshold && dist < minDistance) {
+            minDistance = dist;
+            bestLine = Line(start: dot1, end: dot2, color: Colors.black);
+          }
         }
       }
     }
 
-    return null;
+    return bestLine;
   }
 
   bool lineExists(vmath.Vector2 start, vmath.Vector2 end) {
-    const double tolerance = 2.0; // Reduced tolerance for exact matching
+    const double tolerance =
+        5.0; // Margin of error for float coordinate matching
 
     return lines.any((line) {
       final matchForward = (line.start - start).length < tolerance &&
@@ -1223,26 +1495,20 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
     });
   }
 
-/*
-  bool lineExists(vmath.Vector2 start, vmath.Vector2 end) {
-    return lines.any((line) =>
-        (line.start == start && line.end == end) ||
-        (line.start == end && line.end == start));
-  }
-*/
   bool isValidLine(vmath.Vector2 dot1, vmath.Vector2 dot2) {
-    double dx = (dot1.x - dot2.x).abs();
+    final double dx = (dot1.x - dot2.x).abs();
+    final double dy = (dot1.y - dot2.y).abs();
+    const double tolerance =
+        8.0; // Margin of error for float coordinate matching
 
-    double dy = (dot1.y - dot2.y).abs();
+    // Vertical line: dx is near 0 and dy is near spacing
+    final bool isVertical = dx < tolerance && (dy - spacing).abs() < tolerance;
 
-    const double tolerance = 5.0; // Small margin of error
-    return (dot1.x == dot2.x &&
-            (dy - spacing).abs() <
-                tolerance) || // Fix: Condition me ek tolerance factor add kre
+    // Horizontal line: dy is near 0 and dx is near spacing
+    final bool isHorizontal =
+        dy < tolerance && (dx - spacing).abs() < tolerance;
 
-        // Vertical line check
-        (dot1.y == dot2.y &&
-            (dx - spacing).abs() < tolerance); // Horizontal line check
+    return isVertical || isHorizontal;
   }
 
   bool get isMyValidTurn {
@@ -1371,15 +1637,15 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
     for (int i = 0; i < gridSize - 1; i++) {
       for (int j = 0; j < gridSize - 1; j++) {
         vmath.Vector2 topLeft = dots[i * gridSize + j];
-        vmath.Vector2 topRight = dots[i * gridSize + j + 1];
-        vmath.Vector2 bottomLeft = dots[(i + 1) * gridSize + j];
+        vmath.Vector2 bottomLeft = dots[i * gridSize + j + 1];
+        vmath.Vector2 topRight = dots[(i + 1) * gridSize + j];
         vmath.Vector2 bottomRight = dots[(i + 1) * gridSize + j + 1];
 
         // Check all four sides
         bool topLine = lineExists(topLeft, topRight);
         bool rightLine = lineExists(topRight, bottomRight);
-        bool bottomLine = lineExists(bottomRight, bottomLeft);
-        bool leftLine = lineExists(bottomLeft, topLeft);
+        bool bottomLine = lineExists(bottomLeft, bottomRight);
+        bool leftLine = lineExists(topLeft, bottomLeft);
 
         print(
             "  Box [$i,$j] - Top: $topLine, Right: $rightLine, Bottom: $bottomLine, Left: $leftLine");
@@ -1475,6 +1741,12 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
       if (!overlays.isActive('restartOverlay')) {
         overlays.add('restartOverlay');
       }
+
+      _recordOfflineMatchResult(
+        scorePlayer > scoreComputer,
+        scorePlayer == scoreComputer,
+      );
+      _notifyGameOverToServer();
     }
   }
 
@@ -1535,6 +1807,16 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
     if (!overlays.isActive('restartOverlay')) {
       overlays.add('restartOverlay');
     }
+
+    _recordOfflineMatchResult(
+      p1WonByTimeout == true,
+      p1WonByTimeout == null,
+    );
+
+    final String? winningId = (p1WonByTimeout == true)
+        ? player1?.id
+        : (p1WonByTimeout == false ? player2?.id : null);
+    _notifyGameOverToServer(explicitWinnerId: winningId);
   }
 
   void triggerForfeitGameOver({required bool isLocalWinner}) {
@@ -1567,6 +1849,13 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
     if (!overlays.isActive('restartOverlay')) {
       overlays.add('restartOverlay');
     }
+
+    _recordOfflineMatchResult(isLocalWinner, false);
+
+    final String? winningId = isLocalWinner
+        ? _localPlayerId
+        : (player1?.id == _localPlayerId ? player2?.id : player1?.id);
+    _notifyGameOverToServer(explicitWinnerId: winningId);
   }
 
   void forfeitGame() {
@@ -1575,14 +1864,17 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
         'roomId': roomId,
         'playerId': _localPlayerId,
       });
+      return;
     }
     triggerForfeitGameOver(isLocalWinner: false);
   }
 
   void recalculateBoardLayout() {
-    const double scoreboardHeight = 200.0; // ScoreOverlay height
+    if (size.x <= 0 || size.y <= 0) return;
+
+    const double scoreboardHeight = 240.0; // ScoreOverlay height with buffer for expanded speech bubbles
     const double buttonsHeight = 76.0; // FAB button (56) + bottom: 20
-    const double gap = 25.0; // Gap between UI elements and grid
+    const double gap = 20.0; // Gap between UI elements and grid
 
     double topStart = scoreboardHeight + gap;
     double bottomEnd = size.y - buttonsHeight - gap;
@@ -1614,10 +1906,8 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks {
   @override
   void onGameResize(Vector2 size) {
     super.onGameResize(size);
-    // Recalculate layout dynamically to match the correct canvas size.
-    // Use addPostFrameCallback to avoid calling setState() during a build phase.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (isGameActive && dots.isNotEmpty) {
+      if (isGameActive && this.size.x > 0 && this.size.y > 0) {
         recalculateBoardLayout();
         onUpdateUI();
       }

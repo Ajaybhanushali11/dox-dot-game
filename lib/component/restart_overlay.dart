@@ -7,16 +7,19 @@ import 'package:provider/provider.dart';
 
 import '../game/dot_and_box_game.dart';
 import '../provider/friends_provider.dart';
+import '../provider/player_provider.dart';
 import '../screens/main_menu.dart';
+import '../theme/app_colors.dart';
 import '../widgets/avatar_widget.dart';
+import '../widgets/arcade_background.dart';
 
 class RestartOverlay extends StatefulWidget {
   final DotsAndBoxesGame game;
 
   const RestartOverlay(
     this.game, {
-    Key? key,
-  }) : super(key: key);
+    super.key,
+  });
 
   @override
   State<RestartOverlay> createState() => _RestartOverlayState();
@@ -25,21 +28,26 @@ class RestartOverlay extends StatefulWidget {
 class _RestartOverlayState extends State<RestartOverlay> {
   bool _buddyRequestSent = false;
   Timer? _autoNavigateTimer;
+  Timer? _levelUpTimer;
+  bool _levelUpScheduled = false;
+  bool _showLevelUp = false;
 
   @override
   void initState() {
     super.initState();
-    // Auto-navigate to home/menu after 5 seconds
-    _autoNavigateTimer = Timer(const Duration(seconds: 5), () {
+    // Auto-navigate to home/menu after 10 seconds
+    _autoNavigateTimer = Timer(const Duration(seconds: 10), () {
       if (mounted) {
         _navigateHome();
       }
     });
+
   }
 
   @override
   void dispose() {
     _autoNavigateTimer?.cancel();
+    _levelUpTimer?.cancel();
     super.dispose();
   }
 
@@ -88,6 +96,8 @@ class _RestartOverlayState extends State<RestartOverlay> {
 
     bool isP1Local = game.isMultiplayerMode ? (p1Id == localId) : true;
     bool isLocalWinner = isDraw ? false : (p1Wins ? isP1Local : !isP1Local);
+    final currentPlayer = Provider.of<PlayerProvider>(context).currentPlayer;
+    final currentStreak = currentPlayer?.winStreak ?? 0;
 
     // Winner details
     String winnerId = p1Wins ? p1Id : p2Id;
@@ -114,13 +124,33 @@ class _RestartOverlayState extends State<RestartOverlay> {
     Color titleColor;
     if (isDraw) {
       titleText = "IT'S A DRAW!";
-      titleColor = const Color(0xFFFFEB3B);
+      titleColor = AppColors.arcadeYellow;
     } else if (isLocalWinner) {
       titleText = "YOU WIN!";
-      titleColor = const Color(0xFFFFEB3B);
+      titleColor = AppColors.arcadeYellow;
     } else {
       titleText = "YOU LOST!";
-      titleColor = const Color(0xFFFF8A80);
+      titleColor = AppColors.arcadeRed;
+    }
+
+    final oldLevel = game.player1?.level ?? 1;
+    final newLevel = currentPlayer?.level ?? oldLevel;
+    final didLevelUp = newLevel > oldLevel;
+
+    if (didLevelUp && !_levelUpScheduled) {
+      _levelUpScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _levelUpTimer = Timer(const Duration(milliseconds: 1500), () {
+          if (mounted) {
+            setState(() => _showLevelUp = true);
+          }
+        });
+      });
+    }
+
+    if (didLevelUp && _showLevelUp) {
+      return _buildLevelUpOverlay(newLevel);
     }
 
     return Material(
@@ -143,11 +173,11 @@ class _RestartOverlayState extends State<RestartOverlay> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1565C0), // Deep flat blue
+                  color: AppColors.arcadeCard,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                      color: const Color(0xFFFFCA28),
-                      width: 3), // Yellow border
+                      color: Colors.white,
+                      width: 3),
                   boxShadow: const [
                     BoxShadow(
                         color: Colors.black54,
@@ -158,15 +188,19 @@ class _RestartOverlayState extends State<RestartOverlay> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    BounceInDown(
+                      duration: const Duration(milliseconds: 550),
+                      child: const DotsBoxesLogo(size: 72),
+                    ),
+                    const SizedBox(height: 10),
                     // Top banner with Dynamic Outcome Text
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
-                        color: const Color(
-                            0xFF0D47A1), // Slightly darker blue inside
+                        color: titleColor,
                         border: Border.all(
-                            color: const Color(0xFFFFCA28), width: 2),
+                            color: Colors.white, width: 2),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -174,10 +208,10 @@ class _RestartOverlayState extends State<RestartOverlay> {
                         textAlign: TextAlign.center,
                         style: GoogleFonts.bungee(
                           fontSize: 22,
-                          color: titleColor,
+                          color: Colors.white,
                           shadows: const [
                             Shadow(
-                                color: Colors.black,
+                                color: Colors.black38,
                                 blurRadius: 4,
                                 offset: Offset(2, 2))
                           ],
@@ -228,14 +262,29 @@ class _RestartOverlayState extends State<RestartOverlay> {
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Text(
-                              winnerName,
-                              style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.black),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  winnerName,
+                                  style: const TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.black),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                if (isLocalWinner && currentStreak > 0)
+                                  Text(
+                                    '🔥 $currentStreak win streak',
+                                    style: const TextStyle(
+                                      color: Color(0xFFE65100),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                           if (game.isMultiplayerMode)
@@ -245,7 +294,9 @@ class _RestartOverlayState extends State<RestartOverlay> {
                                     color: Colors.orange, size: 20),
                                 const SizedBox(width: 4),
                                 Text(
-                                  isDraw ? "Score: $winnerScore" : "+ 190",
+                                  isDraw
+                                      ? "Score: $winnerScore"
+                                      : "+ ${game.prizeCoins}",
                                   style: const TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.bold,
@@ -271,8 +322,7 @@ class _RestartOverlayState extends State<RestartOverlay> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 12),
                       decoration: BoxDecoration(
-                        color: const Color(
-                            0xFF0A2A5E), // Very dark blue for loser box
+                        color: AppColors.arcadeCardSoft,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
@@ -299,7 +349,8 @@ class _RestartOverlayState extends State<RestartOverlay> {
                             child: Text(
                               loserName,
                               style: const TextStyle(
-                                  fontSize: 17, color: Colors.white),
+                                  fontSize: 17,
+                                  color: AppColors.arcadeText),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -309,57 +360,124 @@ class _RestartOverlayState extends State<RestartOverlay> {
                             style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.white70),
+                                color: AppColors.arcadeTextMuted),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 24),
 
-                    // Stats row (XP, Emojis, etc)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _buildStatIcon(Icons.military_tech, "+2"),
-                        _buildStatIcon(Icons.star, "+30 XP"),
-                        _buildStatIcon(Icons.thumb_up, "1"),
-                        _buildStatIcon(Icons.thumb_down, "1"),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
+                    if (game.isMultiplayerMode)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: AppColors.arcadeCardSoft,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: AppColors.arcadeCardBorder,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            _buildRewardRow(
+                              Icons.monetization_on_rounded,
+                              'COINS',
+                              isLocalWinner
+                                  ? '+${game.prizeCoins}'
+                                  : '-${game.entryFee}',
+                              isLocalWinner
+                                  ? AppColors.arcadeGreen
+                                  : AppColors.arcadeRed,
+                            ),
+                            const SizedBox(height: 10),
+                            _buildRewardRow(
+                              Icons.bolt_rounded,
+                              'XP',
+                              isLocalWinner ? '+30' : '+0',
+                              AppColors.arcadeBlueMid,
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: AppColors.arcadeCardSoft,
+                          borderRadius: BorderRadius.circular(16),
+                          border:
+                              Border.all(color: AppColors.arcadeCardBorder),
+                        ),
+                        child: const Text(
+                          'Offline match — coins and XP unchanged',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: AppColors.arcadeTextMuted,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 22),
 
                     // Buttons
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        _buildIconButton(
-                            Icons.volume_up, const Color(0xFF039BE5)), // Blue
                         BounceInUp(
                           duration: const Duration(milliseconds: 600),
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 32, vertical: 12),
-                              backgroundColor: const Color(0xFF00897B), // Teal
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                side: const BorderSide(
-                                    color: Color(0xFFFFCA28), width: 2),
+                          child: SizedBox(
+                            width: 122,
+                            height: 48,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.goldStart,
+                                foregroundColor: AppColors.arcadeText,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  side: const BorderSide(
+                                      color: Colors.white, width: 2),
+                                ),
                               ),
-                            ),
-                            onPressed: _navigateHome,
-                            child: Text(
-                              game.isMultiplayerMode ? "Menu" : "Restart",
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
+                              onPressed: widget.game.requestRematch,
+                              child: const Text(
+                                'REMATCH',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w900,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                        _buildIconButton(
-                            Icons.share, const Color(0xFFFF9800)), // Orange
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 122,
+                          height: 48,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.cyanGlow,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                side: const BorderSide(
+                                    color: Colors.white, width: 2),
+                              ),
+                            ),
+                            onPressed: _navigateHome,
+                            child: const Text(
+                              'MENU',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -411,35 +529,181 @@ class _RestartOverlayState extends State<RestartOverlay> {
     );
   }
 
-  Widget _buildStatIcon(IconData icon, String label) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+  Widget _buildRewardRow(
+      IconData icon, String label, String value, Color valueColor) {
+    return Row(
       children: [
-        Icon(icon, color: const Color(0xFFFFCA28), size: 32),
-        const SizedBox(height: 6),
-        Text(label,
-            style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 14)),
+        Icon(icon, color: AppColors.goldStart, size: 21),
+        const SizedBox(width: 8),
+        Text(
+          label,
+          style: const TextStyle(
+            color: AppColors.arcadeText,
+            fontWeight: FontWeight.w800,
+            fontSize: 13,
+          ),
+        ),
+        const Spacer(),
+        Text(
+          value,
+          style: TextStyle(
+            color: valueColor,
+            fontWeight: FontWeight.w900,
+            fontSize: 15,
+          ),
+        ),
       ],
     );
   }
 
-  Widget _buildIconButton(IconData icon, Color bgColor) {
-    return Container(
-      padding: const EdgeInsets.all(2), // slight padding for border
-      decoration: BoxDecoration(
-        color: bgColor,
-        shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFFFFCA28), width: 2),
-      ),
-      child: IconButton(
-        icon: Icon(icon, color: Colors.white, size: 24),
-        constraints: const BoxConstraints(),
-        padding: const EdgeInsets.all(8),
-        onPressed: () {},
+  Widget _buildLevelUpOverlay(int level) {
+    return Material(
+      color: Colors.transparent,
+      child: Stack(
+        children: [
+          BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+            child: Container(
+              color: Colors.black.withValues(alpha: 0.48),
+            ),
+          ),
+          Center(
+            child: Container(
+              width: 320,
+              padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
+              decoration: BoxDecoration(
+                color: AppColors.arcadeCard,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: Colors.white, width: 3),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.32),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 24, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.arcadeRed,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.white, width: 2),
+                    ),
+                    child: Text(
+                      'LEVEL UP!',
+                      style: GoogleFonts.outfit(
+                        color: Colors.white,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    width: 112,
+                    height: 112,
+                    decoration: const BoxDecoration(
+                      color: AppColors.goldStart,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 94,
+                      height: 94,
+                      decoration: const BoxDecoration(
+                        color: AppColors.arcadeCard,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '$level',
+                        style: GoogleFonts.outfit(
+                          color: AppColors.arcadeText,
+                          fontSize: 52,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Keep leveling up!',
+                    style: GoogleFonts.outfit(
+                      color: AppColors.arcadeTextMuted,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: AppColors.arcadeCardSoft,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                          color: AppColors.arcadeCardBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.monetization_on_rounded,
+                          color: AppColors.goldStart,
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'Reward',
+                          style: TextStyle(
+                            color: AppColors.arcadeText,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          '+2000 coins',
+                          style: GoogleFonts.outfit(
+                            color: AppColors.arcadeGreen,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: _navigateHome,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.goldStart,
+                        foregroundColor: AppColors.arcadeText,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: const BorderSide(
+                              color: Colors.white, width: 2),
+                        ),
+                      ),
+                      child: Text(
+                        'AWESOME!',
+                        style: GoogleFonts.outfit(
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
+
 }

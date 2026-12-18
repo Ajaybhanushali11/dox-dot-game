@@ -45,7 +45,7 @@ class _MatchmakingAnimationScreenState extends State<MatchmakingAnimationScreen>
       final game = DotsAndBoxesGame(
         socket: widget.socket,
         roomId: widget.roomId,
-        onUpdateUI: () => setState(() {}),
+        onUpdateUI: () {},
         isMultiplayerMode: true,
         isComputerMode: false,
         isPassAndPlayMode: false,

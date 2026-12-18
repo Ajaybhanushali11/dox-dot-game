@@ -1,6 +1,9 @@
 import 'dart:io';
+import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +14,9 @@ import '../service/auth/auth_service.dart';
 import '../service/auth/auth_toggle_screen.dart';
 import '../widgets/avatar_widget.dart';
 import '../service/socket_service.dart';
+import '../theme/app_colors.dart';
+import '../widgets/arcade_background.dart';
+import 'arcade_feature_screens.dart';
 
 class UserProfileScreen extends StatefulWidget {
   const UserProfileScreen({super.key});
@@ -34,7 +40,7 @@ class _UserProfileScreenState extends State<UserProfileScreen>
     super.initState();
     final player =
         Provider.of<PlayerProvider>(context, listen: false).currentPlayer;
-    currentUsername = player!.username;
+    currentUsername = player?.username ?? 'Player';
     _nameController = TextEditingController(text: currentUsername);
 
     _animController = AnimationController(
@@ -55,8 +61,31 @@ class _UserProfileScreenState extends State<UserProfileScreen>
 
   Future<void> _pickImage() async {
     final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (!mounted) return;
     if (picked != null) {
-      setState(() => profileImage = File(picked.path));
+      final playerProvider =
+          Provider.of<PlayerProvider>(context, listen: false);
+      final player = playerProvider.currentPlayer;
+      final String selectedProfileImage;
+      if (kIsWeb) {
+        final bytes = await picked.readAsBytes();
+        final mimeType = picked.mimeType ?? 'image/jpeg';
+        selectedProfileImage =
+            'data:$mimeType;base64,${base64Encode(bytes)}';
+      } else {
+        selectedProfileImage = picked.path;
+      }
+
+      if (!mounted) return;
+      if (player != null) {
+        final updatedPlayer =
+            player.copyWith(profileImage: selectedProfileImage);
+        playerProvider.setPlayer(updatedPlayer);
+        await authService.savePlayer(updatedPlayer);
+      }
+      setState(() {
+        profileImage = kIsWeb ? null : File(selectedProfileImage);
+      });
     }
   }
 
@@ -182,10 +211,12 @@ class _UserProfileScreenState extends State<UserProfileScreen>
     } catch (e) {
       print('Socket disconnect error: $e');
     }
+    await Provider.of<PlayerProvider>(context, listen: false).clearPlayerData();
     await authService.logout();
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => AuthToggleScreen()),
+    if (!context.mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (context) => const AuthToggleScreen()),
+      (route) => false,
     );
   }
 
@@ -193,7 +224,6 @@ class _UserProfileScreenState extends State<UserProfileScreen>
   Widget build(BuildContext context) {
     final player =
         Provider.of<PlayerProvider>(context, listen: false).currentPlayer;
-    final size = MediaQuery.of(context).size;
 
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -211,11 +241,32 @@ class _UserProfileScreenState extends State<UserProfileScreen>
           ),
         ),
         centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+        leading: Padding(
+          padding: const EdgeInsets.all(8),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(24),
+            onTap: () => Navigator.pop(context),
+            child: Container(
+              decoration: const BoxDecoration(
+                color: AppColors.arcadeCard,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.arrow_back_rounded,
+                color: AppColors.arcadeText,
+              ),
+            ),
+          ),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.settings_rounded, color: Color(0xFF4FC3F7)),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (_) => const ArcadeSettingsScreen()),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.edit_outlined, color: Color(0xFF4FC3F7)),
             onPressed: _showEditDialog,
@@ -226,13 +277,9 @@ class _UserProfileScreenState extends State<UserProfileScreen>
           ),
         ],
       ),
-      body: Stack(
-        children: [
-          // ── Background Gradient ──
-          Container(
-            color: Theme.of(context).scaffoldBackgroundColor,
-          ),
-
+      body: ArcadeBackground(
+        child: Stack(
+          children: [
           // ── Decorative Glow Circles ──
           Positioned(
             top: -60,
@@ -283,7 +330,8 @@ class _UserProfileScreenState extends State<UserProfileScreen>
               ),
             ),
           ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -299,8 +347,20 @@ class _UserProfileScreenState extends State<UserProfileScreen>
     );
   }
 
+  int _getXPTarget(int level) {
+    const double baseXP = 90.0;
+    const double growthRate = 1.043485;
+    return (baseXP * math.pow(growthRate, math.max(0, level - 1))).floor();
+  }
+
   Widget _buildAvatarCard(player) {
-    double xpPercentage = ((player.xp ?? 0) % 100) / 100;
+    final int level = player.level ?? 1;
+    final int targetXP = _getXPTarget(level);
+    final int rawXP = (player.xp ?? 0).toInt();
+    final int currentLevelXp = (rawXP % targetXP).clamp(0, targetXP);
+    final double xpPercentage = targetXP > 0
+        ? (currentLevelXp / targetXP.toDouble()).clamp(0.0, 1.0)
+        : 0.0;
     return _gameCard(
       child: Column(
         children: [
@@ -357,7 +417,7 @@ class _UserProfileScreenState extends State<UserProfileScreen>
             style: const TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
-              color: Colors.white,
+              color: AppColors.arcadeText,
               letterSpacing: 0.5,
             ),
           ),
@@ -368,13 +428,13 @@ class _UserProfileScreenState extends State<UserProfileScreen>
             padding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
             decoration: BoxDecoration(
-              color: const Color(0xFF0D47A1),
+              color: AppColors.goldStart,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                   color: const Color(0xFF4FC3F7).withValues(alpha: 0.5)),
             ),
             child: Text(
-              'Level ${player.level}',
+              'Level $level',
               style: const TextStyle(
                 color: Color(0xFF4FC3F7),
                 fontWeight: FontWeight.bold,
@@ -393,10 +453,10 @@ class _UserProfileScreenState extends State<UserProfileScreen>
                 children: [
                   const Text('XP Progress',
                       style: TextStyle(
-                          color: Colors.white54, fontSize: 11)),
-                  Text('${player.xp % 100} / 100 XP',
+                          color: AppColors.arcadeTextMuted, fontSize: 11)),
+                  Text('$currentLevelXp / $targetXP XP',
                       style: const TextStyle(
-                          color: Colors.white54, fontSize: 11)),
+                          color: AppColors.arcadeTextMuted, fontSize: 11)),
                 ],
               ),
               const SizedBox(height: 5),
@@ -405,7 +465,7 @@ class _UserProfileScreenState extends State<UserProfileScreen>
                   Container(
                     height: 10,
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.1),
+                      color: Colors.white,
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
@@ -438,6 +498,11 @@ class _UserProfileScreenState extends State<UserProfileScreen>
   }
 
   Widget _buildStatsCard(player) {
+    final int totalMatches = (player.wins ?? 0) + (player.losses ?? 0);
+    final String avgDisplay = totalMatches > 0
+        ? '${(((player.wins ?? 0) / totalMatches) * 100).toStringAsFixed(1)}%'
+        : '0.0%';
+
     return _gameCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -447,15 +512,15 @@ class _UserProfileScreenState extends State<UserProfileScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _statTile('Wins', player.wins.toString(), '🏆',
+              _statTile('Wins', (player.wins ?? 0).toString(), '🏆',
                   const Color(0xFF66BB6A)),
               _statDivider(),
-              _statTile('Losses', player.losses.toString(), '💔',
+              _statTile('Losses', (player.losses ?? 0).toString(), '💔',
                   const Color(0xFFEF5350)),
               _statDivider(),
               _statTile(
                   'Avg',
-                  player.averageScore.toStringAsFixed(1),
+                  avgDisplay,
                   '⭐',
                   const Color(0xFFFFD54F)),
             ],
@@ -472,14 +537,14 @@ class _UserProfileScreenState extends State<UserProfileScreen>
         children: [
           _sectionTitle('Online Multiplayer'),
           const SizedBox(height: 14),
-          // Thumbs row
+          // Thumbs row - Real exact match counts starting from 0
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _thumbBox('👍', (player.wins * 587 + 763).toString(),
+              _thumbBox('👍', (player.wins ?? 0).toString(),
                   const Color(0xFFFFD54F)),
               const SizedBox(width: 30),
-              _thumbBox('👎', (player.losses * 349 + 1200).toString(),
+              _thumbBox('👎', (player.losses ?? 0).toString(),
                   const Color(0xFFEF9A9A)),
             ],
           ),
@@ -488,7 +553,7 @@ class _UserProfileScreenState extends State<UserProfileScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _emojiStatBox('🏆', player.wins.toString()),
+              _emojiStatBox('🏆', '${player.wins ?? 0} Wins'),
             ],
           ),
         ],
@@ -570,22 +635,15 @@ class _UserProfileScreenState extends State<UserProfileScreen>
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                const Color(0xFF0D1B4B).withValues(alpha: 0.92),
-                const Color(0xFF0A2A6E).withValues(alpha: 0.88),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            color: AppColors.arcadeCard,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: const Color(0xFF4FC3F7).withValues(alpha: 0.35),
+              color: AppColors.arcadeCardBorder,
               width: 1.5,
             ),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF1565C0).withValues(alpha: 0.3),
+                color: Colors.black.withValues(alpha: 0.24),
                 blurRadius: 12,
                 spreadRadius: 2,
               ),
@@ -604,7 +662,7 @@ class _UserProfileScreenState extends State<UserProfileScreen>
           width: 4,
           height: 18,
           decoration: BoxDecoration(
-            color: const Color(0xFF4FC3F7),
+            color: AppColors.arcadeText,
             borderRadius: BorderRadius.circular(4),
           ),
         ),
@@ -637,7 +695,8 @@ class _UserProfileScreenState extends State<UserProfileScreen>
         ),
         const SizedBox(height: 3),
         Text(label,
-            style: const TextStyle(color: Colors.white54, fontSize: 11)),
+            style: const TextStyle(
+                color: AppColors.arcadeTextMuted, fontSize: 11)),
       ],
     );
   }
@@ -646,7 +705,7 @@ class _UserProfileScreenState extends State<UserProfileScreen>
     return Container(
       width: 1,
       height: 50,
-      color: Colors.white.withValues(alpha: 0.15),
+      color: AppColors.arcadeCardBorder,
     );
   }
 
@@ -671,10 +730,10 @@ class _UserProfileScreenState extends State<UserProfileScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF0D2B6B),
+        color: AppColors.arcadeCardSoft,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-            color: const Color(0xFF4FC3F7).withValues(alpha: 0.3), width: 1),
+            color: AppColors.arcadeCardBorder, width: 1),
       ),
       child: Column(
         children: [
@@ -683,7 +742,7 @@ class _UserProfileScreenState extends State<UserProfileScreen>
           Text(
             value,
             style: const TextStyle(
-              color: Colors.white,
+              color: AppColors.arcadeText,
               fontWeight: FontWeight.bold,
               fontSize: 12,
             ),
@@ -710,7 +769,8 @@ class _UserProfileScreenState extends State<UserProfileScreen>
         const SizedBox(height: 3),
         Text(label,
             style:
-                const TextStyle(color: Colors.white54, fontSize: 12)),
+                const TextStyle(
+                    color: AppColors.arcadeTextMuted, fontSize: 12)),
       ],
     );
   }

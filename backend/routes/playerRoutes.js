@@ -93,6 +93,10 @@ router.get('/friends', authenticate, async (req, res) => {
     for (const r of (player.friendRequests || [])) {
       if (r && r._id) {
         const idKey = r._id.toString();
+        const userIdKey = r.userId ? r.userId.toString() : '';
+        if (idKey === player._id.toString() || userIdKey === req.userId.toString()) {
+          continue;
+        }
         if (!seenReqIds.has(idKey)) {
           seenReqIds.add(idKey);
           uniqueReqs.push(r);

@@ -10,11 +10,12 @@ import '../service/auth/auth_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_dimensions.dart';
 import '../theme/app_text_styles.dart';
+import '../widgets/arcade_background.dart';
 import 'main_menu.dart';
 
 class LoginScreen extends StatefulWidget {
   final VoidCallback onToggle;
-  const LoginScreen({Key? key, required this.onToggle}) : super(key: key);
+  const LoginScreen({super.key, required this.onToggle});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -108,17 +109,30 @@ class _LoginScreenState extends State<LoginScreen>
 
   Future<void> checkTokenAndLogin() async {
     final token = await authService.getToken();
+    if (!mounted) return;
+
     if (token != null && token.isNotEmpty) {
       final isValid = await authService.verifyToken(token);
+      if (!mounted) return;
+
       if (isValid) {
-        final player = await authService.getPlayer();
-        if (player != null && mounted) {
+        final player = await authService.getPlayer() ??
+            await authService.getUserProfile(token);
+        if (!mounted) return;
+
+        if (player != null) {
+          await authService.savePlayer(player);
+          if (!mounted) return;
+
           Provider.of<PlayerProvider>(context, listen: false).setPlayer(player);
           Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute(builder: (_) => MainMenu()),
+            MaterialPageRoute(builder: (_) => const MainMenu()),
             (route) => false,
           );
         }
+      } else {
+        await authService.logout();
+        if (!mounted) return;
       }
     }
   }
@@ -142,15 +156,22 @@ class _LoginScreenState extends State<LoginScreen>
 
     try {
       final response = await authService.login(email, password, context);
+      if (!mounted) return;
+
       if (response['success'] == true) {
         final player = response['player'] as Player;
         Provider.of<PlayerProvider>(context, listen: false).setPlayer(player);
-        if (mounted) {
-          Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute(builder: (_) => MainMenu()),
-            (route) => false,
-          );
-        }
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const MainMenu()),
+          (route) => false,
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(response['message'] ?? 'Login failed.'),
+            backgroundColor: AppColors.error,
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -162,25 +183,28 @@ class _LoginScreenState extends State<LoginScreen>
         );
       }
     } finally {
-      if (mounted) setState(() {
-        isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: SafeArea(
-        child: Center(
-          child: FadeTransition(
-            opacity: _fadeAnim,
-            child: SlideTransition(
-              position: _slideAnim,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 32),
-                child: _buildCard(),
+      body: ArcadeBackground(
+        child: SafeArea(
+          child: Center(
+            child: FadeTransition(
+              opacity: _fadeAnim,
+              child: SlideTransition(
+                position: _slideAnim,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: _buildCard(),
+                ),
               ),
             ),
           ),
@@ -190,7 +214,7 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   Widget _buildCard() {
-    const cardColor = Color(0xFFF5F5F5);
+    const cardColor = AppColors.arcadeCard;
 
     return Container(
       width: double.infinity,
@@ -207,14 +231,23 @@ class _LoginScreenState extends State<LoginScreen>
           ),
         ],
       ),
-      padding: const EdgeInsets.fromLTRB(28, 40, 28, 32),
+      padding: const EdgeInsets.fromLTRB(28, 34, 28, 30),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           // Logo
           _buildLogo(),
-          const SizedBox(height: 36),
+          const SizedBox(height: 16),
+          Text(
+            'WELCOME!',
+            style: AppTextStyles.outfit(
+              color: AppColors.arcadeText,
+              fontWeight: FontWeight.w900,
+              fontSize: 24,
+            ),
+          ),
+          const SizedBox(height: 24),
 
           // Email field
           _buildFilledField(
@@ -222,6 +255,11 @@ class _LoginScreenState extends State<LoginScreen>
             hintText: "Enter your email",
             keyboardType: TextInputType.emailAddress,
             errorText: emailError,
+            leading: const Icon(
+              Icons.email_rounded,
+              color: AppColors.arcadeTextMuted,
+              size: AppDimensions.iconSM,
+            ),
           ),
           const SizedBox(height: 20),
 
@@ -231,12 +269,17 @@ class _LoginScreenState extends State<LoginScreen>
             hintText: "Enter your password",
             obscureText: _obscurePassword,
             errorText: passwordError,
+            leading: const Icon(
+              Icons.lock_rounded,
+              color: AppColors.arcadeTextMuted,
+              size: AppDimensions.iconSM,
+            ),
             trailing: GestureDetector(
               onTap: () =>
                   setState(() => _obscurePassword = !_obscurePassword),
               child: Icon(
                 _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                color: AppColors.white54,
+                color: AppColors.arcadeTextMuted,
                 size: AppDimensions.iconSM,
               ),
             ),
@@ -273,25 +316,7 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   Widget _buildLogo() {
-    return Container(
-      width: 120,
-      height: 120,
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXXL),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.20),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppDimensions.radiusXXL),
-        child: Image.asset('assets/images/logo.png', fit: BoxFit.cover),
-      ),
-    );
+    return const DotsBoxesLogo(size: 96);
   }
 
   Widget _buildFilledField({
@@ -300,6 +325,7 @@ class _LoginScreenState extends State<LoginScreen>
     TextInputType keyboardType = TextInputType.text,
     bool obscureText = false,
     String? errorText,
+    Widget? leading,
     Widget? trailing,
   }) {
     return Column(
@@ -307,22 +333,28 @@ class _LoginScreenState extends State<LoginScreen>
       children: [
         Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF3C3C3C),
+            color: AppColors.arcadeCardSoft,
             borderRadius: BorderRadius.circular(12),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Row(
             children: [
+              if (leading != null) ...[
+                leading,
+                const SizedBox(width: 10),
+              ],
               Expanded(
                 child: TextField(
                   controller: controller,
                   keyboardType: keyboardType,
                   obscureText: obscureText,
-                  style: AppTextStyles.bodyMedium(color: AppColors.white),
+                  style:
+                      AppTextStyles.bodyMedium(color: AppColors.arcadeText),
                   decoration: InputDecoration(
                     hintText: hintText,
                     hintStyle:
-                        AppTextStyles.bodyMedium(color: AppColors.white54),
+                        AppTextStyles.bodyMedium(
+                            color: AppColors.arcadeTextMuted),
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding:
@@ -347,7 +379,10 @@ class _LoginScreenState extends State<LoginScreen>
 
   Widget _buildLoginButton() {
     final bool canPress = _isFormValid && !isLoading;
-    return ElevatedButton(
+    return SizedBox(
+      width: double.infinity,
+      height: 54,
+      child: ElevatedButton(
       onPressed: canPress
           ? () {
               AudioHelper.playLineTapSound(true);
@@ -355,21 +390,31 @@ class _LoginScreenState extends State<LoginScreen>
             }
           : null,
       style: ElevatedButton.styleFrom(
-        backgroundColor: canPress ? Colors.orange : Colors.grey.shade400,
+        backgroundColor:
+            canPress ? AppColors.arcadeGreen : Colors.grey.shade400,
         disabledBackgroundColor: Colors.grey.shade400,
         foregroundColor: AppColors.white,
         disabledForegroundColor: Colors.white70,
         elevation: canPress ? 6 : 0,
-        shadowColor: canPress ? Colors.orange.withValues(alpha: 0.6) : Colors.transparent,
-        padding:
-            const EdgeInsets.symmetric(horizontal: 48, vertical: 14),
+        shadowColor: canPress
+            ? AppColors.arcadeGreen.withValues(alpha: 0.6)
+            : Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
         ),
       ),
-      child: Text(
-        "Login",
-        style: AppTextStyles.buttonText(color: AppColors.white),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.play_arrow_rounded, size: 23),
+            const SizedBox(width: 8),
+            Text(
+              "LOGIN",
+              style: AppTextStyles.buttonText(color: AppColors.white),
+            ),
+          ],
+        ),
       ),
     );
   }

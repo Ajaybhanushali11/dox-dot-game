@@ -5,7 +5,7 @@ import 'auth/auth_service.dart';
 import '../config/api_config.dart';
 
 class FriendService {
-  final String baseUrl = ApiConfig.baseUrl;
+  String get baseUrl => ApiConfig.baseUrl;
   final AuthService _authService = AuthService();
 
   // Get current friends, incoming requests, and outgoing sent requests

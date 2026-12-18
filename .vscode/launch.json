@@ -5,9 +5,22 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "box_dot_game (Chrome)",
+            "request": "launch",
+            "type": "dart",
+            "deviceId": "chrome",
+            "evaluateGettersInDebugViews": false,
+            "evaluateToStringInDebugViews": false,
+            "args": [
+                "--web-port=5000"
+            ]
+        },
+        {
             "name": "box_dot_game",
             "request": "launch",
-            "type": "dart"
+            "type": "dart",
+            "evaluateGettersInDebugViews": false,
+            "evaluateToStringInDebugViews": false
         },
         {
             "name": "box_dot_game (profile mode)",

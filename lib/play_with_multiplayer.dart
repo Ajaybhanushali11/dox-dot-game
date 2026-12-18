@@ -10,11 +10,17 @@ import 'models/player.dart';
 import 'provider/player_provider.dart';
 import 'screens/shared_game_screen.dart';
 import 'screens/matching_screen.dart';
-import 'config/api_config.dart';
 import 'service/socket_service.dart';
+import 'theme/app_colors.dart';
+import 'widgets/arcade_background.dart';
 
 class PlayWithMultiplayer extends StatefulWidget {
-  const PlayWithMultiplayer({Key? key}) : super(key: key);
+  final int entryFee;
+
+  const PlayWithMultiplayer({
+    super.key,
+    this.entryFee = 100,
+  });
 
   @override
   State<PlayWithMultiplayer> createState() => _PlayWithMultiplayerState();
@@ -39,7 +45,11 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
   @override
   void initState() {
     super.initState();
-    _initializeMultiplayer();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _initializeMultiplayer();
+      }
+    });
   }
 
   @override
@@ -64,7 +74,9 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
       _playerProvider = Provider.of<PlayerProvider>(context, listen: false);
       _socketService = Provider.of<SocketService>(context, listen: false);
 
-      _playerProvider?.setOpponent(null);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _playerProvider?.setOpponent(null);
+      });
       final localPlayerId = _playerProvider?.currentPlayer?.id;
 
       if (localPlayerId == null) {
@@ -78,36 +90,41 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
       roomId =
           'room-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
 
-      // 1. Build socket with explicit transport and reconnection settings
-      socket = IO.io(
-        ApiConfig.socketUrl,
-        IO.OptionBuilder()
-            .setTransports(['websocket'])
-            .disableAutoConnect()
-            .enableReconnection()
-            .setReconnectionAttempts(10)
-            .setReconnectionDelay(1500)
-            .build(),
-      );
+      // Use the authoritative singleton socket from SocketService
+      if (_socketService?.socket == null ||
+          !(_socketService?.socket?.connected ?? false)) {
+        _socketService?.connectAndRegister(localPlayerId);
+      }
+      socket = _socketService?.socket;
 
-      // 2. Attach all listeners first so no events are dropped
-      _setupSocketListeners(localPlayerId);
-
-      // 3. Initiate connection explicitly
-      socket!.connect();
-
-      // 4. If already connected synchronously, emit join_match
-      if (socket!.connected) {
-        _safeSetState(() => connecting = false);
-        socket!.emit('join_match', {'userId': localPlayerId});
+      if (socket == null) {
+        _safeSetState(() {
+          connecting = false;
+          errorMessage = 'Failed to connect to game server. Please try again.';
+        });
+        return;
       }
 
-      // 5. One-shot fallback timer: only reconnects if the socket failed to connect initially
+      // 2. Attach matchmaking listeners
+      _setupSocketListeners(localPlayerId);
+
+      // 3. Emit join_match
+      if (socket!.connected) {
+        _safeSetState(() => connecting = false);
+        socket!.emit('join_match', {
+          'userId': localPlayerId,
+          'entryFee': widget.entryFee,
+        });
+      } else {
+        socket!.connect();
+      }
+
+      // 4. One-shot fallback timer: only retries if waiting in connecting state
       _retryTimer?.cancel();
       _retryTimer = Timer(const Duration(seconds: 5), () {
         if (_disposed || !mounted || gameStarted || waitingForPeer) return;
         if (socket != null && !socket!.connected) {
-          print('🔄 Retrying initial matchmaking connection...');
+          print('🔄 Retrying matchmaking connection...');
           socket!.connect();
         }
       });
@@ -120,12 +137,21 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
   }
 
   void _setupSocketListeners(String localPlayerId) {
+    socket?.off('waiting');
+    socket?.off('start_game');
+    socket?.off('error');
+    socket?.off('turn_update');
+    socket?.off('move_error');
+
     // 1. Connection success
     socket!.onConnect((_) {
       print("✅ Matchmaking socket connected");
       if (_disposed || !mounted) return;
       _safeSetState(() => connecting = false);
-      socket!.emit('join_match', {'userId': localPlayerId});
+      socket!.emit('join_match', {
+        'userId': localPlayerId,
+        'entryFee': widget.entryFee,
+      });
     });
 
     socket!.onReconnect((_) {
@@ -133,7 +159,10 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
       if (_disposed || !mounted) return;
       _safeSetState(() => connecting = false);
       if (!gameStarted) {
-        socket!.emit('join_match', {'userId': localPlayerId});
+        socket!.emit('join_match', {
+          'userId': localPlayerId,
+          'entryFee': widget.entryFee,
+        });
       }
     });
 
@@ -201,6 +230,7 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
           context: context,
           player1: _playerProvider?.currentPlayer,
           player2: opponentPlayer,
+          entryFee: widget.entryFee,
           opponentLineColor: Colors.red,
           initialTurn: youStart,
         );
@@ -225,7 +255,7 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
     // 6. Move errors.
     socket!.on('move_error', (data) {
       if (_disposed || !mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(content: Text(data['error'] ?? 'Invalid move')),
       );
     });
@@ -243,9 +273,8 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
     _retryTimer?.cancel();
     try {
       socket?.emit('leave_room', roomId);
-      socket?.disconnect();
     } catch (_) {}
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) Navigator.maybePop(context);
   }
 
   @override
@@ -254,15 +283,11 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
     _timer?.cancel();
     _retryTimer?.cancel();
     try {
-      socket?.off('connect');
       socket?.off('waiting');
       socket?.off('start_game');
       socket?.off('error');
       socket?.off('turn_update');
       socket?.off('move_error');
-      socket?.off('disconnect');
-      socket?.disconnect();
-      socket?.dispose();
     } catch (_) {}
     super.dispose();
   }
@@ -278,14 +303,7 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
     // ── Error screen ───────────────────────────────────────────────────────
     if (errorMessage != null) {
       return Scaffold(
-        body: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFF0D47A1), Color(0xFF0A1628)],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
-          ),
+        body: ArcadeBackground(
           child: SafeArea(
             child: Center(
               child: Column(
@@ -316,7 +334,7 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
                     icon: const Icon(Icons.arrow_back),
                     label: const Text('Go Back'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.redAccent,
+                      backgroundColor: AppColors.arcadeRed,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 32, vertical: 12),
@@ -346,11 +364,13 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
     if (you != null) {
       return MatchingScreen(
         roomId: roomId.isEmpty ? null : roomId,
+        socket: socket,
         you: you,
         opponent: opp,
-        entryFee: 100,
+        entryFee: widget.entryFee,
         isFriendMode: false,
         isConnecting: connecting,
+        manageNavigation: false,
         onCancel: cancelMatch,
         onTimeout: () {
           cancelMatch();
@@ -363,15 +383,17 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
 
     // ── Fallback (player data not yet loaded) ──────────────────────────────
     return Scaffold(
-      backgroundColor: const Color(0xFF0A1628),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const CircularProgressIndicator(color: Colors.blueAccent),
-            const SizedBox(height: 16),
-            Text('Loading…', style: GoogleFonts.outfit(color: Colors.white54)),
-          ],
+      body: ArcadeBackground(
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const CircularProgressIndicator(color: Colors.white),
+              const SizedBox(height: 16),
+              Text('Loading…',
+                  style: GoogleFonts.outfit(color: Colors.white70)),
+            ],
+          ),
         ),
       ),
     );

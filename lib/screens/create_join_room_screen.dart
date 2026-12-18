@@ -2,17 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../theme/app_colors.dart';
+
 class CreateJoinRoomScreen extends StatefulWidget {
   final ValueChanged<void>? onCreate;
-  final void Function(int entryFee)? onCreateWithFee;
+  final void Function(int entryFee, int boardSize)? onCreateWithFee;
   final ValueChanged<String> onJoin;
+  final VoidCallback? onInvite;
 
   const CreateJoinRoomScreen({
-    Key? key,
+    super.key,
     this.onCreate,
     this.onCreateWithFee,
     required this.onJoin,
-  }) : super(key: key);
+    this.onInvite,
+  });
 
   @override
   State<CreateJoinRoomScreen> createState() => _CreateJoinRoomScreenState();
@@ -21,8 +25,16 @@ class CreateJoinRoomScreen extends StatefulWidget {
 class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
   bool isCreate = true;
   int entryFee = 100;
+  int boardSize = 5;
   final TextEditingController joinCodeCtrl = TextEditingController();
-  final List<int> coinPresets = [50, 100, 200, 500, 1000];
+  static const List<int> feeSequence = [100, 200, 500, 1000, 2500, 5000, 10000];
+  int feeIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    entryFee = feeSequence[feeIndex];
+  }
 
   @override
   void dispose() {
@@ -32,7 +44,7 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
 
   void _handleCreate() {
     if (widget.onCreateWithFee != null) {
-      widget.onCreateWithFee!(entryFee);
+      widget.onCreateWithFee!(entryFee, boardSize);
     } else if (widget.onCreate != null) {
       widget.onCreate!(null);
     }
@@ -40,10 +52,10 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
 
   void _handleJoin() {
     final code = joinCodeCtrl.text.trim();
-    if (code.isEmpty) {
+    if (code.length != 6 || !RegExp(r'^\d{6}$').hasMatch(code)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text("Please enter a valid room code."),
+          content: Text("Enter the 6-digit room code."),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -61,10 +73,10 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
           width: 360,
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: const Color(0xFF0D2B6B).withValues(alpha: 0.75),
+            color: AppColors.arcadeCard,
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: const Color(0xFF4FC3F7).withValues(alpha: 0.35),
+              color: AppColors.arcadeCardBorder,
               width: 1.5,
             ),
             boxShadow: [
@@ -88,10 +100,10 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
               Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0A192F).withValues(alpha: 0.8),
+                  color: AppColors.arcadeCardSoft,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: Colors.blueAccent.withValues(alpha: 0.2),
+                    color: AppColors.arcadeCardBorder,
                   ),
                 ),
                 child: Row(
@@ -102,6 +114,37 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
                 ),
               ),
               const SizedBox(height: 24),
+
+              if (widget.onInvite != null) ...[
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: widget.onInvite,
+                    icon: const Icon(Icons.person_add_alt_1_rounded),
+                    label: Text(
+                      'INVITE FRIEND',
+                      style: GoogleFonts.outfit(
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.arcadeGreen,
+                      foregroundColor: Colors.white,
+                      elevation: 4,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: const BorderSide(
+                          color: Colors.white,
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+              ],
 
               // ── Tab Content ──────────────────────────────────────────
               AnimatedCrossFade(
@@ -130,7 +173,10 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
           decoration: BoxDecoration(
             gradient: selected
                 ? const LinearGradient(
-                    colors: [Color(0xFF1976D2), Color(0xFF1565C0)],
+                    colors: [
+                      AppColors.arcadeBlueTop,
+                      AppColors.arcadeBlueBottom,
+                    ],
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                   )
@@ -152,14 +198,18 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
               Icon(
                 icon,
                 size: 16,
-                color: selected ? Colors.white : Colors.white54,
+                color: selected
+                    ? Colors.white
+                    : AppColors.arcadeTextMuted,
               ),
               const SizedBox(width: 6),
               Text(
                 text,
                 style: GoogleFonts.outfit(
                   fontSize: 14,
-                  color: selected ? Colors.white : Colors.white54,
+                  color: selected
+                      ? Colors.white
+                      : AppColors.arcadeTextMuted,
                   fontWeight: selected ? FontWeight.bold : FontWeight.w600,
                 ),
               ),
@@ -184,7 +234,7 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
               style: GoogleFonts.outfit(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: const Color(0xFFFFD54F),
+                color: AppColors.arcadeText,
                 letterSpacing: 1.0,
               ),
             ),
@@ -192,25 +242,33 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
         ),
         const SizedBox(height: 18),
 
-        // Fee counter
+        // Fee counter stepper
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             IconButton(
-              icon: const Icon(Icons.remove_circle_outline,
-                  color: Color(0xFF4FC3F7), size: 36),
-              onPressed: () {
-                if (entryFee > 50) setState(() => entryFee -= 50);
-              },
+              icon: Icon(
+                Icons.remove_circle_outline,
+                color: feeIndex > 0 ? const Color(0xFF4FC3F7) : Colors.white24,
+                size: 38,
+              ),
+              onPressed: feeIndex > 0
+                  ? () {
+                      setState(() {
+                        feeIndex--;
+                        entryFee = feeSequence[feeIndex];
+                      });
+                    }
+                  : null,
             ),
             const SizedBox(width: 12),
             Container(
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 28),
               decoration: BoxDecoration(
-                color: const Color(0xFF0A192F).withValues(alpha: 0.8),
+                color: AppColors.arcadeCardSoft,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: const Color(0xFFFFD54F).withValues(alpha: 0.5),
+                  color: AppColors.arcadeYellow,
                   width: 1.5,
                 ),
               ),
@@ -218,14 +276,14 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(Icons.monetization_on,
-                      color: Color(0xFFFFD54F), size: 22),
-                  const SizedBox(width: 6),
+                      color: Color(0xFFFFD54F), size: 24),
+                  const SizedBox(width: 8),
                   Text(
                     "$entryFee",
                     style: GoogleFonts.robotoMono(
                       fontSize: 26,
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      color: AppColors.arcadeText,
                     ),
                   ),
                 ],
@@ -233,38 +291,53 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
             ),
             const SizedBox(width: 12),
             IconButton(
-              icon: const Icon(Icons.add_circle_outline,
-                  color: Color(0xFF4FC3F7), size: 36),
-              onPressed: () {
-                if (entryFee < 5000) setState(() => entryFee += 50);
-              },
+              icon: Icon(
+                Icons.add_circle_outline,
+                color: feeIndex < feeSequence.length - 1
+                    ? const Color(0xFF4FC3F7)
+                    : Colors.white24,
+                size: 38,
+              ),
+              onPressed: feeIndex < feeSequence.length - 1
+                  ? () {
+                      setState(() {
+                        feeIndex++;
+                        entryFee = feeSequence[feeIndex];
+                      });
+                    }
+                  : null,
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 24),
 
-        // Coin Presets Chips
-        Wrap(
-          spacing: 8,
-          children: coinPresets.map((preset) {
-            final isSelected = entryFee == preset;
-            return ChoiceChip(
-              label: Text("₹$preset",
-                  style: GoogleFonts.inter(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: isSelected ? Colors.white : Colors.white70)),
-              selected: isSelected,
-              selectedColor: const Color(0xFF1565C0),
-              backgroundColor: const Color(0xFF0A192F).withValues(alpha: 0.6),
-              side: BorderSide(
-                color: isSelected
-                    ? const Color(0xFF4FC3F7)
-                    : Colors.white.withValues(alpha: 0.15),
+        Text(
+          "BOARD SIZE",
+          style: GoogleFonts.outfit(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: AppColors.arcadeText,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [4, 5, 6].map((size) {
+            final selected = boardSize == size;
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: ChoiceChip(
+                label: Text('${size}×$size'),
+                selected: selected,
+                selectedColor: AppColors.arcadeBlueMid,
+                backgroundColor: AppColors.arcadeCardSoft,
+                labelStyle: TextStyle(
+                    color: selected
+                        ? Colors.white
+                        : AppColors.arcadeTextMuted,
+                    fontWeight: FontWeight.bold),
+                onSelected: (_) => setState(() => boardSize = size),
               ),
-              onSelected: (_) {
-                setState(() => entryFee = preset);
-              },
             );
           }).toList(),
         ),
@@ -276,12 +349,12 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
           height: 48,
           child: ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF1565C0),
+              backgroundColor: AppColors.arcadeGreen,
               foregroundColor: Colors.white,
               elevation: 4,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(color: Color(0xFF4FC3F7), width: 1),
+                side: const BorderSide(color: Colors.white, width: 2),
               ),
             ),
             onPressed: _handleCreate,
@@ -314,7 +387,7 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
               style: GoogleFonts.outfit(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: const Color(0xFFFFD54F),
+                color: AppColors.arcadeText,
                 letterSpacing: 1.0,
               ),
             ),
@@ -325,19 +398,23 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
         // Code Input Field
         Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF0A192F).withValues(alpha: 0.8),
+            color: AppColors.arcadeCardSoft,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: const Color(0xFF4FC3F7).withValues(alpha: 0.4),
+              color: AppColors.arcadeCardBorder,
               width: 1.5,
             ),
           ),
           child: TextField(
             controller: joinCodeCtrl,
             textAlign: TextAlign.center,
-            textCapitalization: TextCapitalization.characters,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(6),
+            ],
             style: GoogleFonts.robotoMono(
-              color: const Color(0xFFFFD54F),
+              color: AppColors.arcadeText,
               fontSize: 22,
               fontWeight: FontWeight.bold,
               letterSpacing: 2,
@@ -345,7 +422,7 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
             decoration: InputDecoration(
               hintText: "e.g. 123456",
               hintStyle: GoogleFonts.inter(
-                color: Colors.white30,
+                color: AppColors.arcadeTextMuted,
                 fontSize: 15,
                 letterSpacing: 0,
               ),
@@ -356,7 +433,7 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
               ),
               suffixIcon: IconButton(
                 icon: const Icon(Icons.paste_rounded,
-                    color: Color(0xFF4FC3F7), size: 20),
+                    color: AppColors.arcadeBlueMid, size: 20),
                 onPressed: () async {
                   final data = await Clipboard.getData('text/plain');
                   if (data != null && data.text != null) {
@@ -367,6 +444,7 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
                 },
               ),
             ),
+            onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _handleJoin(),
           ),
         ),
@@ -378,15 +456,15 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
           height: 48,
           child: ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2E7D32),
+              backgroundColor: AppColors.arcadeGreen,
               foregroundColor: Colors.white,
               elevation: 4,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(color: Color(0xFF81C784), width: 1),
+                side: const BorderSide(color: Colors.white, width: 2),
               ),
             ),
-            onPressed: _handleJoin,
+            onPressed: joinCodeCtrl.text.length == 6 ? _handleJoin : null,
             icon: const Icon(Icons.login_rounded, size: 20),
             label: Text(
               "Join Room",

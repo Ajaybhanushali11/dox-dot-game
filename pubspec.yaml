@@ -55,8 +55,9 @@ dependencies:
   flutter_spinkit: ^5.2.1
   # flutter_native_splash: ^2.4.5
   audioplayers: ^6.1.0
+  share_plus: ^10.0.0
   path_provider: ^2.1.4
-  flutter_native_splash: ^2.4.5
+  flutter_native_splash: ^2.4.4
   flutter_background_service: ^5.0.10
   intl: ^0.20.2
   flutter_dotenv: ^5.2.1

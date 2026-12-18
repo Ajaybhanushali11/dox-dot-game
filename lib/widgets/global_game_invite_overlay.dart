@@ -14,10 +14,10 @@ class GlobalGameInviteOverlay extends StatefulWidget {
   final GlobalKey<NavigatorState> navigatorKey;
 
   const GlobalGameInviteOverlay({
-    Key? key,
+    super.key,
     required this.child,
     required this.navigatorKey,
-  }) : super(key: key);
+  });
 
   @override
   State<GlobalGameInviteOverlay> createState() =>
@@ -175,7 +175,6 @@ class _GlobalGameInviteOverlayState extends State<GlobalGameInviteOverlay>
           isFriendMode: true,
           socket: socketService.socket,
           onInitAction: () {
-            print('🤝 Global overlay accept_game_invite for $roomCode');
             socketService.acceptGameInvite(
               roomCode: roomCode,
               userId: you.id,
@@ -242,15 +241,11 @@ class _GlobalGameInviteOverlayState extends State<GlobalGameInviteOverlay>
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF0D2B6B), Color(0xFF1565C0)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+                      color: const Color(0xFFFFFFFF),
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(
-                        color: const Color(0xFFFFD54F),
-                        width: 1.8,
+                        color: const Color(0xFFFFC928),
+                        width: 2.2,
                       ),
                       boxShadow: [
                         BoxShadow(
@@ -293,7 +288,7 @@ class _GlobalGameInviteOverlayState extends State<GlobalGameInviteOverlay>
                                                   ?.toString() ??
                                               'Buddy',
                                           style: GoogleFonts.outfit(
-                                            color: Colors.white,
+                                            color: const Color(0xFF102A43),
                                             fontWeight: FontWeight.bold,
                                             fontSize: 16,
                                           ),
@@ -305,14 +300,14 @@ class _GlobalGameInviteOverlayState extends State<GlobalGameInviteOverlay>
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 7, vertical: 2),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFFFD54F),
+                                          color: const Color(0xFFFFC928),
                                           borderRadius:
                                               BorderRadius.circular(8),
                                         ),
                                         child: Text(
                                           "₹${_currentInvite!['entryFee'] ?? 100}",
                                           style: GoogleFonts.inter(
-                                            color: const Color(0xFF0D47A1),
+                                            color: const Color(0xFF102A43),
                                             fontSize: 11,
                                             fontWeight: FontWeight.w800,
                                           ),
@@ -324,7 +319,7 @@ class _GlobalGameInviteOverlayState extends State<GlobalGameInviteOverlay>
                                   Text(
                                     "Challenged you to a game!",
                                     style: GoogleFonts.inter(
-                                      color: const Color(0xFFFFD54F),
+                                      color: const Color(0xFFFFC928),
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -338,16 +333,16 @@ class _GlobalGameInviteOverlayState extends State<GlobalGameInviteOverlay>
                                   horizontal: 9, vertical: 5),
                               margin: const EdgeInsets.only(right: 10),
                               decoration: BoxDecoration(
-                                color: Colors.black45,
+                                color: const Color(0xFFF5FAFF),
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
-                                  color: Colors.white24,
+                                  color: const Color(0xFFE2F2FF),
                                 ),
                               ),
                               child: Text(
                                 "${_secondsRemaining}s",
                                 style: GoogleFonts.robotoMono(
-                                  color: Colors.white,
+                                  color: const Color(0xFF102A43),
                                   fontWeight: FontWeight.bold,
                                   fontSize: 13,
                                 ),
@@ -360,7 +355,7 @@ class _GlobalGameInviteOverlayState extends State<GlobalGameInviteOverlay>
                                 width: 38,
                                 height: 38,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF2E7D32),
+                                  color: const Color(0xFF35CF72),
                                   shape: BoxShape.circle,
                                   boxShadow: [
                                     BoxShadow(
@@ -382,7 +377,7 @@ class _GlobalGameInviteOverlayState extends State<GlobalGameInviteOverlay>
                                 width: 38,
                                 height: 38,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFC62828),
+                                  color: const Color(0xFFFF5A55),
                                   shape: BoxShape.circle,
                                   boxShadow: [
                                     BoxShadow(
@@ -403,7 +398,7 @@ class _GlobalGameInviteOverlayState extends State<GlobalGameInviteOverlay>
                           borderRadius: BorderRadius.circular(4),
                           child: LinearProgressIndicator(
                             value: progress,
-                            backgroundColor: Colors.white24,
+                            backgroundColor: const Color(0xFFE2F2FF),
                             valueColor: AlwaysStoppedAnimation<Color>(
                               progress > 0.3
                                   ? const Color(0xFF4FC3F7)
