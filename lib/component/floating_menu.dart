@@ -1,8 +1,10 @@
 
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:provider/provider.dart';
 
 import '../audio/audio_manager.dart';
+import '../provider/cosmetics_provider.dart';
 import '../theme/app_colors.dart';
 import 'audio_helper.dart';
 
@@ -10,12 +12,14 @@ class FloatingMenu extends StatefulWidget {
   final VoidCallback onRestart;
   final VoidCallback onBack;
   final bool showPauseMenu;
+  final bool isMultiplayerMode;
 
   const FloatingMenu({
     super.key,
     required this.onRestart,
     required this.onBack,
     this.showPauseMenu = true,
+    this.isMultiplayerMode = false,
   });
 
   @override
@@ -27,7 +31,6 @@ class _FloatingMenuState extends State<FloatingMenu>
   late AnimationController _controller;
   bool isVolumeOn = true;
   bool isMusicOn = true;
-  bool _muteOpponent = false;
 
   @override
   void initState() {
@@ -56,18 +59,10 @@ class _FloatingMenuState extends State<FloatingMenu>
     });
   }
 
-/*  void toggleMusic() {
-    setState(() {
-      isMusicOn = !isMusicOn;
-      AudioManager.isMusicEnabled = isMusicOn;
-      isMusicOn
-          ? AudioManager.startBackgroundMusic()
-          : AudioManager.stopBackgroundMusic();
-    });
-  }*/
-
   @override
   Widget build(BuildContext context) {
+    final cosmetics = Provider.of<CosmeticsProvider>(context);
+
     return Stack(
       children: [
         if (widget.showPauseMenu)
@@ -80,7 +75,7 @@ class _FloatingMenuState extends State<FloatingMenu>
                 ScaleTransition(
                   scale: _controller,
                   alignment: Alignment.bottomRight,
-                  child: _buildPausePanel(),
+                  child: _buildPausePanel(cosmetics),
                 ),
                 FloatingActionButton(
                   onPressed: toggleMenu,
@@ -90,7 +85,9 @@ class _FloatingMenuState extends State<FloatingMenu>
                     animation: _controller,
                     builder: (context, child) {
                       return Icon(
-                        _controller.isCompleted ? Icons.close : Icons.menu,
+                        _controller.isCompleted
+                            ? Icons.close
+                            : Icons.settings_rounded,
                         color: Colors.white,
                       );
                     },
@@ -116,9 +113,11 @@ class _FloatingMenuState extends State<FloatingMenu>
     );
   }
 
-  Widget _buildPausePanel() {
+  Widget _buildPausePanel(CosmeticsProvider cosmetics) {
+    final bool voiceChatOn = !cosmetics.muteOpponent;
+
     return Container(
-      width: 260,
+      width: 264,
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       decoration: BoxDecoration(
@@ -140,63 +139,87 @@ class _FloatingMenuState extends State<FloatingMenu>
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 9),
             decoration: BoxDecoration(
-              color: AppColors.arcadeRed,
+              color: widget.isMultiplayerMode
+                  ? AppColors.arcadeBlueMid
+                  : AppColors.arcadeRed,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: Colors.white, width: 1.5),
             ),
-            child: const Text(
-              'PAUSED',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-              ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  widget.isMultiplayerMode
+                      ? Icons.settings_rounded
+                      : Icons.pause_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  widget.isMultiplayerMode ? 'SETTINGS' : 'PAUSED',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 14),
           _pauseAction(
             icon: Icons.play_arrow_rounded,
-            label: 'RESUME',
+            label: widget.isMultiplayerMode ? 'BACK TO GAME' : 'RESUME',
             color: AppColors.arcadeGreen,
             onTap: toggleMenu,
           ),
           const SizedBox(height: 10),
           _pauseToggle(
-            icon: Icons.volume_up_rounded,
-            label: 'Sound',
+            icon: isVolumeOn
+                ? Icons.volume_up_rounded
+                : Icons.volume_off_rounded,
+            label: 'Game Sound',
             value: isVolumeOn,
             onChanged: (_) => toggleVolume(),
           ),
           const SizedBox(height: 8),
           _pauseToggle(
-            icon: Icons.person_off_rounded,
-            label: 'Mute opponent',
-            value: _muteOpponent,
-            onChanged: (value) => setState(() => _muteOpponent = value),
+            icon: voiceChatOn
+                ? Icons.record_voice_over_rounded
+                : Icons.voice_over_off_rounded,
+            label: 'Voice / Chat Sound',
+            value: voiceChatOn,
+            onChanged: (value) => cosmetics.setMuteOpponent(!value),
           ),
           const SizedBox(height: 10),
           Row(
             children: [
-              Expanded(
-                child: _pauseAction(
-                  icon: FontAwesomeIcons.rotateRight,
-                  label: 'RESTART',
-                  color: AppColors.arcadeBlueMid,
-                  onTap: () {
-                    AudioHelper.playLineTapSound(true);
-                    widget.onRestart();
-                    toggleMenu();
-                  },
+              if (!widget.isMultiplayerMode) ...[
+                Expanded(
+                  child: _pauseAction(
+                    icon: FontAwesomeIcons.rotateRight,
+                    label: 'RESTART',
+                    color: AppColors.arcadeBlueMid,
+                    onTap: () {
+                      AudioHelper.playLineTapSound(true);
+                      widget.onRestart();
+                      toggleMenu();
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: _pauseAction(
                   icon: Icons.logout_rounded,
                   label: 'LEAVE',
                   color: AppColors.arcadeRed,
-                  onTap: widget.onBack,
+                  onTap: () {
+                    toggleMenu();
+                    widget.onBack();
+                  },
                 ),
               ),
             ],

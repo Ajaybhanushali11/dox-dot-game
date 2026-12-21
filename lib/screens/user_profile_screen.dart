@@ -348,9 +348,11 @@ class _UserProfileScreenState extends State<UserProfileScreen>
   }
 
   int _getXPTarget(int level) {
-    const double baseXP = 90.0;
-    const double growthRate = 1.043485;
-    return (baseXP * math.pow(growthRate, math.max(0, level - 1))).floor();
+    // Linear progression: every next level needs 10 more XP.
+    // Level 1: 90 XP, Level 2: 100 XP, Level 3: 110 XP, etc.
+    const int baseXP = 90;
+    const int xpIncreasePerLevel = 10;
+    return baseXP + (math.max(1, level) - 1) * xpIncreasePerLevel;
   }
 
   Widget _buildAvatarCard(player) {

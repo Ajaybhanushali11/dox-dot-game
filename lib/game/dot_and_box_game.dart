@@ -41,6 +41,8 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
   VoidCallback? onLocalBuddyRequestSent;
   VoidCallback? onOpponentDisconnected;
   VoidCallback? onOpponentReconnected;
+  VoidCallback? onLocalDisconnected;
+  VoidCallback? onLocalReconnected;
   VoidCallback? onRematchRequest;
   VoidCallback? onRematchDeclined;
   void Function(String error)? onChatError;
@@ -475,8 +477,25 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
     });
   }
 
+  dynamic Function(dynamic)? _onGameSocketConnect;
+  dynamic Function(dynamic)? _onGameSocketReconnect;
+  dynamic Function(dynamic)? _onGameSocketDisconnect;
+  dynamic Function(dynamic)? _onGameSocketConnectError;
+
   @override
   void onRemove() {
+    if (_onGameSocketConnect != null) {
+      socket?.off('connect', _onGameSocketConnect);
+    }
+    if (_onGameSocketReconnect != null) {
+      socket?.off('reconnect', _onGameSocketReconnect);
+    }
+    if (_onGameSocketDisconnect != null) {
+      socket?.off('disconnect', _onGameSocketDisconnect);
+    }
+    if (_onGameSocketConnectError != null) {
+      socket?.off('connect_error', _onGameSocketConnectError);
+    }
     socket?.off('receive_move');
     socket?.off('turn_update');
     socket?.off('move_error');
@@ -486,7 +505,6 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
     socket?.off('buddy_request_accepted');
     socket?.off('buddy_request_rejected');
     socket?.off('game_state_sync');
-    socket?.off('disconnect');
     socket?.off('opponent_disconnected');
     socket?.off('opponent_reconnected');
     socket?.off('player_forfeited');
@@ -522,6 +540,12 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
     }
   }
 
+  void resetTurnTimer() {
+    if (!isMultiplayerMode) {
+      turnEndsAt = DateTime.now().millisecondsSinceEpoch + 15000;
+    }
+  }
+
   void initializeGame() {
     isGameActive = true;
     _offlineMatchRecorded = false;
@@ -542,8 +566,16 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
     // ✅ CRITICAL FIX: Offline modes MUST start with Player 1's turn!
     if (!isMultiplayerMode) {
       isLocalPlayerTurn = initialTurn ?? true;
-      isAITurn = false;
-      turnMessage = "Player 1's Turn";
+      isAITurn = isComputerMode && !isLocalPlayerTurn;
+      turnMessage = isLocalPlayerTurn
+          ? "Player 1's Turn"
+          : (isComputerMode ? "Computer's Turn" : "Player 2's Turn");
+      resetTurnTimer();
+      if (isAITurn) {
+        Future.delayed(const Duration(milliseconds: 500), () {
+          _handleComputerTurn();
+        });
+      }
     } else {
       isLocalPlayerTurn = initialTurn ?? false; // Use the provided initial turn
       turnMessage =
@@ -554,6 +586,7 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
 
     overlays.clear(); //  Reset overlays
     overlays.add("scoreOverlay"); //  Score UI ko enable karo
+    uiUpdateNotifier.value++;
   }
 
   @override
@@ -911,6 +944,9 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
 
     if (!boxCompleted && isGameActive) {
       togglePlayerTurn(); // Switch to the AI's turn.
+    } else if (boxCompleted && isGameActive) {
+      resetTurnTimer();
+      uiUpdateNotifier.value++;
     }
 
     onUpdateUI();
@@ -935,6 +971,9 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
 
     if (!boxCompleted && isGameActive) {
       togglePlayerTurn(); // Switch to the other local player's turn.
+    } else if (boxCompleted && isGameActive) {
+      resetTurnTimer();
+      uiUpdateNotifier.value++;
     }
     onUpdateUI();
   }
@@ -1007,7 +1046,19 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
     print('📡 Setting up socket listeners');
     if (socket == null) return;
 
-    // Clean up previous listeners to prevent duplicate triggers
+    // Clean up previous game-specific listeners without wiping SocketService global hooks
+    if (_onGameSocketConnect != null) {
+      socket!.off('connect', _onGameSocketConnect);
+    }
+    if (_onGameSocketReconnect != null) {
+      socket!.off('reconnect', _onGameSocketReconnect);
+    }
+    if (_onGameSocketDisconnect != null) {
+      socket!.off('disconnect', _onGameSocketDisconnect);
+    }
+    if (_onGameSocketConnectError != null) {
+      socket!.off('connect_error', _onGameSocketConnectError);
+    }
     socket!.off('receive_move');
     socket!.off('turn_update');
     socket!.off('move_error');
@@ -1017,9 +1068,9 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
     socket!.off('buddy_request_accepted');
     socket!.off('buddy_request_rejected');
     socket!.off('game_state_sync');
-    socket!.off('disconnect');
     socket!.off('opponent_disconnected');
     socket!.off('opponent_reconnected');
+    socket!.off('room_status_update');
     socket!.off('player_forfeited');
     socket!.off('chat_error');
     socket!.off('rematch_request');
@@ -1027,8 +1078,44 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
     socket!.off('rematch_start');
     socket!.off('match_result');
 
+    _onGameSocketConnect = (_) {
+      onLocalReconnected?.call();
+      if (isMultiplayerMode && isGameActive && roomId != null && _localPlayerId != null) {
+        socket?.emit('register_user', _localPlayerId);
+        socket?.emit('rejoin_room', {
+          'roomId': roomId,
+          'playerId': _localPlayerId,
+        });
+      }
+    };
+    _onGameSocketReconnect = (_) {
+      onLocalReconnected?.call();
+      if (isMultiplayerMode && isGameActive && roomId != null && _localPlayerId != null) {
+        socket?.emit('register_user', _localPlayerId);
+        socket?.emit('rejoin_room', {
+          'roomId': roomId,
+          'playerId': _localPlayerId,
+        });
+      }
+    };
+    _onGameSocketDisconnect = (_) {
+      print('🔌 Socket disconnected in game! Attempting reconnection...');
+      onLocalDisconnected?.call();
+      reconnectSocket();
+    };
+    _onGameSocketConnectError = (_) {
+      onLocalDisconnected?.call();
+    };
+
+    socket!.on('connect', _onGameSocketConnect!);
+    socket!.on('reconnect', _onGameSocketReconnect!);
+    socket!.on('disconnect', _onGameSocketDisconnect!);
+    socket!.on('connect_error', _onGameSocketConnectError!);
+
     socket!.on('player_forfeited', (data) {
       print('🏳️ player_forfeited event received! data: $data');
+      onOpponentReconnected?.call();
+      if (!isGameActive) return;
       final String winnerPlayerId = data['winnerPlayerId']?.toString() ?? '';
 
       final bool isLocalWinner = _localPlayerId == winnerPlayerId;
@@ -1040,9 +1127,17 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
       final prize = (data['prizeCoins'] as num?)?.toInt();
       if (prize != null) {
         _serverPrizeCoins = prize;
-        uiUpdateNotifier.value++;
-        onUpdateUI();
       }
+      final String? winnerId = data['winnerId']?.toString();
+      if (isGameActive && winnerId != null && winnerId.isNotEmpty) {
+        onOpponentReconnected?.call();
+        if (winnerId != 'draw') {
+          triggerForfeitGameOver(isLocalWinner: winnerId == _localPlayerId);
+          return;
+        }
+      }
+      uiUpdateNotifier.value++;
+      onUpdateUI();
     });
 
     socket!.on('chat_error', (data) {
@@ -1065,11 +1160,6 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
       turnMessage = isLocalPlayerTurn ? 'Your Turn' : "Opponent's Turn";
       uiUpdateNotifier.value++;
       onUpdateUI();
-    });
-
-    socket!.on('disconnect', (_) {
-      print('🔌 Socket disconnected in game! Attempting reconnection...');
-      reconnectSocket();
     });
 
     socket!.on('opponent_disconnected', (data) {
@@ -1233,6 +1323,16 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
       playerScoreNotifier.value = scorePlayer;
       computerScoreNotifier.value = scoreComputer;
 
+      final serverTimeouts = data['timeoutCounts'];
+      if (serverTimeouts is Map) {
+        if (_localPlayerId != null && serverTimeouts[_localPlayerId] != null) {
+          player1Timeouts = (serverTimeouts[_localPlayerId] as num).toInt();
+        }
+        if (_opponentId != null && serverTimeouts[_opponentId] != null) {
+          player2Timeouts = (serverTimeouts[_opponentId] as num).toInt();
+        }
+      }
+
       if (serverCurrentPlayer != null) {
         isLocalPlayerTurn = (serverCurrentPlayer == _localPlayerId);
         turnMessage = isLocalPlayerTurn
@@ -1240,10 +1340,41 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
             : "Opponent's Turn - Please wait...";
       }
 
-      if (onOpponentReconnected != null) {
-        onOpponentReconnected!();
+      onLocalReconnected?.call();
+      if (data['opponentOnline'] == false) {
+        onOpponentDisconnected?.call();
+      } else {
+        onOpponentReconnected?.call();
       }
 
+      uiUpdateNotifier.value++;
+      onUpdateUI();
+    });
+
+    socket!.on('room_status_update', (data) {
+      if (!isGameActive || data is! Map) return;
+      final bool oppOnline = data['opponentOnline'] == true;
+      if (data['currentPlayer'] != null) {
+        isLocalPlayerTurn = (data['currentPlayer'] == _localPlayerId);
+        turnMessage = isLocalPlayerTurn
+            ? "Your Turn"
+            : "Opponent's Turn - Please wait...";
+      }
+      if (data['turnEndsAt'] != null) {
+        turnEndsAt = (data['turnEndsAt'] as num).toInt();
+      }
+      final serverTimeouts = data['timeoutCounts'];
+      if (serverTimeouts is Map) {
+        if (_localPlayerId != null && serverTimeouts[_localPlayerId] != null) {
+          player1Timeouts = (serverTimeouts[_localPlayerId] as num).toInt();
+        }
+        if (_opponentId != null && serverTimeouts[_opponentId] != null) {
+          player2Timeouts = (serverTimeouts[_opponentId] as num).toInt();
+        }
+      }
+      if (oppOnline) {
+        onOpponentReconnected?.call();
+      }
       uiUpdateNotifier.value++;
       onUpdateUI();
     });
@@ -1263,20 +1394,28 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
 
       final String timedOutPlayerId = data['timedOutPlayerId'] as String;
       final String nextPlayerId = data['nextPlayerId'] as String;
+      final int? serverTimeoutCount = (data['timeoutCount'] as num?)?.toInt();
+      if (data['turnEndsAt'] != null) {
+        turnEndsAt = (data['turnEndsAt'] as num).toInt();
+      } else {
+        turnEndsAt = DateTime.now().millisecondsSinceEpoch + 15000;
+      }
 
       final bool isPlayer1 = timedOutPlayerId == _localPlayerId;
 
       if (isPlayer1) {
-        player1Timeouts++;
+        player1Timeouts = serverTimeoutCount ?? (player1Timeouts + 1);
         if (player1Timeouts >= maxTimeouts) {
+          onOpponentReconnected?.call();
           p1WonByTimeout = false;
           final oppName = player2?.username ?? 'Opponent';
           triggerTimeoutGameOver(winnerLabel: "🎉 $oppName Wins!");
           return;
         }
       } else {
-        player2Timeouts++;
+        player2Timeouts = serverTimeoutCount ?? (player2Timeouts + 1);
         if (player2Timeouts >= maxTimeouts) {
+          onOpponentReconnected?.call();
           p1WonByTimeout = true;
           final localName = player1?.username ?? 'You';
           triggerTimeoutGameOver(winnerLabel: "🎉 $localName Wins!");
@@ -1434,26 +1573,54 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
     return boxPlayerTag.isNotEmpty ? boxPlayerTag[0].toUpperCase() : '';
   }
 
+  void checkOpponentStatus() {
+    if (!isMultiplayerMode || !isGameActive || socket == null || roomId == null) {
+      return;
+    }
+    if (!socket!.connected) {
+      onLocalDisconnected?.call();
+      reconnectSocket();
+      return;
+    }
+    socket!.emit('check_opponent_status', {
+      'roomId': roomId,
+      'playerId': _localPlayerId,
+    });
+  }
+
   void reconnectSocket() {
+    if (socket == null || !isGameActive) return;
+    if (socket!.connected) {
+      onLocalReconnected?.call();
+      socket!.emit('register_user', _localPlayerId);
+      socket!.emit(
+          'rejoin_room', {'roomId': roomId, 'playerId': _localPlayerId});
+      return;
+    }
     int retries = 0;
-    const maxRetries = 5;
+    const maxRetries = 8;
     const retryDelay = Duration(seconds: 2);
     Future.doWhile(() async {
-      if (retries >= maxRetries) return false;
-      await Future.delayed(retryDelay);
+      if (!isGameActive || retries >= maxRetries) return false;
       try {
-        if (!socket!.connected) await socket!.connect();
+        if (socket != null && !socket!.connected) {
+          socket!.connect();
+        }
+      } catch (err) {
+        print('🔄 Retry $retries/$maxRetries failed: $err');
+      }
+      await Future.delayed(retryDelay);
+      if (!isGameActive) return false;
+      if (socket != null && socket!.connected) {
+        onLocalReconnected?.call();
+        socket!.emit('register_user', _localPlayerId);
         socket!.emit(
             'rejoin_room', {'roomId': roomId, 'playerId': _localPlayerId});
-        print(' Reconnected');
-
+        print('🔄 Reconnected and rejoined room $roomId');
         return false;
-      } catch (err) {
-        retries++;
-
-        print('🔄 Retry $retries/$maxRetries failed: $err');
-        return true;
       }
+      retries++;
+      return retries < maxRetries;
     });
   }
 
@@ -1533,16 +1700,18 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
         isLocalPlayerTurn = true;
         isAITurn = false; // AI ab nhi khelega
         turnMessage = "Player 1's Turn";
-        //  AudioManager
-//      .resumeBackgroundMusic(); // Player ke turn pe music resume karo
+        resetTurnTimer();
+        uiUpdateNotifier.value++;
         onUpdateUI();
       } else {
         // player ak turn tha ab ai ka turn
         isLocalPlayerTurn = false;
         isAITurn = true; // ai ko active kiya
         turnMessage = "Computer's Turn";
+        resetTurnTimer();
+        uiUpdateNotifier.value++;
         onUpdateUI();
-        Future.delayed(Duration(milliseconds: 500), () {
+        Future.delayed(const Duration(milliseconds: 500), () {
           _handleComputerTurn();
         });
       }
@@ -1550,21 +1719,6 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
       _handlePassAndPlayTurn();
     }
   }
-  /* void togglePlayerTurn() {
-
-    if (isComputerMode) {
-
-      _handleComputerTurn();
-
-    } else {
-
-      _handlePassAndPlayTurn();
-
-    }
-
-  }
-
-*/
 
 // **Pass-and-Play Mode (Same Device)**
 
@@ -1575,15 +1729,19 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
     if (didCompleteBox) {
       print(
           " Box completed! ${isLocalPlayerTurn ? 'Player 1' : 'Player 2'} plays again.");
+      resetTurnTimer();
+      uiUpdateNotifier.value++;
       onUpdateUI();
       return;
     }
     isLocalPlayerTurn = !isLocalPlayerTurn;
 
     turnMessage = isLocalPlayerTurn ? "Player 1's Turn" : "Player 2's Turn";
+    resetTurnTimer();
 
     print(" Turn Switched: ${isLocalPlayerTurn ? 'Player 1' : 'Player 2'}");
 
+    uiUpdateNotifier.value++;
     onUpdateUI();
   }
 

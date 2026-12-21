@@ -39,6 +39,7 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
 
   /// Guard flag: prevents setState after dispose.
   bool _disposed = false;
+  bool _cancelled = false;
   PlayerProvider? _playerProvider;
   SocketService? _socketService;
 
@@ -143,10 +144,10 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
     socket?.off('turn_update');
     socket?.off('move_error');
 
-    // 1. Connection success
+    // 1. Connection success (matchmaking only — ignore once game has started)
     socket!.onConnect((_) {
       print("✅ Matchmaking socket connected");
-      if (_disposed || !mounted) return;
+      if (_disposed || _cancelled || gameStarted || !mounted) return;
       _safeSetState(() => connecting = false);
       socket!.emit('join_match', {
         'userId': localPlayerId,
@@ -156,14 +157,12 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
 
     socket!.onReconnect((_) {
       print("🔄 Matchmaking socket reconnected");
-      if (_disposed || !mounted) return;
+      if (_disposed || _cancelled || gameStarted || !mounted) return;
       _safeSetState(() => connecting = false);
-      if (!gameStarted) {
-        socket!.emit('join_match', {
-          'userId': localPlayerId,
-          'entryFee': widget.entryFee,
-        });
-      }
+      socket!.emit('join_match', {
+        'userId': localPlayerId,
+        'entryFee': widget.entryFee,
+      });
     });
 
     socket!.onConnectError((err) {
@@ -173,10 +172,8 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
     socket!.onError((err) => print("❌ Socket error: $err"));
     socket!.onDisconnect((_) {
       print("🔌 Matchmaking socket disconnected");
-      if (_disposed || !mounted) return;
-      if (!gameStarted) {
-        _safeSetState(() => connecting = true);
-      }
+      if (_disposed || gameStarted || !mounted) return;
+      _safeSetState(() => connecting = true);
     });
 
     // 2. Server placed us in the waiting queue
@@ -195,7 +192,12 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
       print('🎮 Game starting!');
       _timer?.cancel();
       _retryTimer?.cancel();
-      if (_disposed || !mounted) return;
+      if (_disposed || _cancelled || !mounted) {
+        if (data is Map && data['roomId'] != null) {
+          socket?.emit('leave_room', data['roomId'].toString());
+        }
+        return;
+      }
 
       final matchedRoom = data['roomId'] as String;
       final opponentData = data['opponent'] as Map<String, dynamic>;
@@ -213,7 +215,10 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
 
       // Brief visual delay so the connection ring animates to completion.
       await Future.delayed(const Duration(milliseconds: 1500));
-      if (_disposed || !mounted) return;
+      if (_disposed || _cancelled || !mounted) {
+        socket?.emit('leave_room', matchedRoom);
+        return;
+      }
 
       _safeSetState(() {
         waitingForPeer = false;
@@ -237,10 +242,10 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
       });
     });
 
-    // 4. Socket-level error.
+    // 4. Socket-level error (only replace screen before game starts).
     socket!.on('error', (error) {
       print('❌ Socket error: $error');
-      if (_disposed || !mounted) return;
+      if (_disposed || gameStarted || !mounted) return;
       _safeSetState(() {
         connecting = false;
         errorMessage = error.toString();
@@ -263,18 +268,39 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
     // 7. Disconnection while waiting.
     socket!.onDisconnect((_) {
       print('🔌 Disconnected');
-      if (_disposed || !mounted) return;
+      if (_disposed || gameStarted || !mounted) return;
       _safeSetState(() => connecting = false);
     });
   }
 
   void cancelMatch() {
+    _cancelled = true;
     _timer?.cancel();
     _retryTimer?.cancel();
+    final localPlayerId = _playerProvider?.currentPlayer?.id;
     try {
-      socket?.emit('leave_room', roomId);
+      socket?.emit('cancel_match', {'userId': localPlayerId});
+      if (roomId.isNotEmpty) {
+        socket?.emit('leave_room', roomId);
+      }
     } catch (_) {}
     if (mounted) Navigator.maybePop(context);
+  }
+
+  void _retryMatch() {
+    _cancelled = false;
+    final localPlayerId = _playerProvider?.currentPlayer?.id;
+    if (localPlayerId == null) return;
+    if (socket != null) {
+      if (!socket!.connected) {
+        socket!.connect();
+      } else {
+        socket!.emit('join_match', {
+          'userId': localPlayerId,
+          'entryFee': widget.entryFee,
+        });
+      }
+    }
   }
 
   @override
@@ -282,6 +308,12 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
     _disposed = true;
     _timer?.cancel();
     _retryTimer?.cancel();
+    if (!gameStarted && !_cancelled) {
+      final localPlayerId = _playerProvider?.currentPlayer?.id;
+      try {
+        socket?.emit('cancel_match', {'userId': localPlayerId});
+      } catch (_) {}
+    }
     try {
       socket?.off('waiting');
       socket?.off('start_game');
@@ -371,13 +403,9 @@ class _PlayWithMultiplayerState extends State<PlayWithMultiplayer> {
         isFriendMode: false,
         isConnecting: connecting,
         manageNavigation: false,
+        onRetry: _retryMatch,
         onCancel: cancelMatch,
-        onTimeout: () {
-          cancelMatch();
-          if (mounted) {
-            Navigator.of(context).popUntil((route) => route.isFirst);
-          }
-        },
+        onTimeout: () {},
       );
     }
 

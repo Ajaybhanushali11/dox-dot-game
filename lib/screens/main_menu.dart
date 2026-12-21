@@ -128,8 +128,13 @@ class _MainMenuState extends State<MainMenu> {
     final List<Widget> _pages = <Widget>[
       // 0: Home (Main Menu)
       _buildHomeContent(player, screenSize),
-      // 1: Friends / Play With Friends
-      const PlayWithFriend(isEmbedded: true),
+      // 1: Friends
+      const ArcadeBackground(
+        child: FriendsScreen(
+          showHeader: true,
+          showBackButton: false,
+        ),
+      ),
       // 2: Equipment
       const ArcadeEquipmentScreen(),
       // 3: Daily rewards / missions

@@ -49,10 +49,21 @@ class _PlayWithFriendState extends State<PlayWithFriend>
     final socketService = Provider.of<SocketService>(context, listen: false);
     final you = playerProvider.currentPlayer;
 
-    if (you == null) {
+    if (you == null || you.id == 'guest' || you.id == 'local_player') {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text("Please login to create a room."),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    if (!socketService.isConnected) {
+      socketService.connectAndRegister(you.id);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Internet / server connection required for Play with Friends."),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -101,10 +112,21 @@ class _PlayWithFriendState extends State<PlayWithFriend>
     final socketService = Provider.of<SocketService>(context, listen: false);
     final you = playerProvider.currentPlayer;
 
-    if (you == null) {
+    if (you == null || you.id == 'guest' || you.id == 'local_player') {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text("Please login to join a room."),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    if (!socketService.isConnected) {
+      socketService.connectAndRegister(you.id);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Internet / server connection required to join a room."),
           backgroundColor: Colors.redAccent,
         ),
       );

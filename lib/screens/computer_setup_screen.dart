@@ -312,6 +312,7 @@ class _ComputerSetupScreenState extends State<ComputerSetupScreen> {
               builder: (_) => ComputerScreen(
                 isComputerMode: true,
                 gridSize: _gridSize,
+                initialTurn: _playerStarts,
               ),
             ),
           );

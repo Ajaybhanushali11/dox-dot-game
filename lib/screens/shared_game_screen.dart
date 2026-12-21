@@ -11,6 +11,7 @@ import '../component/floating_menu.dart';
 import '../component/gradient_background.dart';
 import '../component/restart_overlay.dart';
 import '../game/dot_and_box_game.dart';
+import '../provider/cosmetics_provider.dart';
 import '../provider/friends_provider.dart';
 import '../provider/player_provider.dart';
 import '../service/auth/auth_service.dart';
@@ -55,9 +56,11 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
   String _bannerSenderAvatar = '';
 
   bool isOpponentOffline = false;
+  bool isLocalOffline = false;
   bool _hasUnreadMessages = false;
   bool _showStartAnimation = true;
   Timer? _startAnimationTimer;
+  Timer? _opponentRefreshTimer;
 
   final Set<String> _receivedMessageIds = {};
 
@@ -136,7 +139,9 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
       }
 
       final bool isOpponentMessage = playerId != game.localPlayerId;
-      if (isOpponentMessage && !_showChatOverlay) {
+      final bool isMuted = isOpponentMessage &&
+          Provider.of<CosmeticsProvider>(context, listen: false).muteOpponent;
+      if (isOpponentMessage && !isMuted && !_showChatOverlay) {
         setState(() {
           _hasUnreadMessages = true;
         });
@@ -192,15 +197,33 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
       setState(() {
         isOpponentOffline = true;
       });
-      showGlassToast(
-          context, '🔌 Opponent disconnected! Waiting for reconnect...');
+      _startOpponentRefreshPolling();
     };
 
     game.onOpponentReconnected = () {
       if (!mounted) return;
+      _stopOpponentRefreshPolling();
       setState(() {
         isOpponentOffline = false;
       });
+    };
+
+    game.onLocalDisconnected = () {
+      if (!mounted) return;
+      setState(() {
+        isLocalOffline = true;
+      });
+      _startOpponentRefreshPolling();
+    };
+
+    game.onLocalReconnected = () {
+      if (!mounted) return;
+      setState(() {
+        isLocalOffline = false;
+      });
+      if (!isOpponentOffline) {
+        _stopOpponentRefreshPolling();
+      }
     };
 
     game.onRematchRequest = () {
@@ -251,6 +274,9 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
   void initState() {
     super.initState();
     game = widget.game;
+    if (game.isMultiplayerMode && !(game.socket?.connected ?? false)) {
+      isLocalOffline = true;
+    }
     _setupGameCallbacks();
     _startAnimationTimer = Timer(const Duration(seconds: 1), () {
       if (mounted) {
@@ -302,6 +328,29 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
     _playerProvider = Provider.of<PlayerProvider>(context, listen: false);
   }
 
+  void _startOpponentRefreshPolling() {
+    if (_opponentRefreshTimer != null && _opponentRefreshTimer!.isActive) {
+      return;
+    }
+    _opponentRefreshTimer =
+        Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted || !game.isGameActive || !game.isMultiplayerMode) {
+        _stopOpponentRefreshPolling();
+        return;
+      }
+      if (!isOpponentOffline && !isLocalOffline) {
+        _stopOpponentRefreshPolling();
+        return;
+      }
+      game.checkOpponentStatus();
+    });
+  }
+
+  void _stopOpponentRefreshPolling() {
+    _opponentRefreshTimer?.cancel();
+    _opponentRefreshTimer = null;
+  }
+
   @override
   void dispose() {
     game.onShowToast = null;
@@ -310,7 +359,12 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
     game.onBuddyRequestReceived = null;
     game.onBuddyRequestAccepted = null;
     game.onBuddyRequestRejected = null;
+    game.onOpponentDisconnected = null;
+    game.onOpponentReconnected = null;
+    game.onLocalDisconnected = null;
+    game.onLocalReconnected = null;
     _startAnimationTimer?.cancel();
+    _stopOpponentRefreshPolling();
     final provider = _playerProvider;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       try {
@@ -419,7 +473,7 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
         game.overlays.isActive('restartOverlay') ||
         game.winnerText.isNotEmpty;
 
-    if (game.isMultiplayerMode && !isGameFinished) {
+    if (!isGameFinished) {
       _showQuitConfirmationDialog();
     } else {
       Navigator.pop(context);
@@ -427,6 +481,7 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
   }
 
   void _showQuitConfirmationDialog() {
+    final bool isOnline = game.isMultiplayerMode;
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -437,14 +492,14 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
             borderRadius: BorderRadius.circular(18),
             side: const BorderSide(color: Color(0xFF4FC3F7), width: 1.5),
           ),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.warning_amber_rounded,
+              const Icon(Icons.warning_amber_rounded,
                   color: Color(0xFFFFD54F), size: 28),
-              SizedBox(width: 10),
+              const SizedBox(width: 10),
               Text(
-                'QUIT GAME?',
-                style: TextStyle(
+                isOnline ? 'QUIT GAME?' : 'EXIT MATCH?',
+                style: const TextStyle(
                   color: AppColors.arcadeText,
                   fontWeight: FontWeight.bold,
                   fontSize: 18,
@@ -453,10 +508,12 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
               ),
             ],
           ),
-          content: const Text(
-            'Your opponent will win if you quit the match!',
-            style:
-                TextStyle(color: AppColors.arcadeTextMuted, fontSize: 14),
+          content: Text(
+            isOnline
+                ? 'Your opponent will win if you quit the match!'
+                : 'Are you sure you want to exit the current match?',
+            style: const TextStyle(
+                color: AppColors.arcadeTextMuted, fontSize: 14),
           ),
           actions: [
             TextButton(
@@ -478,11 +535,17 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
               ),
               onPressed: () {
                 Navigator.pop(ctx);
-                game.forfeitGame();
+                if (isOnline) {
+                  game.forfeitGame();
+                } else {
+                  game.isGameActive = false;
+                  game.isAITurn = false;
+                  Navigator.pop(context);
+                }
               },
-              child: const Text(
-                'Yes, Quit',
-                style: TextStyle(
+              child: Text(
+                isOnline ? 'Yes, Quit' : 'Yes, Exit',
+                style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.bold,
                 ),
@@ -500,7 +563,14 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
   Widget build(BuildContext context) {
     final safeTop = MediaQuery.of(context).padding.top;
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          goBack();
+        }
+      },
+      child: Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Stack(
         children: [
@@ -595,7 +665,8 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
                     FloatingMenu(
                       onRestart: restartGame,
                       onBack: goBack,
-                      showPauseMenu: !game.isMultiplayerMode,
+                      showPauseMenu: true,
+                      isMultiplayerMode: game.isMultiplayerMode,
                     ),
 
                   // ── Direct Chat Button (Single tap, disappears after game over)
@@ -675,45 +746,115 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
             },
           ),
 
-          // ── Opponent Disconnected Blur Overlay (Active Match Only) ───────
-          if (isOpponentOffline &&
+          // ── Non-blocking Bottom Waiting / Connection Banner (board stays playable!) ──
+          if ((isLocalOffline || isOpponentOffline) &&
               game.isMultiplayerMode &&
               game.isGameActive &&
               !game.overlays.isActive('restartOverlay') &&
               game.winnerText.isEmpty)
-            Positioned.fill(
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 84,
               child: Container(
-                color: Colors.black.withValues(alpha: 0.6),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const CircularProgressIndicator(
-                          color: Colors.orangeAccent,
-                          strokeWidth: 4,
-                        ),
-                        const SizedBox(height: 24),
-                        const Text(
-                          "Opponent Disconnected",
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          "Waiting for them to reconnect...",
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
-                    ),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.navyCard.withValues(alpha: 0.94),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: isLocalOffline
+                        ? Colors.redAccent
+                        : Colors.orangeAccent,
+                    width: 1.5,
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.45),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    isLocalOffline
+                        ? const Icon(
+                            Icons.wifi_off_rounded,
+                            color: Colors.redAccent,
+                            size: 24,
+                          )
+                        : const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              color: Colors.orangeAccent,
+                              strokeWidth: 2.5,
+                            ),
+                          ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            isLocalOffline
+                                ? "Check Your Connection"
+                                : "Waiting for Opponent Player...",
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            isLocalOffline
+                                ? "Internet dropped. Reconnecting every 4s..."
+                                : "Opponent disconnected • You can still play your turn!",
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (isLocalOffline)
+                      TextButton(
+                        onPressed: () => game.reconnectSocket(),
+                        style: TextButton.styleFrom(
+                          backgroundColor: AppColors.arcadeGreen,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        child: const Text(
+                          "RETRY",
+                          style: TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.w800),
+                        ),
+                      )
+                    else
+                      IconButton(
+                        tooltip: 'Refresh status',
+                        onPressed: () => game.checkOpponentStatus(),
+                        icon: const Icon(
+                          Icons.refresh_rounded,
+                          color: Colors.orangeAccent,
+                          size: 20,
+                        ),
+                        constraints: const BoxConstraints(),
+                        padding: const EdgeInsets.all(4),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -733,6 +874,7 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
               ),
             ),
         ],
+      ),
       ),
     );
   }

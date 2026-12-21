@@ -557,15 +557,16 @@ class _ArcadeSettingsScreenState extends State<ArcadeSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ArcadeBackground(
-      child: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: ArcadeBackground(
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
             Row(
               children: [
-                InkWell(
-                  borderRadius: BorderRadius.circular(24),
+                GestureDetector(
                   onTap: () => Navigator.pop(context),
                   child: Container(
                     width: 48,
@@ -634,7 +635,8 @@ class _ArcadeSettingsScreenState extends State<ArcadeSettingsScreen> {
                 ),
               );
             }),
-          ],
+            ],
+          ),
         ),
       ),
     );

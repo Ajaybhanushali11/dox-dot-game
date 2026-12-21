@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 
 import '../play_with_multiplayer.dart';
+import '../provider/player_provider.dart';
+import '../service/socket_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/arcade_background.dart';
 
@@ -259,6 +262,30 @@ class _OnlineArenaScreenState extends State<OnlineArenaScreen> {
   }
 
   void _joinArena(int entryFee) {
+    final socketService = Provider.of<SocketService>(context, listen: false);
+    final player = Provider.of<PlayerProvider>(context, listen: false).currentPlayer;
+
+    if (player == null || player.id.isEmpty || player.id == 'guest' || player.id == 'local_player') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Online login is required to play Online Arena.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    if (!socketService.isConnected) {
+      socketService.connectAndRegister(player.id);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Connecting to server... Check your internet connection.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
     Navigator.push(
       context,
       MaterialPageRoute(

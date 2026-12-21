@@ -15,11 +15,13 @@ import '../theme/app_colors.dart';
 
 class FriendsScreen extends StatefulWidget {
   final bool showHeader;
+  final bool showBackButton;
   final bool inviteMode;
 
   const FriendsScreen({
     super.key,
     this.showHeader = true,
+    this.showBackButton = true,
     this.inviteMode = false,
   });
 
@@ -49,9 +51,20 @@ class _FriendsScreenState extends State<FriendsScreen>
     final socketService = Provider.of<SocketService>(context, listen: false);
     final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
     final you = playerProvider.currentPlayer;
-    if (you == null) {
+    if (you == null || you.id == 'guest' || you.id == 'local_player') {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please login to invite friends.')),
+      );
+      return;
+    }
+
+    if (!socketService.isConnected) {
+      socketService.connectAndRegister(you.id);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Internet / server connection required to invite friends.'),
+          backgroundColor: Colors.redAccent,
+        ),
       );
       return;
     }
@@ -103,21 +116,26 @@ class _FriendsScreenState extends State<FriendsScreen>
               entryFee: 100,
             );
           },
+          onRetry: () {
+            socketService.sendGameInvite(
+              fromUserId: you.id,
+              fromUsername: you.username,
+              fromAvatar: you.profileImage,
+              toUserId: friend.id,
+              roomCode: roomCode,
+              entryFee: 100,
+            );
+          },
           onCancel: () {
             socketService.cancelGameInvite(
                 roomCode: roomCode, toUserId: friend.id);
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('They are not playing this time.'),
-                duration: Duration(seconds: 2),
-                backgroundColor: Colors.orange,
-              ),
-            );
-            Navigator.pop(context);
+            socketService.socket?.emit('leave_room', roomCode);
+            if (mounted) Navigator.pop(context);
           },
           onTimeout: () {
             socketService.cancelGameInvite(
                 roomCode: roomCode, toUserId: friend.id);
+            socketService.socket?.emit('leave_room', roomCode);
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text('They are not playing this time.'),
@@ -238,24 +256,26 @@ class _FriendsScreenState extends State<FriendsScreen>
       ),
       child: Row(
         children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(24),
-            onTap: () => Navigator.pop(context),
-            child: Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: AppColors.arcadeCard,
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2),
-              ),
-              child: const Icon(
-                Icons.arrow_back_rounded,
-                color: AppColors.arcadeText,
+          if (widget.showBackButton) ...[
+            InkWell(
+              borderRadius: BorderRadius.circular(24),
+              onTap: () => Navigator.pop(context),
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppColors.arcadeCard,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: const Icon(
+                  Icons.arrow_back_rounded,
+                  color: AppColors.arcadeText,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 12),
+            const SizedBox(width: 12),
+          ],
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
@@ -754,22 +774,7 @@ class _FriendTile extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _iconBtn(
-                  icon: Icons.chat_bubble_rounded,
-                  color: const Color(0xFF1565C0),
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content: Text('Direct message – coming soon!')),
-                    );
-                  },
-                ),
-                const SizedBox(width: 6),
-                _iconBtn(
-                  icon: Icons.sports_esports_rounded,
-                  color: isOnline
-                      ? AppColors.arcadeGreen
-                      : AppColors.arcadeTextMuted,
+                GestureDetector(
                   onTap: isOnline
                       ? onInvite
                       : () {
@@ -783,6 +788,45 @@ class _FriendTile extends StatelessWidget {
                             ),
                           );
                         },
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: isOnline
+                          ? AppColors.arcadeGreen
+                          : AppColors.arcadeTextMuted.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: isOnline
+                          ? [
+                              BoxShadow(
+                                color: AppColors.arcadeGreen
+                                    .withValues(alpha: 0.35),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.sports_esports_rounded,
+                          color: Colors.white,
+                          size: 15,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'INVITE',
+                          style: GoogleFonts.outfit(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 6),
                 _iconBtn(

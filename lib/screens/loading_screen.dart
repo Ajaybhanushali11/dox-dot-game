@@ -33,29 +33,40 @@ class _LoadingScreenState extends State<LoadingScreen> {
     final token = await authService.getToken();
     if (!mounted) return;
 
-    final bool isValid =
-        token != null && token.isNotEmpty && await authService.verifyToken(token);
-    if (!mounted) return;
+    bool canEnterMenu = false;
 
-    if (token != null && !isValid) {
-      await authService.logout();
-      if (!mounted) return;
-    } else if (isValid && mounted) {
-      final player = await authService.getUserProfile(token) ??
-          await authService.getPlayer();
+    if (token != null && token.isNotEmpty) {
+      final status = await authService.verifyTokenStatus(token);
       if (!mounted) return;
 
-      if (player != null && mounted) {
-        await authService.savePlayer(player);
+      if (status == 'valid') {
+        final player = await authService.getUserProfile(token) ??
+            await authService.getPlayer();
         if (!mounted) return;
-
-        Provider.of<PlayerProvider>(context, listen: false).setPlayer(player);
+        if (player != null) {
+          await authService.savePlayer(player);
+          if (!mounted) return;
+          Provider.of<PlayerProvider>(context, listen: false).setPlayer(player);
+        }
+        canEnterMenu = true;
+      } else if (status == 'offline') {
+        // Allow offline play (Computer & Pass & Play) using cached player
+        final cachedPlayer = await authService.getPlayer();
+        if (!mounted) return;
+        if (cachedPlayer != null) {
+          Provider.of<PlayerProvider>(context, listen: false)
+              .setPlayer(cachedPlayer);
+          canEnterMenu = true;
+        }
+      } else {
+        await authService.logout();
+        if (!mounted) return;
       }
     }
 
     if (mounted) {
       setState(() => isLoading = false);
-      _navigateToScreen(isValid);
+      _navigateToScreen(canEnterMenu);
     }
   }
 

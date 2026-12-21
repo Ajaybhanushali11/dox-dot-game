@@ -27,7 +27,9 @@ class GlobalGameInviteOverlay extends StatefulWidget {
 class _GlobalGameInviteOverlayState extends State<GlobalGameInviteOverlay>
     with SingleTickerProviderStateMixin {
   Map<String, dynamic>? _currentInvite;
+  String? _statusNotice;
   Timer? _countdownTimer;
+  Timer? _statusTimer;
   int _secondsRemaining = 10;
   late AnimationController _animController;
   late Animation<Offset> _slideAnimation;
@@ -74,16 +76,7 @@ class _GlobalGameInviteOverlayState extends State<GlobalGameInviteOverlay>
 
     _socketService!.onGameInviteDeclined = (reason) {
       if (!mounted) return;
-      final ctx = widget.navigatorKey.currentContext;
-      if (ctx != null) {
-        ScaffoldMessenger.of(ctx).showSnackBar(
-          SnackBar(
-            content: Text(reason),
-            backgroundColor: Colors.redAccent,
-            duration: const Duration(seconds: 3),
-          ),
-        );
-      }
+      _showStatusNotice(reason);
     };
 
     _socketService!.onGameInviteCancelled = () {
@@ -106,6 +99,7 @@ class _GlobalGameInviteOverlayState extends State<GlobalGameInviteOverlay>
         timer.cancel();
         return;
       }
+
       if (_secondsRemaining > 1) {
         setState(() {
           _secondsRemaining--;
@@ -116,6 +110,25 @@ class _GlobalGameInviteOverlayState extends State<GlobalGameInviteOverlay>
           _declineInvite(_currentInvite!, isTimeout: true);
         }
       }
+    });
+  }
+
+  void _showStatusNotice(String reason) {
+    _statusTimer?.cancel();
+    setState(() {
+      _statusNotice = reason.toLowerCase().contains('timed')
+          ? 'Invite timed out'
+          : 'Can’t play right now';
+    });
+    _animController.forward(from: 0);
+    _statusTimer =
+        Timer(const Duration(seconds: 5), () => _dismissStatusNotice());
+  }
+
+  void _dismissStatusNotice() {
+    _statusTimer?.cancel();
+    _animController.reverse().then((_) {
+      if (mounted) setState(() => _statusNotice = null);
     });
   }
 
@@ -202,8 +215,8 @@ class _GlobalGameInviteOverlayState extends State<GlobalGameInviteOverlay>
         roomCode: roomCode,
         fromUserId: fromUserId,
         reason: isTimeout
-            ? 'Invite timed out (no response in 10s).'
-            : 'Invite was declined.',
+            ? "Can't play this time (invite timed out)."
+            : "Can't play this time.",
       );
     }
     _dismissInvite();
@@ -212,6 +225,7 @@ class _GlobalGameInviteOverlayState extends State<GlobalGameInviteOverlay>
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    _statusTimer?.cancel();
     _animController.dispose();
     super.dispose();
   }
@@ -225,6 +239,69 @@ class _GlobalGameInviteOverlayState extends State<GlobalGameInviteOverlay>
       children: [
         // ── Main App Content ────────────────────────────────────────────────
         widget.child,
+
+        if (_statusNotice != null)
+          Positioned(
+            top: topPadding + 10,
+            left: 16,
+            right: 16,
+            child: Material(
+              type: MaterialType.transparency,
+              child: SlideTransition(
+                position: _slideAnimation,
+                child: FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: const Color(0xFFFFC928),
+                        width: 2,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.35),
+                          blurRadius: 12,
+                          offset: const Offset(0, 5),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        const CircleAvatar(
+                          radius: 22,
+                          backgroundColor: Color(0xFF9B77D8),
+                          child: Icon(Icons.person_rounded,
+                              color: Colors.white, size: 26),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            _statusNotice!,
+                            style: GoogleFonts.outfit(
+                              color: const Color(0xFF102A43),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: _dismissStatusNotice,
+                          icon: const Icon(Icons.close_rounded,
+                              color: Color(0xFFFF5A55)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
 
         // ── Global Floating Game Invite Banner ──────────────────────────────
         if (_currentInvite != null)

@@ -309,6 +309,41 @@ class _LoginScreenState extends State<LoginScreen>
               ),
             ),
           ),
+          const SizedBox(height: 12),
+          TextButton.icon(
+            onPressed: () {
+              AudioHelper.playLineTapSound(true);
+              final offlinePlayer = Player(
+                id: 'local_player',
+                username: 'Guest',
+                profileImage: 'assets/images/default_avatar.png',
+                coins: 0,
+                diamonds: 0,
+                wins: 0,
+                losses: 0,
+                averageScore: 0,
+                level: 1,
+                xp: 0,
+                totalScore: 0,
+                gamesPlayed: 0,
+                usernameSet: true,
+              );
+              Provider.of<PlayerProvider>(context, listen: false)
+                  .setPlayer(offlinePlayer);
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const MainMenu()),
+                (route) => false,
+              );
+            },
+            icon: const Icon(Icons.wifi_off_rounded,
+                size: 16, color: AppColors.arcadeBlueMid),
+            label: Text(
+              "Play Offline (CPU / Pass & Play)",
+              style: AppTextStyles.bodySmall(
+                color: AppColors.arcadeBlueMid,
+              ).copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
           const SizedBox(height: 4),
         ],
       ),

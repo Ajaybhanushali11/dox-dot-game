@@ -53,12 +53,19 @@ class ComputerAI {
       bool boxCompleted = game.checkForCompletedBoxes('C');
       if (boxCompleted) {
         print("🚀 AI completed a box! Taking another turn...");
-        Future.delayed(Duration(milliseconds: 1500), () {
-          makeMove(game);
+        game.resetTurnTimer();
+        game.uiUpdateNotifier.value++;
+        game.onUpdateUI();
+        Future.delayed(const Duration(milliseconds: 1500), () {
+          if (game.isGameActive && game.isAITurn) {
+            makeMove(game);
+          }
         });
       } else {
-        Future.delayed(Duration(milliseconds: 1000), () {
-          game.togglePlayerTurn();
+        Future.delayed(const Duration(milliseconds: 1000), () {
+          if (game.isGameActive && game.isAITurn) {
+            game.togglePlayerTurn();
+          }
         });
       }
       return boxCompleted;

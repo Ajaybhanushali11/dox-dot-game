@@ -35,8 +35,8 @@ class _RestartOverlayState extends State<RestartOverlay> {
   @override
   void initState() {
     super.initState();
-    // Auto-navigate to home/menu after 10 seconds
-    _autoNavigateTimer = Timer(const Duration(seconds: 10), () {
+    // Auto-navigate to home/menu after 25 seconds
+    _autoNavigateTimer = Timer(const Duration(seconds: 25), () {
       if (mounted) {
         _navigateHome();
       }

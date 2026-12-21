@@ -116,8 +116,10 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
     final opponentPlayer = widget.game?.player2;
     final screenSize = MediaQuery.of(context).size;
 
-    final double panelWidth = (screenSize.width * 0.78).clamp(280.0, 330.0);
-    final double panelHeight = (screenSize.height * 0.58).clamp(380.0, 450.0);
+    final double panelWidth = (screenSize.width * 0.66).clamp(245.0, 290.0);
+    final double panelHeight = (screenSize.height * 0.48).clamp(320.0, 395.0);
+    final double contentHeight =
+        panelHeight - (widget.allowFreeText ? 104 : 52);
 
     return Material(
       color: Colors.transparent,
@@ -163,11 +165,11 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
                         ? CrossFadeState.showFirst
                         : CrossFadeState.showSecond,
                     firstChild: SizedBox(
-                      height: panelHeight - 110,
+                      height: contentHeight,
                       child: _buildChatContent(localPlayer, opponentPlayer),
                     ),
                     secondChild: SizedBox(
-                      height: panelHeight - 110,
+                      height: contentHeight,
                       child: _buildReactionsContent(),
                     ),
                   ),
@@ -186,7 +188,7 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
   // ── Top Bar with Tab Switcher & Close "X" Button ────────────────────────────
   Widget _buildTopBar() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: AppColors.arcadeCardSoft,
         border: Border(
@@ -203,7 +205,7 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
             icon: Ionicons.chatbubble,
             label: "Quick Chat",
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
 
           // Emoji / Reactions Tab Button (Smiley icon)
           _buildTabButton(
@@ -260,12 +262,12 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: isSelected
               ? AppColors.arcadeBlueMid
               : AppColors.arcadeCardSoft,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isSelected
                 ? AppColors.arcadeBlueMid
@@ -287,12 +289,12 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
           children: [
             Icon(
               icon,
-              size: 15,
+              size: 13,
               color: isSelected
                   ? AppColors.arcadeYellow
                   : AppColors.arcadeTextMuted,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             Text(
               label,
               style: GoogleFonts.inter(
@@ -300,7 +302,7 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
                     ? Colors.white
                     : AppColors.arcadeTextMuted,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                fontSize: 12,
+                fontSize: 11,
               ),
             ),
           ],
@@ -313,56 +315,38 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
   Widget _buildChatContent(dynamic localPlayer, dynamic opponentPlayer) {
     return Column(
       children: [
-        // ── System Message Moderation Bubble at Top ─────────────────────────
+        // ── Compact System Moderation Notice at Top ─────────────────────────
         Padding(
-          padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
+          padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
               color: AppColors.arcadeCardSoft,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: AppColors.arcadeCardBorder,
                 width: 1,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.2),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
-                ),
-              ],
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.shield_outlined,
-                      size: 13,
-                      color: Color(0xFFFFD54F),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      "System message",
-                      style: GoogleFonts.inter(
-                        color: AppColors.arcadeText,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11.5,
-                        letterSpacing: 0.3,
-                      ),
-                    ),
-                  ],
+                const Icon(
+                  Icons.shield_outlined,
+                  size: 13,
+                  color: Color(0xFFFFD54F),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  "Please keep chats friendly and civil. You can mute other players from their profile.",
-                  style: GoogleFonts.inter(
-                    color: AppColors.arcadeTextMuted,
-                    fontSize: 10.5,
-                    height: 1.35,
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    "Keep chats friendly & civil.",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      color: AppColors.arcadeTextMuted,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 10.5,
+                    ),
                   ),
                 ),
               ],
@@ -577,7 +561,7 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
     DateTime? timestamp,
   ) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10.0),
+      padding: const EdgeInsets.only(bottom: 5.0),
       child: Row(
         mainAxisAlignment:
             isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
@@ -590,30 +574,15 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
               crossAxisAlignment:
                   isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
               children: [
-                // Sender Username in accent color
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 2, left: 4, right: 4),
-                  child: Text(
-                    username,
-                    style: GoogleFonts.inter(
-                      color: isMe
-                          ? const Color(0xFF81D4FA)
-                          : const Color(0xFFFFD54F),
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-
-                // Message Bubble
+                // Compact Message Bubble with inline sender & time
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
                     color: isMe
-                        ? const Color(0xFF1565C0).withValues(alpha: 0.90)
+                        ? const Color(0xFF1565C0).withValues(alpha: 0.92)
                         : const Color(0xFF12284D).withValues(alpha: 0.95),
-                    borderRadius: BorderRadius.circular(14).copyWith(
+                    borderRadius: BorderRadius.circular(12).copyWith(
                       bottomRight: isMe ? const Radius.circular(3) : null,
                       bottomLeft: !isMe ? const Radius.circular(3) : null,
                     ),
@@ -623,57 +592,71 @@ class _InGameChatOverlayState extends State<InGameChatOverlay> {
                           : Colors.white.withValues(alpha: 0.12),
                       width: 1,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.2),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
                   ),
-                  child: (message.trim().characters.length <= 4 && message.trim().runes.any((r) => r > 0x2000))
-                      ? Text(
-                          message,
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontFamilyFallback: [
-                              'Noto Color Emoji',
-                              'Apple Color Emoji',
-                              'Segoe UI Emoji',
-                              'sans-serif'
-                            ],
-                          ),
-                        )
-                      : Text(
-                          _displayMessage(message),
-                          style: GoogleFonts.inter(
-                            color: Colors.white,
-                            fontSize: 12.5,
-                            height: 1.3,
-                            textStyle: const TextStyle(
-                              fontFamilyFallback: [
-                                'Noto Color Emoji',
-                                'Apple Color Emoji',
-                                'Segoe UI Emoji',
-                                'sans-serif'
-                              ],
+                  child: Column(
+                    crossAxisAlignment:
+                        isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            username,
+                            style: GoogleFonts.inter(
+                              color: isMe
+                                  ? const Color(0xFF81D4FA)
+                                  : const Color(0xFFFFD54F),
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                        ),
-                ),
-
-                // Timestamp
-                if (timestamp != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2, left: 4, right: 4),
-                    child: Text(
-                      _formatTime(timestamp),
-                      style: GoogleFonts.inter(
-                        color: Colors.white38,
-                        fontSize: 9,
+                          if (timestamp != null) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              _formatTime(timestamp),
+                              style: GoogleFonts.inter(
+                                color: Colors.white54,
+                                fontSize: 8.5,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
-                    ),
+                      const SizedBox(height: 1),
+                      (message.trim().characters.length <= 4 &&
+                              message.trim().runes.any((r) => r > 0x2000))
+                          ? Text(
+                              message,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontFamilyFallback: [
+                                  'Noto Color Emoji',
+                                  'Apple Color Emoji',
+                                  'Segoe UI Emoji',
+                                  'sans-serif'
+                                ],
+                              ),
+                            )
+                          : Text(
+                              _displayMessage(message),
+                              style: GoogleFonts.inter(
+                                color: Colors.white,
+                                fontSize: 12,
+                                height: 1.25,
+                                textStyle: const TextStyle(
+                                  fontFamilyFallback: [
+                                    'Noto Color Emoji',
+                                    'Apple Color Emoji',
+                                    'Segoe UI Emoji',
+                                    'sans-serif'
+                                  ],
+                                ),
+                              ),
+                            ),
+                    ],
                   ),
+                ),
               ],
             ),
           ),

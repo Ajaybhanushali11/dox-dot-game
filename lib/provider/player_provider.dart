@@ -109,17 +109,19 @@ class PlayerProvider extends ChangeNotifier {
     final token = await authService.getToken();
 
     if (token != null) {
-      final isValid = await authService.verifyToken(token);
-      if (isValid) {
+      final status = await authService.verifyTokenStatus(token);
+      if (status == 'valid') {
         final fetchedPlayer = await authService.getUserProfile(token);
         if (fetchedPlayer != null) {
           _currentPlayer = fetchedPlayer;
           await authService.savePlayer(fetchedPlayer); // save updated data
         } else {
-          // fallback to saved player
           final savedPlayer = await authService.getPlayer();
-          _currentPlayer = savedPlayer;
+          _currentPlayer = savedPlayer ?? Player.fromJson({});
         }
+      } else if (status == 'offline') {
+        final savedPlayer = await authService.getPlayer();
+        _currentPlayer = savedPlayer ?? Player.fromJson({});
       } else {
         _currentPlayer = Player.fromJson({}); // guest fallback
       }

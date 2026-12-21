@@ -12,7 +12,9 @@ import '../widgets/avatar_widget.dart';
 import '../widgets/arcade_background.dart';
 import '../game/dot_and_box_game.dart';
 import '../service/socket_service.dart';
+import '../provider/friends_provider.dart';
 import '../theme/app_colors.dart';
+import 'friends_screen.dart';
 import 'shared_game_screen.dart';
 
 class MatchingScreen extends StatefulWidget {
@@ -26,6 +28,7 @@ class MatchingScreen extends StatefulWidget {
   final bool manageNavigation;
   final IO.Socket? socket;
   final VoidCallback? onInitAction;
+  final VoidCallback? onRetry;
   final VoidCallback onCancel;
   final VoidCallback onTimeout;
 
@@ -41,6 +44,7 @@ class MatchingScreen extends StatefulWidget {
     this.manageNavigation = true,
     this.socket,
     this.onInitAction,
+    this.onRetry,
     required this.onCancel,
     required this.onTimeout,
   });
@@ -60,6 +64,8 @@ class _MatchingScreenState extends State<MatchingScreen>
   Timer? _countdownTimer;
   int _secondsLeft = 30;
   bool _isConnecting = false; // true once opponent matches and transition starts
+  bool _timedOut = false;
+  bool _cancelled = false;
   Player? _liveOpponent;
   bool _gameStarted = false;
 
@@ -105,11 +111,16 @@ class _MatchingScreenState extends State<MatchingScreen>
       if (mounted) {
         _setupSocketListener();
         widget.onInitAction?.call();
+        Provider.of<FriendsProvider>(context, listen: false).silentRefresh();
       }
     });
   }
 
   SocketService? _socketService;
+  dynamic Function(dynamic)? _onStartGameHandler;
+  dynamic Function(dynamic)? _onInviteDeclinedHandler;
+  dynamic Function(dynamic)? _onInviteCancelledHandler;
+  dynamic Function(dynamic)? _onErrorHandler;
 
   @override
   void didChangeDependencies() {
@@ -129,33 +140,96 @@ class _MatchingScreenState extends State<MatchingScreen>
 
     final activeSocket = widget.socket ?? _socketService?.socket;
     if (activeSocket != null) {
-      activeSocket.on('start_game', (data) {
+      _onStartGameHandler = (data) {
         _handleStartGame(data);
-      });
-
-      activeSocket.on('game_invite_declined', (data) {
-        if (!mounted) return;
+      };
+      _onInviteDeclinedHandler = (data) {
+        if (!mounted || _cancelled) return;
+        if (data is Map &&
+            data['roomCode'] != null &&
+            widget.roomId != null &&
+            data['roomCode'].toString() != widget.roomId) {
+          return;
+        }
         final reason = (data is Map && data['reason'] != null)
             ? data['reason'].toString()
-            : 'Invite was declined.';
+            : "Can't play this time.";
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(reason), backgroundColor: Colors.redAccent),
         );
-        widget.onCancel();
-      });
-
-      activeSocket.on('error', (msg) {
-        if (!mounted) return;
+        _cancelAndExit();
+      };
+      _onInviteCancelledHandler = (data) {
+        if (!mounted || _cancelled) return;
+        if (data is Map &&
+            data['roomCode'] != null &&
+            widget.roomId != null &&
+            data['roomCode'].toString() != widget.roomId) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Game invite was cancelled.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        _cancelAndExit();
+      };
+      _onErrorHandler = (msg) {
+        if (!mounted || _cancelled) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(msg.toString()), backgroundColor: Colors.redAccent),
         );
-        widget.onCancel();
-      });
+        _cancelAndExit();
+      };
+
+      activeSocket.on('start_game', _onStartGameHandler!);
+      activeSocket.on('game_invite_declined', _onInviteDeclinedHandler!);
+      activeSocket.on('game_invite_cancelled', _onInviteCancelledHandler!);
+      activeSocket.on('error', _onErrorHandler!);
+    }
+  }
+
+  void _cancelAndExit() {
+    if (_cancelled) return;
+    _cancelled = true;
+    _countdownTimer?.cancel();
+    final activeSocket = widget.socket ?? _socketService?.socket;
+    try {
+      activeSocket?.emit('cancel_match', {'userId': widget.you.id});
+      if (widget.roomId != null && widget.roomId!.isNotEmpty) {
+        activeSocket?.emit('leave_room', widget.roomId);
+      }
+    } catch (_) {}
+    widget.onCancel();
+  }
+
+  void _retrySearch() {
+    setState(() {
+      _timedOut = false;
+      _secondsLeft = 30;
+    });
+    _startTimer();
+    final activeSocket = widget.socket ?? _socketService?.socket;
+    if (activeSocket != null && !activeSocket.connected) {
+      activeSocket.connect();
+    }
+    if (widget.onRetry != null) {
+      widget.onRetry!();
+    } else {
+      widget.onInitAction?.call();
     }
   }
 
   void _handleStartGame(dynamic data) async {
     if (!widget.manageNavigation) return;
+    if (_cancelled || _timedOut) {
+      final activeSocket = widget.socket ?? _socketService?.socket;
+      if (data is Map && data['roomId'] != null) {
+        activeSocket?.emit('leave_room', data['roomId'].toString());
+      }
+      return;
+    }
     if (_gameStarted) return;
     _gameStarted = true;
     print('🎮 start_game executing in MatchingScreen: $data');
@@ -209,7 +283,7 @@ class _MatchingScreenState extends State<MatchingScreen>
     _feeMergeController.forward();
 
     await Future.delayed(const Duration(milliseconds: 1700));
-    if (!mounted) return;
+    if (!mounted || _cancelled) return;
 
     final socketService = Provider.of<SocketService>(context, listen: false);
     final activeSocket = widget.socket ?? socketService.socket;
@@ -250,7 +324,7 @@ class _MatchingScreenState extends State<MatchingScreen>
     _countdownTimer?.cancel();
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (mounted) {
-        if (_isConnecting) {
+        if (_isConnecting || _cancelled) {
           timer.cancel();
           return;
         }
@@ -260,7 +334,13 @@ class _MatchingScreenState extends State<MatchingScreen>
           });
         } else {
           _countdownTimer?.cancel();
-          widget.onTimeout();
+          final activeSocket = widget.socket ?? _socketService?.socket;
+          try {
+            activeSocket?.emit('cancel_match', {'userId': widget.you.id});
+          } catch (_) {}
+          setState(() {
+            _timedOut = true;
+          });
         }
       }
     });
@@ -288,11 +368,29 @@ class _MatchingScreenState extends State<MatchingScreen>
 
   @override
   void dispose() {
+    if (!_gameStarted && !_cancelled) {
+      final activeSocket = widget.socket ?? _socketService?.socket;
+      try {
+        activeSocket?.emit('cancel_match', {'userId': widget.you.id});
+        if (widget.roomId != null && widget.roomId!.isNotEmpty) {
+          activeSocket?.emit('leave_room', widget.roomId);
+        }
+      } catch (_) {}
+    }
     if (widget.manageNavigation) {
       final activeSocket = widget.socket ?? _socketService?.socket;
-      activeSocket?.off('start_game');
-      activeSocket?.off('game_invite_declined');
-      activeSocket?.off('error');
+      if (_onStartGameHandler != null) {
+        activeSocket?.off('start_game', _onStartGameHandler);
+      }
+      if (_onInviteDeclinedHandler != null) {
+        activeSocket?.off('game_invite_declined', _onInviteDeclinedHandler);
+      }
+      if (_onInviteCancelledHandler != null) {
+        activeSocket?.off('game_invite_cancelled', _onInviteCancelledHandler);
+      }
+      if (_onErrorHandler != null) {
+        activeSocket?.off('error', _onErrorHandler);
+      }
       if (_socketService != null) {
         _socketService!.onStartGameReceived = null;
       }
@@ -314,8 +412,16 @@ class _MatchingScreenState extends State<MatchingScreen>
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     final width = size.width;
-    
-    return Scaffold(
+    final double loaderSize = (width * 0.64).clamp(210.0, 268.0);
+    final bool isSocketConnected =
+        (widget.socket ?? _socketService?.socket)?.connected ?? false;
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _cancelAndExit();
+      },
+      child: Scaffold(
       body: ArcadeBackground(
         child: SafeArea(
           child: LayoutBuilder(
@@ -332,121 +438,128 @@ class _MatchingScreenState extends State<MatchingScreen>
                       children: [
                         // 1. Back button & Title Header
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                           child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Container(
-                                margin: const EdgeInsets.only(left: 4),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
+                              SizedBox(
+                                width: 40,
+                                height: 40,
+                                child: Material(
                                   color: AppColors.arcadeRed,
-                                  border: Border.all(
-                                      color: Colors.white, width: 2),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: AppColors.arcadeRed.withValues(alpha: 0.4),
-                                      blurRadius: 8,
-                                      spreadRadius: 1,
+                                  shape: const CircleBorder(
+                                    side: BorderSide(
+                                      color: Colors.white,
+                                      width: 2,
                                     ),
-                                  ],
-                                ),
-                                child: IconButton(
-                                  icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 16),
-                                  onPressed: widget.onCancel,
-                                  constraints: const BoxConstraints(
-                                    minWidth: 36,
-                                    minHeight: 36,
                                   ),
-                                  padding: EdgeInsets.zero,
+                                  child: IconButton(
+                                    icon: const Icon(
+                                      Icons.arrow_back_ios_new,
+                                      color: Colors.white,
+                                      size: 17,
+                                    ),
+                                    onPressed: _cancelAndExit,
+                                    padding: EdgeInsets.zero,
+                                    tooltip: 'Back',
+                                  ),
                                 ),
                               ),
-                              Text(
-                                widget.isFriendMode ? "Play with Friend" : "Quick Free (1v1)",
-                                style: GoogleFonts.outfit(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
+                              Expanded(
+                                child: Text(
+                                  widget.isFriendMode
+                                      ? "Play with Friends"
+                                      : "Quick Free (1v1)",
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.outfit(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               ),
-                              const SizedBox(width: 48), // Spacer to center title
+                              const SizedBox(width: 40),
                             ],
                           ),
                         ),
 
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 6),
 
-                        // Custom Dots and Boxes representation
+                        // App Logo & Match Status
                         ZoomIn(
                           duration: const Duration(milliseconds: 600),
                           child: Column(
                             children: [
-                              CustomPaint(
-                                size: const Size(60, 60),
-                                painter: MiniDotsGridPainter(),
-                              ),
-                              const SizedBox(height: 12),
+                              const DotsBoxesLogo(size: 56),
+                              const SizedBox(height: 8),
                               Text(
                                 _isConnecting
                                     ? "MATCH FOUND!"
-                                    : "FINDING OPPONENT",
+                                    : _timedOut
+                                        ? "CONNECTION TIMED OUT"
+                                        : "FINDING OPPONENT",
                                 style: GoogleFonts.outfit(
-                                  fontSize: 24,
+                                  fontSize: 22,
                                   fontWeight: FontWeight.w800,
-                                  color: Colors.amber,
-                                  letterSpacing: 1.5,
+                                  color: _timedOut ? AppColors.arcadeRed : Colors.amber,
+                                  letterSpacing: 1.4,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        
-                        const SizedBox(height: 16),
+
+                        const SizedBox(height: 6),
 
                         // Timer section
                         Text(
                           _formatTimer(_secondsLeft),
                           textAlign: TextAlign.center,
                           style: GoogleFonts.robotoMono(
-                            fontSize: 34,
+                            fontSize: 30,
                             fontWeight: FontWeight.w700,
                             color: Colors.amber.shade400,
                           ),
                         ),
                         Text(
-                          "Expected time 00:30",
+                          !isSocketConnected && !_isConnecting
+                              ? "Check your internet connection..."
+                              : "Expected time 00:30",
                           textAlign: TextAlign.center,
                           style: GoogleFonts.outfit(
-                            fontSize: 13,
-                            color: Colors.white38,
+                            fontSize: 12.5,
+                            color: !isSocketConnected && !_isConnecting
+                                ? Colors.orangeAccent
+                                : Colors.white54,
                           ),
                         ),
 
-                        const SizedBox(height: 18),
+                        if (_liveOpponent != null || _isConnecting) ...[
+                          const SizedBox(height: 10),
+                          _buildEntryFeeMergeAnimation(),
+                        ],
 
-                        // Dynamic Entry Fee Merge Animation
-                        _buildEntryFeeMergeAnimation(),
+                        const SizedBox(height: 12),
 
-                        const SizedBox(height: 14),
-
-                        // 3. Central Circular VS visual
-                        _isConnecting
-                            ? _buildMatchFoundCard(width)
-                            : widget.isFriendMode &&
-                                    _liveOpponent == null &&
-                                    widget.roomId != null
-                                ? _buildFriendRoomPanel(width)
-                                : Center(
+                        // 3. Central Circular VS visual or Timeout Retry Card
+                        _timedOut
+                            ? _buildTimeoutRetryCard(width)
+                            : _isConnecting
+                                ? _buildMatchFoundCard(width)
+                                : widget.isFriendMode &&
+                                        _liveOpponent == null &&
+                                        widget.roomId != null
+                                    ? _buildFriendRoomPanel(width)
+                                    : Center(
                           child: SizedBox(
-                            width: width * 0.76,
-                            height: width * 0.76,
+                            width: loaderSize,
+                            height: loaderSize,
                             child: Stack(
                               alignment: Alignment.center,
                               children: [
                                 // A: Background ring (glow)
                                 Container(
-                                  width: width * 0.62,
-                                  height: width * 0.62,
+                                  width: loaderSize * 0.82,
+                                  height: loaderSize * 0.82,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
                                     boxShadow: [
@@ -463,7 +576,7 @@ class _MatchingScreenState extends State<MatchingScreen>
                                 RotationTransition(
                                   turns: _rotationController,
                                   child: CustomPaint(
-                                    size: Size(width * 0.68, width * 0.68),
+                                    size: Size(loaderSize * 0.90, loaderSize * 0.90),
                                     painter: MatchingCircularTickerPainter(
                                       color: Colors.amber.withValues(alpha: 0.85),
                                     ),
@@ -475,7 +588,7 @@ class _MatchingScreenState extends State<MatchingScreen>
                                   animation: _connectProgress,
                                   builder: (context, child) {
                                     return CustomPaint(
-                                      size: Size(width * 0.69, width * 0.69),
+                                      size: Size(loaderSize * 0.92, loaderSize * 0.92),
                                       painter: SolidConnectionRingPainter(
                                         progress: _connectProgress.value,
                                         color: Colors.tealAccent,
@@ -587,6 +700,96 @@ class _MatchingScreenState extends State<MatchingScreen>
             },
           ),
         ),
+      ),
+      ),
+    );
+  }
+
+  Widget _buildTimeoutRetryCard(double width) {
+    return Container(
+      width: width * 0.86,
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+      decoration: BoxDecoration(
+        color: AppColors.arcadeCard,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white, width: 2.5),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.28),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.wifi_off_rounded,
+            color: AppColors.arcadeRed,
+            size: 46,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'No Opponent Found',
+            style: GoogleFonts.outfit(
+              color: AppColors.arcadeText,
+              fontSize: 19,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Please check your internet connection or try searching again.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              color: AppColors.arcadeTextMuted,
+              fontSize: 13,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: _cancelAndExit,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.arcadeRed,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Text(
+                    'CANCEL',
+                    style: GoogleFonts.outfit(fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: _retrySearch,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.arcadeGreen,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: Text(
+                    'RETRY',
+                    style: GoogleFonts.outfit(fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -865,27 +1068,98 @@ class _MatchingScreenState extends State<MatchingScreen>
               const SizedBox(width: 12),
               Expanded(
                 child: _friendSlot(
-                  name: 'Waiting...',
+                  name: _liveOpponent?.username ?? 'Waiting...',
+                  profileImage: _liveOpponent?.profileImage,
                   isHost: false,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 16),
+          Consumer<FriendsProvider>(
+            builder: (context, friendsProvider, _) {
+              final incomingRequests = friendsProvider.requests;
+              if (incomingRequests.isEmpty) return const SizedBox.shrink();
+
+              final request = incomingRequests.first;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'FRIEND REQUEST',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.outfit(
+                      color: AppColors.arcadeTextMuted,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.arcadeCardSoft,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.arcadeCardBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        AvatarWidget(
+                          username: request.username,
+                          profileImage: request.profileImage,
+                          radius: 20,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            request.username,
+                            style: GoogleFonts.outfit(
+                              color: AppColors.arcadeText,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Accept',
+                          onPressed: () async {
+                            final accepted =
+                                await friendsProvider.acceptRequest(request.id);
+                            if (accepted && mounted) {
+                              setState(() => _liveOpponent = request);
+                            }
+                          },
+                          icon: const Icon(Icons.check_circle_rounded,
+                              color: AppColors.arcadeGreen),
+                        ),
+                        IconButton(
+                          tooltip: 'Decline',
+                          onPressed: () =>
+                              friendsProvider.declineRequest(request.id),
+                          icon: const Icon(Icons.cancel_rounded,
+                              color: AppColors.arcadeRed),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              );
+            },
+          ),
           SizedBox(
             width: double.infinity,
             height: 48,
             child: ElevatedButton(
-              onPressed: null,
+              onPressed: _openFriendsList,
               style: ElevatedButton.styleFrom(
-                disabledBackgroundColor: AppColors.arcadeCardBorder,
-                disabledForegroundColor: AppColors.arcadeTextMuted,
+                backgroundColor: AppColors.arcadeCardBorder,
+                foregroundColor: AppColors.arcadeText,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
               child: Text(
-                'WAITING FOR FRIEND...',
+                'OPEN BUDDIES & REQUESTS',
                 style: GoogleFonts.outfit(
                   fontWeight: FontWeight.w900,
                   fontSize: 12,
@@ -894,6 +1168,18 @@ class _MatchingScreenState extends State<MatchingScreen>
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _openFriendsList() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const FriendsScreen(
+          showHeader: true,
+          inviteMode: true,
+        ),
       ),
     );
   }

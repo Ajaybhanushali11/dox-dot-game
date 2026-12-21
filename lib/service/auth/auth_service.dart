@@ -85,8 +85,8 @@ class AuthService {
     return null;
   }
 
-  /// Token verify karega backend se
-  Future<bool> verifyToken(String token) async {
+  /// Token status check: returns 'valid', 'invalid', or 'offline'
+  Future<String> verifyTokenStatus(String token) async {
     try {
       print('Verifying token with backend...');
       final response = await http.post(
@@ -95,7 +95,7 @@ class AuthService {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $token'
         },
-      );
+      ).timeout(const Duration(seconds: 5));
 
       print('Token verification response: ${response.body}');
       print('Response status code: ${response.statusCode}');
@@ -103,12 +103,21 @@ class AuthService {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         print('Decoded verification data: $data');
-        return data['valid'] ?? false;
+        return (data['valid'] ?? false) ? 'valid' : 'invalid';
       }
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        return 'invalid';
+      }
+      return 'offline';
     } catch (e) {
-      print('Token verification error: $e');
+      print('Token verification offline/error: $e');
+      return 'offline';
     }
-    return false;
+  }
+
+  /// Token verify karega backend se
+  Future<bool> verifyToken(String token) async {
+    return (await verifyTokenStatus(token)) == 'valid';
   }
 
   /// Registration API call
