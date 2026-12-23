@@ -2,6 +2,7 @@ class Player {
   final String id;
   final String username;
   final String profileImage;
+  final String country;
   final int coins;
   final int diamonds;
   final int wins;
@@ -20,6 +21,7 @@ class Player {
     required this.id,
     required this.username,
     required this.coins,
+    this.country = '',
     required this.diamonds,
     required this.wins,
     required this.losses,
@@ -40,6 +42,7 @@ class Player {
       id: "dev_player_123",
       username: "Developer",
       profileImage: "assets/images/dev_avatar.png",
+      country: 'India',
       coins: 10000,
       diamonds: 100,
       wins: 20,
@@ -59,6 +62,7 @@ class Player {
       id: "computer_ai",
       username: "Computer",
       profileImage: "assets/images/computer_avatar.png",
+      country: '',
       coins: 0,
       diamonds: 0,
       wins: 0,
@@ -89,6 +93,7 @@ class Player {
 
         username: json['username'] ?? 'Guest',
         profileImage: json['profileImage'] ?? 'assets/images/default_avatar.png',
+        country: json['country'] ?? '',
         coins: json['coins'] ?? 0,
         diamonds: json['diamonds'] ?? 0,
         wins: json['wins'] ?? 0,
@@ -112,6 +117,7 @@ class Player {
       '_id': id,
       'username': username,
       'profileImage': profileImage,
+      'country': country,
       'coins': coins,
       'diamonds': diamonds,
       'wins': wins,
@@ -133,6 +139,7 @@ class Player {
     String? id,
     String? username,
     String? profileImage,
+    String? country,
     int? coins,
     int? diamonds,
     int? wins,
@@ -151,6 +158,7 @@ class Player {
       id: id ?? this.id,
       username: username ?? this.username,
       profileImage: profileImage ?? this.profileImage,
+      country: country ?? this.country,
       coins: coins ?? this.coins,
       diamonds: diamonds ?? this.diamonds,
       wins: wins ?? this.wins,

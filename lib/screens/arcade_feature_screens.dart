@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -8,6 +10,7 @@ import '../audio/audio_manager.dart';
 import '../provider/cosmetics_provider.dart';
 import '../provider/player_provider.dart';
 import '../service/player_feature_service.dart';
+import '../theme/theme_provider.dart';
 import '../theme/app_colors.dart';
 import '../widgets/arcade_background.dart';
 
@@ -153,13 +156,12 @@ class _ArcadeShopScreenState extends State<ArcadeShopScreen> {
     final player = playerProvider.currentPlayer;
     if (player == null || player.coins < price) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Not enough coins')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Not enough coins')));
       return;
     }
     try {
-      final data =
-          await PlayerFeatureService().purchaseCosmetic(id, price);
+      final data = await PlayerFeatureService().purchaseCosmetic(id, price);
       await cosmeticsProvider.unlockItem(id);
       await playerProvider.updatePlayerStats(coins: data['coins']);
     } catch (e) {
@@ -201,8 +203,7 @@ class _ArcadeShopScreenState extends State<ArcadeShopScreen> {
                     decoration: BoxDecoration(
                       color: AppColors.arcadeCard,
                       borderRadius: BorderRadius.circular(18),
-                      border:
-                          Border.all(color: AppColors.arcadeCardBorder),
+                      border: Border.all(color: AppColors.arcadeCardBorder),
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -244,15 +245,122 @@ class ArcadeRewardsScreen extends StatefulWidget {
   State<ArcadeRewardsScreen> createState() => _ArcadeRewardsScreenState();
 }
 
-class _ArcadeRewardsScreenState extends State<ArcadeRewardsScreen> {
+class _ArcadeRewardsScreenState extends State<ArcadeRewardsScreen>
+    with TickerProviderStateMixin {
   final _service = PlayerFeatureService();
   Map<String, dynamic>? _missions;
   bool _loading = true;
+  late AnimationController _wheelController;
+  late AnimationController _coinController;
+  double _wheelTurns = 0;
+  double _wheelStartTurns = 0;
+  double _wheelEndTurns = 0;
+  bool _spinning = false;
+  bool _showPrizeCoins = false;
+  Timer? _cooldownTimer;
+  Timer? _coinTimer;
+  Duration _spinCooldown = Duration.zero;
 
   @override
   void initState() {
     super.initState();
+    _wheelController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2200),
+    );
+    _coinController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    );
+    _loadSpinStatus();
     _load();
+  }
+
+  Future<void> _loadSpinStatus() async {
+    try {
+      final status = await _service.getLuckySpinStatus();
+      if (!mounted) return;
+      final seconds = (status['remainingSeconds'] as num?)?.toInt() ?? 0;
+      setState(() => _spinCooldown = Duration(seconds: seconds));
+      _startCooldownTimer();
+    } catch (_) {}
+  }
+
+  void _startCooldownTimer() {
+    _cooldownTimer?.cancel();
+    if (_spinCooldown <= Duration.zero) return;
+    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (_spinCooldown.inSeconds <= 1) {
+        _cooldownTimer?.cancel();
+        setState(() => _spinCooldown = Duration.zero);
+      } else {
+        setState(() => _spinCooldown -= const Duration(seconds: 1));
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _cooldownTimer?.cancel();
+    _coinTimer?.cancel();
+    _wheelController.dispose();
+    _coinController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _spin() async {
+    if (_spinning) return;
+    setState(() => _spinning = true);
+    try {
+      final data = await _service.spinLuckyWheel();
+      final prizeIndex = (data['prizeIndex'] as num).toInt();
+      final prize = data['prize'] as Map<String, dynamic>;
+      _wheelStartTurns = _wheelTurns;
+      _wheelEndTurns = _wheelTurns + 5 + ((6 - prizeIndex) * (1 / 6));
+      await _wheelController.forward(from: 0);
+      _wheelTurns = _wheelEndTurns;
+      if (!mounted) return;
+      setState(() => _showPrizeCoins = true);
+      _coinController.forward(from: 0);
+      _coinTimer?.cancel();
+      _coinTimer = Timer(const Duration(milliseconds: 950), () {
+        if (mounted) setState(() => _showPrizeCoins = false);
+      });
+      context.read<PlayerProvider>().updatePlayerStats(
+            coins: data['coins'],
+            diamonds: data['diamonds'],
+          );
+      final label = prize['type'] == 'diamonds'
+          ? '${prize['amount']} diamonds'
+          : '${prize['amount']} coins';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('You won $label!')),
+      );
+      final nextSpinAt = DateTime.tryParse(
+        data['nextSpinAt']?.toString() ?? '',
+      );
+      if (nextSpinAt != null) {
+        setState(() => _spinCooldown = nextSpinAt.difference(DateTime.now()));
+        _startCooldownTimer();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _spinning = false);
+    }
+  }
+
+  String _formatCooldown() {
+    final hours = _spinCooldown.inHours;
+    final minutes = _spinCooldown.inMinutes.remainder(60);
+    final seconds = _spinCooldown.inSeconds.remainder(60);
+    return '${hours.toString().padLeft(2, '0')}:'
+        '${minutes.toString().padLeft(2, '0')}:'
+        '${seconds.toString().padLeft(2, '0')}';
   }
 
   Future<void> _load() async {
@@ -287,11 +395,12 @@ class _ArcadeRewardsScreenState extends State<ArcadeRewardsScreen> {
       final data = await _service.claimDailyReward();
       if (!mounted) return;
       context.read<PlayerProvider>().updatePlayerStats(
-        coins: data['totalCoins'],
-        diamonds: data['totalDiamonds'],
-      );
+            coins: data['totalCoins'],
+            diamonds: data['totalDiamonds'],
+          );
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Daily reward claimed: ${data['coinsAwarded']} coins')));
+          content:
+              Text('Daily reward claimed: ${data['coinsAwarded']} coins')));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -318,6 +427,193 @@ class _ArcadeRewardsScreenState extends State<ArcadeRewardsScreen> {
                   : ListView(
                       padding: const EdgeInsets.all(16),
                       children: [
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0xFF263238), Color(0xFF102A43)],
+                            ),
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(
+                              color: const Color(0xFFFFD54F),
+                              width: 3,
+                            ),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x66000000),
+                                blurRadius: 14,
+                                offset: Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 34, vertical: 8),
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      Color(0xFFFFD54F),
+                                      Color(0xFFFF8F00),
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                      color: Colors.white70, width: 2),
+                                ),
+                                child: Text(
+                                  'WHEEL OF COINS',
+                                  style: GoogleFonts.outfit(
+                                    color: const Color(0xFF102A43),
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              SizedBox(
+                                width: 250,
+                                height: 250,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    AnimatedBuilder(
+                                      animation: _wheelController,
+                                      builder: (_, __) {
+                                        final turns = _spinning
+                                            ? (_wheelStartTurns +
+                                                (_wheelEndTurns -
+                                                        _wheelStartTurns) *
+                                                    Curves.easeOutCubic
+                                                        .transform(
+                                                            _wheelController
+                                                                .value))
+                                            : _wheelTurns;
+                                        return Transform.rotate(
+                                          angle: turns * math.pi * 2,
+                                          child: CustomPaint(
+                                            size: const Size(230, 230),
+                                            painter: _LuckyWheelPainter(),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                    Container(
+                                      width: 54,
+                                      height: 54,
+                                      decoration: BoxDecoration(
+                                        gradient: const LinearGradient(
+                                          colors: [
+                                            Color(0xFFFFF176),
+                                            Color(0xFFFFB300),
+                                          ],
+                                        ),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                            color: Colors.white, width: 3),
+                                      ),
+                                      child: const Icon(
+                                        Icons.auto_awesome_rounded,
+                                        color: Color(0xFF102A43),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      top: 0,
+                                      child: Container(
+                                        width: 24,
+                                        height: 34,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFE53935),
+                                          borderRadius: BorderRadius.vertical(
+                                            bottom: Radius.circular(9),
+                                          ),
+                                          border: Border.all(
+                                              color: Colors.white70, width: 2),
+                                        ),
+                                      ),
+                                    ),
+                                    if (_showPrizeCoins)
+                                      AnimatedBuilder(
+                                        animation: _coinController,
+                                        builder: (_, __) {
+                                          final progress = Curves.easeOut
+                                              .transform(_coinController.value);
+                                          return Stack(
+                                            clipBehavior: Clip.none,
+                                            children: List.generate(10, (i) {
+                                              final angle =
+                                                  (math.pi * 2 * i / 10) -
+                                                      (math.pi / 2);
+                                              final distance =
+                                                  28 + progress * 82;
+                                              final left = 125 +
+                                                  math.cos(angle) * distance;
+                                              final top = 125 +
+                                                  math.sin(angle) * distance -
+                                                  progress * 18;
+                                              final scale =
+                                                  (1 - (progress * 0.35))
+                                                      .clamp(0.55, 1.0);
+                                              final opacity = (1 - progress)
+                                                  .clamp(0.0, 1.0);
+                                              return Positioned(
+                                                left: left - 10,
+                                                top: top - 10,
+                                                child: Opacity(
+                                                  opacity: opacity,
+                                                  child: Transform.scale(
+                                                    scale: scale,
+                                                    child: const Icon(
+                                                      Icons
+                                                          .monetization_on_rounded,
+                                                      size: 20,
+                                                      color: Color(0xFFFFD54F),
+                                                    ),
+                                                  ),
+                                                ),
+                                              );
+                                            }),
+                                          );
+                                        },
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              if (_spinCooldown > Duration.zero)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Text(
+                                    'Next spin in ${_formatCooldown()}',
+                                    style: GoogleFonts.robotoMono(
+                                      color: AppColors.goldStart,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                              GamePillButton(
+                                label: _spinning
+                                    ? 'SPINNING...'
+                                    : _spinCooldown > Duration.zero
+                                        ? 'COME BACK LATER'
+                                        : 'SPIN',
+                                icon: Icons.casino_rounded,
+                                onTap:
+                                    _spinning || _spinCooldown > Duration.zero
+                                        ? null
+                                        : _spin,
+                                startColor: const Color(0xFFFFD54F),
+                                endColor: const Color(0xFFFF8F00),
+                              ),
+                            ],
+                          ),
+                        ),
                         GamePillButton(
                           label: 'CLAIM DAILY REWARD',
                           icon: Icons.card_giftcard_rounded,
@@ -328,10 +624,10 @@ class _ArcadeRewardsScreenState extends State<ArcadeRewardsScreen> {
                         const SizedBox(height: 14),
                         _mission('matchesPlayed', 'Play 3 matches', 3, 100,
                             missions),
-                        _mission('boxesMade', 'Make 10 boxes', 10, 120,
-                            missions),
-                        _mission('matchesWon', 'Win 2 matches', 2, 150,
-                            missions),
+                        _mission(
+                            'boxesMade', 'Make 10 boxes', 10, 120, missions),
+                        _mission(
+                            'matchesWon', 'Win 2 matches', 2, 150, missions),
                         const SizedBox(height: 12),
                         GamePillButton(
                           label: 'WEEKLY LEADERBOARD',
@@ -382,8 +678,7 @@ class _ArcadeRewardsScreenState extends State<ArcadeRewardsScreen> {
           Row(
             children: [
               Text('$progress / $target',
-                  style: GoogleFonts.inter(
-                      color: AppColors.arcadeTextMuted)),
+                  style: GoogleFonts.inter(color: AppColors.arcadeTextMuted)),
               const Spacer(),
               GamePillButton(
                 label: claimed
@@ -403,6 +698,79 @@ class _ArcadeRewardsScreenState extends State<ArcadeRewardsScreen> {
       ),
     );
   }
+}
+
+class _LuckyWheelPainter extends CustomPainter {
+  static const labels = [
+    '25',
+    '50',
+    '💎1',
+    '100',
+    '250',
+    '💎5',
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2;
+    final colors = [
+      const Color(0xFFFFC928),
+      const Color(0xFF35C9FF),
+      const Color(0xFF9C27B0),
+      const Color(0xFF35D07F),
+      const Color(0xFFFF6B6B),
+      const Color(0xFF5C6BC0),
+    ];
+    final segment = (math.pi * 2) / labels.length;
+
+    for (var i = 0; i < labels.length; i++) {
+      final paint = Paint()..color = colors[i];
+      final start = -math.pi / 2 + i * segment;
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        start,
+        segment,
+        true,
+        paint,
+      );
+
+      final angle = start + segment / 2;
+      final textRadius = radius * 0.68;
+      final textCenter = Offset(
+        center.dx + math.cos(angle) * textRadius,
+        center.dy + math.sin(angle) * textRadius,
+      );
+      final textPainter = TextPainter(
+        text: TextSpan(
+          text: labels[i],
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.ltr,
+      )..layout();
+      textPainter.paint(
+        canvas,
+        textCenter - Offset(textPainter.width / 2, textPainter.height / 2),
+      );
+    }
+
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..color = Colors.white,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class ArcadeLeaderboardScreen extends StatefulWidget {
@@ -457,8 +825,7 @@ class _ArcadeLeaderboardScreenState extends State<ArcadeLeaderboardScreen> {
             if (_rank != null)
               Text('Your rank: $_rank',
                   style: GoogleFonts.inter(
-                      color: AppColors.goldStart,
-                      fontWeight: FontWeight.w800)),
+                      color: AppColors.goldStart, fontWeight: FontWeight.w800)),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
@@ -476,15 +843,16 @@ class _ArcadeLeaderboardScreenState extends State<ArcadeLeaderboardScreen> {
                             color: isCurrent
                                 ? AppColors.cyanGlow.withValues(alpha: 0.22)
                                 : index < 3
-                                ? AppColors.goldStart.withValues(alpha: 0.16)
-                                : AppColors.arcadeCard,
+                                    ? AppColors.goldStart
+                                        .withValues(alpha: 0.16)
+                                    : AppColors.arcadeCard,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                                 color: isCurrent
                                     ? AppColors.cyanGlow
                                     : index < 3
-                                    ? AppColors.goldStart
-                                    : AppColors.arcadeCardBorder),
+                                        ? AppColors.goldStart
+                                        : AppColors.arcadeCardBorder),
                           ),
                           child: Row(
                             children: [
@@ -527,8 +895,10 @@ class ArcadeSettingsScreen extends StatefulWidget {
 class _ArcadeSettingsScreenState extends State<ArcadeSettingsScreen> {
   final _service = PlayerFeatureService();
   bool _sound = true;
+  bool _backgroundMusic = true;
   bool _vibration = true;
   bool _freeText = true;
+  String _language = 'English';
   List<dynamic> _blocked = [];
 
   @override
@@ -543,8 +913,10 @@ class _ArcadeSettingsScreenState extends State<ArcadeSettingsScreen> {
     if (!mounted) return;
     setState(() {
       _sound = prefs.getBool('sound_enabled') ?? true;
+      _backgroundMusic = prefs.getBool('background_music_enabled') ?? true;
       _vibration = prefs.getBool('vibration_enabled') ?? true;
       _freeText = prefs.getBool('free_text_enabled') ?? true;
+      _language = prefs.getString('language') ?? 'English';
       _blocked = blocked;
       AudioManager.isSoundEnabled = _sound;
     });
@@ -564,80 +936,184 @@ class _ArcadeSettingsScreenState extends State<ArcadeSettingsScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-            Row(
-              children: [
-                GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: Container(
-                    width: 48,
-                    height: 48,
-                    decoration: const BoxDecoration(
-                      color: AppColors.arcadeCard,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.arrow_back_rounded,
-                      color: AppColors.arcadeText,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'SETTINGS',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.outfit(
-                      color: Colors.white,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
+              Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => Navigator.pop(context),
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: const BoxDecoration(
+                        color: AppColors.arcadeCard,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: AppColors.arcadeText,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'SETTINGS',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.outfit(
+                        color: Colors.white,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 48),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _switch('Sound', _sound, (value) {
+                setState(() => _sound = value);
+                AudioManager.isSoundEnabled = value;
+                _setPref('sound_enabled', value);
+              }),
+              _switch('Background music', _backgroundMusic, (value) {
+                setState(() => _backgroundMusic = value);
+                _setPref('background_music_enabled', value);
+              }),
+              _switch('Vibration', _vibration, (value) {
+                setState(() => _vibration = value);
+                if (value) HapticFeedback.lightImpact();
+                _setPref('vibration_enabled', value);
+              }),
+              _switch('Free text with buddies', _freeText, (value) async {
+                setState(() => _freeText = value);
+                await _setPref('free_text_enabled', value);
+                await _service.setFreeText(value);
+              }),
+              _settingRow(
+                'Language',
+                DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _language,
+                    dropdownColor: const Color(0xFF102A43),
+                    style: const TextStyle(color: Colors.white),
+                    items: const [
+                      DropdownMenuItem(
+                          value: 'English', child: Text('English')),
+                      DropdownMenuItem(value: 'Hindi', child: Text('Hindi')),
+                    ],
+                    onChanged: (value) async {
+                      if (value == null) return;
+                      setState(() => _language = value);
+                      final prefs = await SharedPreferences.getInstance();
+                      await prefs.setString('language', value);
+                    },
+                  ),
                 ),
-                const SizedBox(width: 48),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _switch('Sound', _sound, (value) {
-              setState(() => _sound = value);
-              AudioManager.isSoundEnabled = value;
-              _setPref('sound_enabled', value);
-            }),
-            _switch('Vibration', _vibration, (value) {
-              setState(() => _vibration = value);
-              if (value) HapticFeedback.lightImpact();
-              _setPref('vibration_enabled', value);
-            }),
-            _switch('Free text with buddies', _freeText, (value) async {
-              setState(() => _freeText = value);
-              await _setPref('free_text_enabled', value);
-              await _service.setFreeText(value);
-            }),
-            const SizedBox(height: 18),
-            Text('BLOCKED PLAYERS',
-                style: GoogleFonts.outfit(
-                    color: AppColors.goldStart,
-                    fontWeight: FontWeight.w900)),
-            const SizedBox(height: 8),
-            if (_blocked.isEmpty)
-              const Text('No blocked players',
-                  style: TextStyle(color: AppColors.arcadeTextMuted)),
-            ..._blocked.map((item) {
-              final player = item as Map;
-              return ListTile(
-                title: Text(player['username'].toString(),
-                    style: const TextStyle(color: AppColors.arcadeText)),
-                trailing: TextButton(
-                  child: const Text('Unblock'),
-                  onPressed: () async {
-                    await _service.unblockPlayer(player['_id'].toString());
-                    await _load();
+              ),
+              _settingRow(
+                'Tutorial',
+                TextButton(
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Tutorial will open here')),
+                    );
                   },
+                  child: const Text('Play'),
                 ),
-              );
-            }),
+              ),
+              _settingRow(
+                'Theme',
+                TextButton(
+                  onPressed: () => context.read<ThemeProvider>().toggleTheme(),
+                  child: const Text('Change'),
+                ),
+              ),
+              _settingRow(
+                'Privacy Policy',
+                TextButton(
+                  onPressed: () => _showInfoDialog(
+                    'Privacy Policy',
+                    'Privacy policy information will be shown here.',
+                  ),
+                  child: const Text('View'),
+                ),
+              ),
+              _settingRow(
+                'Support Email',
+                TextButton(
+                  onPressed: () => _showInfoDialog(
+                    'Support',
+                    'support@dotsandboxes.game',
+                  ),
+                  child: const Text('Compose'),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text('BLOCKED PLAYERS',
+                  style: GoogleFonts.outfit(
+                      color: AppColors.goldStart, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              if (_blocked.isEmpty)
+                const Text('No blocked players',
+                    style: TextStyle(color: AppColors.arcadeTextMuted)),
+              ..._blocked.map((item) {
+                final player = item as Map;
+                return ListTile(
+                  title: Text(player['username'].toString(),
+                      style: const TextStyle(color: AppColors.arcadeText)),
+                  trailing: TextButton(
+                    child: const Text('Unblock'),
+                    onPressed: () async {
+                      await _service.unblockPlayer(player['_id'].toString());
+                      await _load();
+                    },
+                  ),
+                );
+              }),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _settingRow(String label, Widget action) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: AppColors.arcadeCard,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.arcadeCardBorder),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: GoogleFonts.outfit(
+                color: AppColors.arcadeText,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          action,
+        ],
+      ),
+    );
+  }
+
+  void _showInfoDialog(String title, String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
       ),
     );
   }
@@ -654,8 +1130,7 @@ class _ArcadeSettingsScreenState extends State<ArcadeSettingsScreen> {
       child: SwitchListTile(
         title: Text(label,
             style: GoogleFonts.outfit(
-                color: AppColors.arcadeText,
-                fontWeight: FontWeight.w700)),
+                color: AppColors.arcadeText, fontWeight: FontWeight.w700)),
         value: value,
         activeColor: AppColors.goldStart,
         onChanged: onChanged,

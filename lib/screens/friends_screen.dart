@@ -257,8 +257,7 @@ class _FriendsScreenState extends State<FriendsScreen>
       child: Row(
         children: [
           if (widget.showBackButton) ...[
-            InkWell(
-              borderRadius: BorderRadius.circular(24),
+            GestureDetector(
               onTap: () => Navigator.pop(context),
               child: Container(
                 width: 48,
@@ -276,41 +275,51 @@ class _FriendsScreenState extends State<FriendsScreen>
             ),
             const SizedBox(width: 12),
           ],
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1565C0).withValues(alpha: 0.3),
-              shape: BoxShape.circle,
-              border: Border.all(
-                  color: const Color(0xFF4FC3F7).withValues(alpha: 0.4)),
+          Expanded(
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1565C0).withValues(alpha: 0.3),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                        color: const Color(0xFF4FC3F7).withValues(alpha: 0.4)),
+                  ),
+                  child: const Icon(Icons.group_rounded,
+                      color: Color(0xFF4FC3F7), size: 24),
+                ),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'My Buddies',
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.outfit(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                      Text(
+                        '$onlineCount Online',
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF4FC3F7),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            child: const Icon(Icons.group_rounded,
-                color: Color(0xFF4FC3F7), size: 24),
           ),
-          const SizedBox(width: 14),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'My Buddies',
-                style: GoogleFonts.outfit(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              Text(
-                '$onlineCount Online',
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF4FC3F7),
-                ),
-              ),
-            ],
-          ),
-          const Spacer(),
           GestureDetector(
             onTap: fp.refresh,
             child: Container(

@@ -2052,6 +2052,7 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
     offsetX = (size.x - boardWidth) / 2;
     double extraVertical = availableHeight - boardHeight;
     offsetY = topStart + (extraVertical > 0 ? extraVertical / 2 : 0);
+    offsetY = max(0, offsetY - 40);
 
     dots = [];
     for (int i = 0; i < gridSize; i++) {

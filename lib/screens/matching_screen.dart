@@ -10,11 +10,12 @@ import 'package:socket_io_client/socket_io_client.dart' as IO;
 import '../models/player.dart';
 import '../widgets/avatar_widget.dart';
 import '../widgets/arcade_background.dart';
+import '../widgets/coin_toss_widget.dart';
 import '../game/dot_and_box_game.dart';
 import '../service/socket_service.dart';
 import '../provider/friends_provider.dart';
 import '../theme/app_colors.dart';
-import 'friends_screen.dart';
+import 'play_with_online_friends_screen.dart';
 import 'shared_game_screen.dart';
 
 class MatchingScreen extends StatefulWidget {
@@ -58,22 +59,27 @@ class _MatchingScreenState extends State<MatchingScreen>
   late AnimationController _rotationController;
   late AnimationController _connectController;
   late Animation<double> _connectProgress;
-  late AnimationController _feeMergeController;
-  late Animation<double> _feeMergeAnimation;
-  
+
   Timer? _countdownTimer;
   int _secondsLeft = 30;
-  bool _isConnecting = false; // true once opponent matches and transition starts
+  bool _isConnecting =
+      false; // true once opponent matches and transition starts
   bool _timedOut = false;
   bool _cancelled = false;
   Player? _liveOpponent;
   bool _gameStarted = false;
+  bool _showCoinToss = false;
+  String _tossStartingPlayerId = '';
+  String _tossId = '';
+  String _matchedRoom = '';
+  int _matchedGridSize = 5;
+  bool _matchedYouStart = true;
 
   @override
   void initState() {
     super.initState();
     _liveOpponent = widget.opponent;
-    
+
     // 1. Rotation animation for the ticker circle
     _rotationController = AnimationController(
       vsync: this,
@@ -89,17 +95,7 @@ class _MatchingScreenState extends State<MatchingScreen>
       CurvedAnimation(parent: _connectController, curve: Curves.easeInOutSine),
     );
 
-    // 3. Entry fee merge animation
-    _feeMergeController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    );
-    _feeMergeAnimation = CurvedAnimation(
-      parent: _feeMergeController,
-      curve: Curves.easeInOutBack,
-    );
-
-    // 4. Countdown timer starting at 30s
+    // 3. Countdown timer starting at 30s
     _startTimer();
 
     // If opponent is already present at start, trigger transition
@@ -178,7 +174,8 @@ class _MatchingScreenState extends State<MatchingScreen>
       _onErrorHandler = (msg) {
         if (!mounted || _cancelled) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg.toString()), backgroundColor: Colors.redAccent),
+          SnackBar(
+              content: Text(msg.toString()), backgroundColor: Colors.redAccent),
         );
         _cancelAndExit();
       };
@@ -273,17 +270,30 @@ class _MatchingScreenState extends State<MatchingScreen>
             usernameSet: true,
           );
 
+    final toss = data is Map ? data['toss'] : null;
+    final tossStartingPlayerId =
+        toss is Map ? toss['startingPlayerId']?.toString() ?? '' : '';
+    final tossId = toss is Map ? toss['tossId']?.toString() ?? '' : '';
+
     setState(() {
       _liveOpponent = oppPlayer;
       _isConnecting = true;
+      _showCoinToss = true;
+      _tossStartingPlayerId = tossStartingPlayerId;
+      _tossId = tossId;
+      _matchedRoom = matchedRoom;
+      _matchedGridSize = gridSize;
+      _matchedYouStart = youStart;
     });
 
     _countdownTimer?.cancel();
     _connectController.forward();
-    _feeMergeController.forward();
+  }
 
-    await Future.delayed(const Duration(milliseconds: 1700));
+  void _navigateToTossResultGame() {
     if (!mounted || _cancelled) return;
+    final oppPlayer = _liveOpponent;
+    if (oppPlayer == null) return;
 
     final socketService = Provider.of<SocketService>(context, listen: false);
     final activeSocket = widget.socket ?? socketService.socket;
@@ -292,10 +302,16 @@ class _MatchingScreenState extends State<MatchingScreen>
       print('❌ Socket not available for starting game');
       return;
     }
+    if (_tossId.isNotEmpty) {
+      activeSocket.emit('coin_toss_complete', {
+        'roomId': _matchedRoom,
+        'tossId': _tossId,
+      });
+    }
 
     final game = DotsAndBoxesGame(
       socket: activeSocket,
-      roomId: matchedRoom,
+      roomId: _matchedRoom,
       onUpdateUI: () {},
       isMultiplayerMode: true,
       isComputerMode: false,
@@ -304,8 +320,8 @@ class _MatchingScreenState extends State<MatchingScreen>
       player1: widget.you,
       player2: oppPlayer,
       entryFee: widget.entryFee,
-      gridSize: gridSize,
-      initialTurn: youStart,
+      gridSize: _matchedGridSize,
+      initialTurn: _matchedYouStart,
     );
 
     Navigator.pushReplacement(
@@ -363,7 +379,6 @@ class _MatchingScreenState extends State<MatchingScreen>
     });
     _countdownTimer?.cancel();
     _connectController.forward();
-    _feeMergeController.forward();
   }
 
   @override
@@ -397,7 +412,6 @@ class _MatchingScreenState extends State<MatchingScreen>
     }
     _rotationController.dispose();
     _connectController.dispose();
-    _feeMergeController.dispose();
     _countdownTimer?.cancel();
     super.dispose();
   }
@@ -422,285 +436,346 @@ class _MatchingScreenState extends State<MatchingScreen>
         if (!didPop) _cancelAndExit();
       },
       child: Scaffold(
-      body: ArcadeBackground(
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              return SingleChildScrollView(
-                physics: const ClampingScrollPhysics(),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: constraints.maxHeight,
-                  ),
-                  child: IntrinsicHeight(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // 1. Back button & Title Header
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: 40,
-                                height: 40,
-                                child: Material(
-                                  color: AppColors.arcadeRed,
-                                  shape: const CircleBorder(
-                                    side: BorderSide(
-                                      color: Colors.white,
-                                      width: 2,
-                                    ),
-                                  ),
-                                  child: IconButton(
-                                    icon: const Icon(
-                                      Icons.arrow_back_ios_new,
-                                      color: Colors.white,
-                                      size: 17,
-                                    ),
-                                    onPressed: _cancelAndExit,
-                                    padding: EdgeInsets.zero,
-                                    tooltip: 'Back',
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                child: Text(
-                                  widget.isFriendMode
-                                      ? "Play with Friends"
-                                      : "Quick Free (1v1)",
-                                  textAlign: TextAlign.center,
-                                  style: GoogleFonts.outfit(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 40),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 6),
-
-                        // App Logo & Match Status
-                        ZoomIn(
-                          duration: const Duration(milliseconds: 600),
-                          child: Column(
-                            children: [
-                              const DotsBoxesLogo(size: 56),
-                              const SizedBox(height: 8),
-                              Text(
-                                _isConnecting
-                                    ? "MATCH FOUND!"
-                                    : _timedOut
-                                        ? "CONNECTION TIMED OUT"
-                                        : "FINDING OPPONENT",
-                                style: GoogleFonts.outfit(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                  color: _timedOut ? AppColors.arcadeRed : Colors.amber,
-                                  letterSpacing: 1.4,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 6),
-
-                        // Timer section
-                        Text(
-                          _formatTimer(_secondsLeft),
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.robotoMono(
-                            fontSize: 30,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.amber.shade400,
-                          ),
-                        ),
-                        Text(
-                          !isSocketConnected && !_isConnecting
-                              ? "Check your internet connection..."
-                              : "Expected time 00:30",
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.outfit(
-                            fontSize: 12.5,
-                            color: !isSocketConnected && !_isConnecting
-                                ? Colors.orangeAccent
-                                : Colors.white54,
-                          ),
-                        ),
-
-                        if (_liveOpponent != null || _isConnecting) ...[
-                          const SizedBox(height: 10),
-                          _buildEntryFeeMergeAnimation(),
-                        ],
-
-                        const SizedBox(height: 12),
-
-                        // 3. Central Circular VS visual or Timeout Retry Card
-                        _timedOut
-                            ? _buildTimeoutRetryCard(width)
-                            : _isConnecting
-                                ? _buildMatchFoundCard(width)
-                                : widget.isFriendMode &&
-                                        _liveOpponent == null &&
-                                        widget.roomId != null
-                                    ? _buildFriendRoomPanel(width)
-                                    : Center(
-                          child: SizedBox(
-                            width: loaderSize,
-                            height: loaderSize,
-                            child: Stack(
-                              alignment: Alignment.center,
+        body: ArcadeBackground(
+          child: SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  physics: const ClampingScrollPhysics(),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight,
+                    ),
+                    child: IntrinsicHeight(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // 1. Back button & Title Header
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 6),
+                            child: Row(
                               children: [
-                                // A: Background ring (glow)
-                                Container(
-                                  width: loaderSize * 0.82,
-                                  height: loaderSize * 0.82,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.blueAccent.withValues(alpha: 0.15),
-                                        blurRadius: 40,
-                                        spreadRadius: 5,
+                                SizedBox(
+                                  width: 40,
+                                  height: 40,
+                                  child: Material(
+                                    color: AppColors.arcadeRed,
+                                    shape: const CircleBorder(
+                                      side: BorderSide(
+                                        color: Colors.white,
+                                        width: 2,
                                       ),
-                                    ],
-                                  ),
-                                ),
-
-                                // B: Rotating Dash Ticker ring
-                                RotationTransition(
-                                  turns: _rotationController,
-                                  child: CustomPaint(
-                                    size: Size(loaderSize * 0.90, loaderSize * 0.90),
-                                    painter: MatchingCircularTickerPainter(
-                                      color: Colors.amber.withValues(alpha: 0.85),
+                                    ),
+                                    child: IconButton(
+                                      icon: const Icon(
+                                        Icons.arrow_back_ios_new,
+                                        color: Colors.white,
+                                        size: 17,
+                                      ),
+                                      onPressed: _cancelAndExit,
+                                      padding: EdgeInsets.zero,
+                                      tooltip: 'Back',
                                     ),
                                   ),
                                 ),
-
-                                // C: Connect Indicator (Solid drawing on match success)
-                                AnimatedBuilder(
-                                  animation: _connectProgress,
-                                  builder: (context, child) {
-                                    return CustomPaint(
-                                      size: Size(loaderSize * 0.92, loaderSize * 0.92),
-                                      painter: SolidConnectionRingPainter(
-                                        progress: _connectProgress.value,
-                                        color: Colors.tealAccent,
-                                      ),
-                                    );
-                                  },
-                                ),
-
-                                // D: Inner components (Left player, Center VS, Right Player/Empty)
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                                  children: [
-                                    // Left Avatar (You)
-                                    _buildPlayerSlot(
-                                      name: widget.you.username,
-                                      profileImage: widget.you.profileImage,
-                                      isYou: true,
-                                    ),
-
-                                    // Center VS Indicator
-                                    Container(
-                                      width: 50,
-                                      height: 50,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        gradient: const LinearGradient(
-                                          colors: [Colors.blueAccent, Color(0xFF0D47A1)],
-                                          begin: Alignment.topLeft,
-                                          end: Alignment.bottomRight,
-                                        ),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: Colors.blueAccent.withValues(alpha: 0.4),
-                                            blurRadius: 10,
-                                            spreadRadius: 1,
-                                          ),
+                                Expanded(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 7),
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [
+                                          Color(0xFFC62828),
+                                          Color(0xFFE53935),
                                         ],
                                       ),
-                                      child: Center(
-                                        child: Text(
-                                          "VS",
-                                          style: GoogleFonts.outfit(
-                                            color: Colors.white,
-                                            fontSize: 20,
-                                            fontWeight: FontWeight.w900,
-                                            fontStyle: FontStyle.italic,
-                                          ),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                          color: const Color(0xFFFFD54F),
+                                          width: 2),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Color(0x66000000),
+                                          blurRadius: 5,
+                                          offset: Offset(0, 3),
                                         ),
+                                      ],
+                                    ),
+                                    child: Text(
+                                      widget.isFriendMode
+                                          ? "PLAY WITH FRIENDS"
+                                          : "ONLINE MULTIPLAYER",
+                                      textAlign: TextAlign.center,
+                                      style: GoogleFonts.outfit(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w900,
+                                        color: Colors.white,
+                                        letterSpacing: 0.5,
                                       ),
                                     ),
-
-                                    // Right Avatar (Opponent or Empty)
-                                    _buildPlayerSlot(
-                                      name: _liveOpponent?.username ?? "Empty",
-                                      profileImage: _liveOpponent?.profileImage,
-                                      isYou: false,
-                                      isEmpty: _liveOpponent == null,
-                                    ),
-                                  ],
+                                  ),
                                 ),
+                                const SizedBox(width: 40),
                               ],
                             ),
                           ),
-                        ),
 
-                        const Spacer(),
+                          const SizedBox(height: 6),
 
-                        // Entry Fee info box
-                        Center(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 20, vertical: 12),
-                            decoration: BoxDecoration(
-                              color: AppColors.arcadeCard,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: AppColors.arcadeCardBorder,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
+                          // App Logo & Match Status
+                          ZoomIn(
+                            duration: const Duration(milliseconds: 600),
+                            child: Column(
                               children: [
-                                const Icon(
-                                  Icons.monetization_on,
-                                  color: Colors.amber,
-                                  size: 22,
-                                ),
-                                const SizedBox(width: 8),
+                                const DotsBoxesLogo(size: 56),
+                                const SizedBox(height: 8),
                                 Text(
-                                  "ENTRY: ${widget.entryFee} COINS",
+                                  _isConnecting
+                                      ? "MATCH FOUND!"
+                                      : _timedOut
+                                          ? "CONNECTION TIMED OUT"
+                                          : "FINDING OPPONENT",
                                   style: GoogleFonts.outfit(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w900,
-                                    color: AppColors.arcadeText,
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w800,
+                                    color: _timedOut
+                                        ? AppColors.arcadeRed
+                                        : Colors.amber,
+                                    letterSpacing: 1.4,
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        ),
-                        
-                        const SizedBox(height: 20),
-                      ],
+
+                          const SizedBox(height: 6),
+
+                          // Timer section
+                          Text(
+                            _formatTimer(_secondsLeft),
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.robotoMono(
+                              fontSize: 30,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.amber.shade400,
+                            ),
+                          ),
+                          Text(
+                            !isSocketConnected && !_isConnecting
+                                ? "Check your internet connection..."
+                                : "Expected time 00:30",
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.outfit(
+                              fontSize: 12.5,
+                              color: !isSocketConnected && !_isConnecting
+                                  ? Colors.orangeAccent
+                                  : Colors.white54,
+                            ),
+                          ),
+
+                          const SizedBox(height: 12),
+
+                          // 3. Central Circular VS visual or Timeout Retry Card
+                          _timedOut
+                              ? _buildTimeoutRetryCard(width)
+                              : _showCoinToss
+                                  ? CoinTossWidget(
+                                      player1: widget.you,
+                                      player2:
+                                          _liveOpponent ?? widget.opponent!,
+                                      startingPlayerId: _tossStartingPlayerId,
+                                      onComplete: _navigateToTossResultGame,
+                                    )
+                                  : widget.isFriendMode &&
+                                          _liveOpponent == null &&
+                                          widget.roomId != null
+                                      ? _buildFriendRoomPanel(width)
+                                      : Center(
+                                          child: SizedBox(
+                                            width: loaderSize,
+                                            height: loaderSize,
+                                            child: Stack(
+                                              alignment: Alignment.center,
+                                              children: [
+                                                // A: Background ring (glow)
+                                                Container(
+                                                  width: loaderSize * 0.82,
+                                                  height: loaderSize * 0.82,
+                                                  decoration: BoxDecoration(
+                                                    shape: BoxShape.circle,
+                                                    boxShadow: [
+                                                      BoxShadow(
+                                                        color: Colors.blueAccent
+                                                            .withValues(
+                                                                alpha: 0.15),
+                                                        blurRadius: 40,
+                                                        spreadRadius: 5,
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+
+                                                // B: Rotating Dash Ticker ring
+                                                RotationTransition(
+                                                  turns: _rotationController,
+                                                  child: CustomPaint(
+                                                    size: Size(
+                                                        loaderSize * 0.90,
+                                                        loaderSize * 0.90),
+                                                    painter:
+                                                        MatchingCircularTickerPainter(
+                                                      color: Colors.amber
+                                                          .withValues(
+                                                              alpha: 0.85),
+                                                    ),
+                                                  ),
+                                                ),
+
+                                                // C: Connect Indicator (Solid drawing on match success)
+                                                AnimatedBuilder(
+                                                  animation: _connectProgress,
+                                                  builder: (context, child) {
+                                                    return CustomPaint(
+                                                      size: Size(
+                                                          loaderSize * 0.92,
+                                                          loaderSize * 0.92),
+                                                      painter:
+                                                          SolidConnectionRingPainter(
+                                                        progress:
+                                                            _connectProgress
+                                                                .value,
+                                                        color:
+                                                            Colors.tealAccent,
+                                                      ),
+                                                    );
+                                                  },
+                                                ),
+
+                                                // D: Inner components (Left player, Center VS, Right Player/Empty)
+                                                Row(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment
+                                                          .spaceEvenly,
+                                                  children: [
+                                                    // Left Avatar (You)
+                                                    _buildPlayerSlot(
+                                                      name: widget.you.username,
+                                                      profileImage: widget
+                                                          .you.profileImage,
+                                                      isYou: true,
+                                                    ),
+
+                                                    // Center VS Indicator
+                                                    Container(
+                                                      width: 50,
+                                                      height: 50,
+                                                      decoration: BoxDecoration(
+                                                        shape: BoxShape.circle,
+                                                        gradient:
+                                                            const LinearGradient(
+                                                          colors: [
+                                                            Colors.blueAccent,
+                                                            Color(0xFF0D47A1)
+                                                          ],
+                                                          begin:
+                                                              Alignment.topLeft,
+                                                          end: Alignment
+                                                              .bottomRight,
+                                                        ),
+                                                        boxShadow: [
+                                                          BoxShadow(
+                                                            color: Colors
+                                                                .blueAccent
+                                                                .withValues(
+                                                                    alpha: 0.4),
+                                                            blurRadius: 10,
+                                                            spreadRadius: 1,
+                                                          ),
+                                                        ],
+                                                      ),
+                                                      child: Center(
+                                                        child: Text(
+                                                          "VS",
+                                                          style: GoogleFonts
+                                                              .outfit(
+                                                            color: Colors.white,
+                                                            fontSize: 20,
+                                                            fontWeight:
+                                                                FontWeight.w900,
+                                                            fontStyle: FontStyle
+                                                                .italic,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+
+                                                    // Right Avatar (Opponent or Empty)
+                                                    _buildPlayerSlot(
+                                                      name: _liveOpponent
+                                                              ?.username ??
+                                                          "Empty",
+                                                      profileImage:
+                                                          _liveOpponent
+                                                              ?.profileImage,
+                                                      isYou: false,
+                                                      isEmpty:
+                                                          _liveOpponent == null,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+
+                          const Spacer(),
+
+                          // Entry Fee info box
+                          Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 20, vertical: 12),
+                              decoration: BoxDecoration(
+                                color: AppColors.arcadeCard,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: AppColors.arcadeCardBorder,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.monetization_on,
+                                    color: Colors.amber,
+                                    size: 22,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    "ENTRY: ${widget.entryFee} COINS",
+                                    style: GoogleFonts.outfit(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w900,
+                                      color: AppColors.arcadeText,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(height: 20),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -866,99 +941,6 @@ class _MatchingScreenState extends State<MatchingScreen>
     );
   }
 
-  Widget _buildMatchFoundCard(double width) {
-    final opponent = _liveOpponent;
-    final pot = widget.entryFee * 2;
-    final prize = (pot * 0.95).floor();
-
-    return Container(
-      width: width * 0.86,
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-      decoration: BoxDecoration(
-        color: AppColors.arcadeCard,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white, width: 2.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.28),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppColors.arcadeRed,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white, width: 2),
-            ),
-            child: Text(
-              'MATCH FOUND!',
-              style: GoogleFonts.outfit(
-                color: Colors.white,
-                fontSize: 17,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.8,
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              _buildCardPlayer(widget.you.username, widget.you.profileImage),
-              Container(
-                width: 44,
-                height: 44,
-                decoration: const BoxDecoration(
-                  color: AppColors.goldStart,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  'VS',
-                  style: GoogleFonts.outfit(
-                    color: AppColors.arcadeText,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              _buildCardPlayer(
-                opponent?.username ?? 'Opponent',
-                opponent?.profileImage,
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: _matchValue(
-                  'ENTRY',
-                  '${widget.entryFee}',
-                  AppColors.arcadeTextMuted,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _matchValue(
-                  'PRIZE',
-                  '$prize',
-                  AppColors.arcadeGreen,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildFriendRoomPanel(double width) {
     final roomCode = widget.roomId!;
     return Container(
@@ -1027,8 +1009,7 @@ class _MatchingScreenState extends State<MatchingScreen>
                   tooltip: 'Copy room code',
                   onPressed: () async {
                     final messenger = ScaffoldMessenger.of(context);
-                    await Clipboard.setData(
-                        ClipboardData(text: roomCode));
+                    await Clipboard.setData(ClipboardData(text: roomCode));
                     if (!mounted) return;
                     messenger.showSnackBar(
                       const SnackBar(content: Text('Room code copied')),
@@ -1176,9 +1157,9 @@ class _MatchingScreenState extends State<MatchingScreen>
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => const FriendsScreen(
-          showHeader: true,
-          inviteMode: true,
+        builder: (_) => const PlayWithFriend(
+          isEmbedded: false,
+          initialTabIndex: 1,
         ),
       ),
     );
@@ -1240,220 +1221,7 @@ class _MatchingScreenState extends State<MatchingScreen>
       ),
     );
   }
-
-  Widget _buildCardPlayer(String name, String? profileImage) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AvatarWidget(
-          username: name,
-          profileImage: profileImage,
-          radius: 30,
-        ),
-        const SizedBox(height: 7),
-        SizedBox(
-          width: 84,
-          child: Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
-              color: AppColors.arcadeText,
-              fontWeight: FontWeight.w900,
-              fontSize: 13,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _matchValue(String label, String value, Color valueColor) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.arcadeCardSoft,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.arcadeCardBorder),
-      ),
-      child: Column(
-        children: [
-          Text(
-            label,
-            style: GoogleFonts.outfit(
-              color: AppColors.arcadeTextMuted,
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.monetization_on_rounded,
-                color: AppColors.goldStart,
-                size: 17,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                value,
-                style: GoogleFonts.outfit(
-                  color: valueColor,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEntryFeeMergeAnimation() {
-    if (_liveOpponent == null && !_isConnecting) {
-      return const SizedBox(height: 44);
-    }
-
-    final int potAmount = widget.entryFee * 2;
-
-    return AnimatedBuilder(
-      animation: _feeMergeAnimation,
-      builder: (context, _) {
-        final double t = _feeMergeAnimation.value;
-        if (t < 0.65) {
-          final double slideIn = (t / 0.65).clamp(0.0, 1.0);
-          return SizedBox(
-            height: 44,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Left player entry fee moving towards center
-                Transform.translate(
-                  offset: Offset(50 * (1 - slideIn), 0),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1565C0),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                          color: const Color(0xFF4FC3F7), width: 1.5),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF1565C0).withValues(alpha: 0.5),
-                          blurRadius: 6,
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text("🪙", style: TextStyle(fontSize: 12)),
-                        const SizedBox(width: 4),
-                        Text(
-                          "${widget.entryFee}",
-                          style: GoogleFonts.robotoMono(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 20),
-                // Right player entry fee moving towards center
-                Transform.translate(
-                  offset: Offset(-50 * (1 - slideIn), 0),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1565C0),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                          color: const Color(0xFFFFD54F), width: 1.5),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFFFFD54F).withValues(alpha: 0.4),
-                          blurRadius: 6,
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text("🪙", style: TextStyle(fontSize: 12)),
-                        const SizedBox(width: 4),
-                        Text(
-                          "${widget.entryFee}",
-                          style: GoogleFonts.robotoMono(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        } else {
-          // Merged Pot Banner with Golden Pulse
-          final double pulse = ((t - 0.65) / 0.35).clamp(0.0, 1.0);
-          return SizedBox(
-            height: 44,
-            child: Center(
-              child: Transform.scale(
-                scale: 0.85 + (0.15 * pulse),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFFFD54F), Color(0xFFFF8F00)],
-                    ),
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFFFD54F).withValues(alpha: 0.6),
-                        blurRadius: 12,
-                        spreadRadius: 2,
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text("🏆", style: TextStyle(fontSize: 16)),
-                      const SizedBox(width: 6),
-                      Text(
-                        "TOTAL POT: $potAmount COINS",
-                        style: GoogleFonts.outfit(
-                          color: const Color(0xFF0D1B4B),
-                          fontWeight: FontWeight.w900,
-                          fontSize: 13,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
-      },
-    );
-  }
 }
-
 
 // Custom Painter to draw matching circular ticker ticks
 class MatchingCircularTickerPainter extends CustomPainter {
@@ -1478,7 +1246,7 @@ class MatchingCircularTickerPainter extends CustomPainter {
       paint.color = color.withValues(alpha: 0.1 + (progress * 0.9));
 
       final double angle = (i * 2 * math.pi) / tickCount;
-      
+
       // Define lines of tick
       final double innerRadius = radius - 8;
       final double outerRadius = radius;
@@ -1546,7 +1314,7 @@ class MiniDotsGridPainter extends CustomPainter {
     final dotPaint = Paint()
       ..color = Colors.amber
       ..style = PaintingStyle.fill;
-      
+
     final linePaint = Paint()
       ..color = Colors.amberAccent.withValues(alpha: 0.8)
       ..strokeWidth = 3.5
@@ -1576,4 +1344,3 @@ class MiniDotsGridPainter extends CustomPainter {
   @override
   bool shouldRepaint(CustomPainter oldDelegate) => false;
 }
-

@@ -19,7 +19,7 @@ class ScoreOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Positioned(
-      top: MediaQuery.of(context).padding.top + 10,
+      top: MediaQuery.of(context).padding.top + 30,
       left: 16,
       right: 16,
       child: ValueListenableBuilder<int>(
@@ -143,7 +143,9 @@ class ScoreOverlay extends StatelessWidget {
                         playerId: playerModel.id,
                         username: username,
                         name: username,
-                        country: 'Unknown',
+                        country: playerModel.country.isNotEmpty
+                            ? playerModel.country
+                            : 'Unknown',
                         coins: playerModel.coins,
                         diamonds: playerModel.diamonds,
                         wins: playerModel.wins,
@@ -214,7 +216,8 @@ class ScoreOverlay extends StatelessWidget {
                                     ]
                                   : [
                                       BoxShadow(
-                                        color: activeColor.withValues(alpha: 0.3),
+                                        color:
+                                            activeColor.withValues(alpha: 0.3),
                                         blurRadius: 8,
                                       ),
                                     ],
@@ -268,6 +271,33 @@ class ScoreOverlay extends StatelessWidget {
             child: _buildSpeechBubble(chatMessage, isLeftPlayer),
           ),
         const SizedBox(height: 4),
+        if (playerModel.country.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 92),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1565C0),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: const Color(0xFF4FC3F7),
+                  width: 1,
+                ),
+              ),
+              child: Text(
+                '${_countryFlag(playerModel.country)} ${playerModel.country}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
         Text(
           username,
           style: const TextStyle(
@@ -329,6 +359,20 @@ class ScoreOverlay extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  String _countryFlag(String country) {
+    const flags = {
+      'India': '🇮🇳',
+      'United States': '🇺🇸',
+      'United Kingdom': '🇬🇧',
+      'Canada': '🇨🇦',
+      'Australia': '🇦🇺',
+      'Japan': '🇯🇵',
+      'Germany': '🇩🇪',
+      'France': '🇫🇷',
+    };
+    return flags[country] ?? '';
   }
 
   Widget _buildTurnText(String currentPlayerName, bool isLocalTurn) {

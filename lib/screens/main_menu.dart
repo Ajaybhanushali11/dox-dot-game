@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:provider/provider.dart';
@@ -15,6 +17,7 @@ import '../widgets/arcade_background.dart';
 import 'friends_screen.dart';
 import 'play_with_online_friends_screen.dart';
 import 'arcade_feature_screens.dart';
+import 'wheel_of_coins_screen.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_dimensions.dart';
 import '../theme/app_text_styles.dart';
@@ -27,14 +30,48 @@ class MainMenu extends StatefulWidget {
   State<MainMenu> createState() => _MainMenuState();
 }
 
-class _MainMenuState extends State<MainMenu> {
+class _MainMenuState extends State<MainMenu> with TickerProviderStateMixin {
   bool _isLoading = true;
   int _selectedIndex = 0;
+  bool _coinAnimationActive = false;
+  int _coinAnimationReward = 0;
+  late final AnimationController _coinAnimationController;
 
   @override
   void initState() {
     super.initState();
+    _coinAnimationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    );
     _loadPlayerData();
+  }
+
+  @override
+  void dispose() {
+    _coinAnimationController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openWheelOfCoins() async {
+    final result = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const WheelOfCoinsScreen(),
+      ),
+    );
+    if (!mounted || result == null) return;
+    final reward = (result['reward'] as num?)?.toInt() ?? 0;
+    final coins = (result['coins'] as num?)?.toInt();
+    if (coins != null) {
+      context.read<PlayerProvider>().updatePlayerStats(coins: coins);
+    }
+    setState(() {
+      _coinAnimationReward = reward;
+      _coinAnimationActive = true;
+    });
+    await _coinAnimationController.forward(from: 0);
+    if (mounted) setState(() => _coinAnimationActive = false);
   }
 
   Future<void> _loadPlayerData() async {
@@ -43,8 +80,9 @@ class _MainMenuState extends State<MainMenu> {
     if (mounted) {
       final player = playerProvider.currentPlayer;
       final socketService = Provider.of<SocketService>(context, listen: false);
-      final friendsProvider = Provider.of<FriendsProvider>(context, listen: false);
-      
+      final friendsProvider =
+          Provider.of<FriendsProvider>(context, listen: false);
+
       socketService.onIncomingFriendRequest = (sender) {
         friendsProvider.onIncomingRequestReceived(sender);
       };
@@ -157,7 +195,7 @@ class _MainMenuState extends State<MainMenu> {
 
   Widget _buildCustomBottomNav() {
     return Container(
-      height: 75,
+      height: 76,
       decoration: BoxDecoration(
         color: AppColors.arcadeBlueDeep,
         boxShadow: [
@@ -177,11 +215,11 @@ class _MainMenuState extends State<MainMenu> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          _buildNavItem(0, Icons.dashboard_rounded, 'Home'),
-          _buildNavItem(1, Icons.group_rounded, 'Friends'),
-          _buildNavItem(2, Icons.security_rounded, 'Equipment'),
-          _buildNavItem(3, Icons.wine_bar_rounded, 'Events'),
-          _buildNavItem(4, Icons.storefront_rounded, 'Shop'),
+          _buildNavItem(0, Icons.home_rounded, 'Home'),
+          _buildNavItem(1, Icons.people_alt_rounded, 'Friends'),
+          _buildNavItem(2, Icons.shield_rounded, 'Equipment'),
+          _buildNavItem(3, Icons.emoji_events_rounded, 'Events'),
+          _buildNavItem(4, Icons.shopping_bag_rounded, 'Shop'),
         ],
       ),
     );
@@ -189,43 +227,69 @@ class _MainMenuState extends State<MainMenu> {
 
   Widget _buildNavItem(int index, IconData icon, String label) {
     final isSelected = _selectedIndex == index;
-    
+
     return GestureDetector(
       onTap: () => _onItemTapped(index),
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOutBack,
-        padding: EdgeInsets.symmetric(
-          horizontal: isSelected ? 18.0 : 12.0,
-          vertical: 8.0,
-        ),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? Colors.white.withValues(alpha: 0.16)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusLG),
-        ),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Consumer<FriendsProvider>(
               builder: (context, fp, _) {
-                final int badgeCount = index == 1 ? fp.incomingRequestsCount : 0;
+                final int badgeCount =
+                    index == 1 ? fp.incomingRequestsCount : 0;
                 return Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    AnimatedScale(
-                      scale: isSelected ? 1.2 : 1.0,
+                    AnimatedContainer(
                       duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeOutBack,
+                      curve: Curves.easeOutCubic,
+                      width: isSelected ? 52 : 38,
+                      height: isSelected ? 52 : 38,
+                      margin: EdgeInsets.only(bottom: isSelected ? 0 : 4),
+                      transform: isSelected
+                          ? (Matrix4.identity()..translate(0.0, -3.0))
+                          : Matrix4.identity(),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: isSelected
+                              ? const [Color(0xFFFFF3A6), Color(0xFFFFB300)]
+                              : const [Color(0xFF4FC3F7), Color(0xFF1565C0)],
+                        ),
+                        border: Border.all(
+                          color: isSelected ? Colors.white : Colors.white24,
+                          width: isSelected ? 3 : 1.5,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: isSelected
+                                ? AppColors.arcadeYellow.withValues(alpha: 0.55)
+                                : const Color(0xFF1565C0)
+                                    .withValues(alpha: 0.35),
+                            blurRadius: isSelected ? 14 : 6,
+                            offset: const Offset(0, 4),
+                          ),
+                          BoxShadow(
+                            color: isSelected
+                                ? Colors.white54
+                                : Colors.transparent,
+                            blurRadius: 3,
+                            offset: const Offset(-1, -2),
+                          ),
+                        ],
+                      ),
                       child: Icon(
                         icon,
-                        color: isSelected
-                            ? AppColors.arcadeYellow
-                            : Colors.white70,
-                        size: AppDimensions.iconXL - 12,
+                        color:
+                            isSelected ? const Color(0xFF173B68) : Colors.white,
+                        size: isSelected ? 32 : 26,
                       ),
                     ),
                     if (badgeCount > 0)
@@ -271,11 +335,11 @@ class _MainMenuState extends State<MainMenu> {
                 );
               },
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 2),
             Text(
               label,
               style: AppTextStyles.inter(
-                color: isSelected ? Colors.white : Colors.white70,
+                color: isSelected ? AppColors.arcadeYellow : Colors.white70,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                 fontSize: AppDimensions.fontXS + 1,
                 letterSpacing: 0.5,
@@ -288,77 +352,318 @@ class _MainMenuState extends State<MainMenu> {
   }
 
   Widget _buildHomeContent(dynamic player, Size screenSize) {
-    return ArcadeBackground(
-      child: SafeArea(
-        child: Column(
-          children: [
-            TopCurrencyHeader(
-              onOpenShop: () => _onItemTapped(4),
-            ),
-            const SizedBox(height: 2),
-            const DotsBoxesLogo(size: 84),
-            const SizedBox(height: 6),
-            Text(
-              'DOTS & BOXES',
-              style: AppTextStyles.bungee(
-                color: Colors.white,
-                fontSize: 24,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 430),
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(22, 4, 22, 22),
-                    children: menuData.map((item) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: GamePillButton(
-                          label: item.title,
-                          subtitle: item.subtitle,
-                          icon: item.icon,
-                          height: 56,
-                          borderRadius: 18,
-                          startColor: item.title.contains('MULTIPLAYER')
-                              ? AppColors.arcadeGreen
-                              : item.title.contains('FRIENDS')
-                                  ? AppColors.goldStart
-                                  : item.title.contains('COMPUTER')
-                                      ? AppColors.arcadeRed
-                                      : AppColors.cyanGlow,
-                          endColor: item.title.contains('MULTIPLAYER')
-                              ? const Color(0xFF17A852)
-                              : item.title.contains('FRIENDS')
-                                  ? AppColors.goldEnd
-                                  : item.title.contains('COMPUTER')
-                                      ? const Color(0xFFD32F2F)
-                                      : const Color(0xFF0288D1),
-                          onTap: () {
-                            AudioHelper.playLineTapSound(true);
-                            if (player != null) {
-                              MenuNavigationHandler(context, player: player)
-                                  .navigate(item.title);
-                            } else {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Please login again'),
-                                  duration: Duration(seconds: 2),
-                                ),
-                              );
-                            }
-                          },
-                        ),
-                      );
-                    }).toList(),
+    return Stack(
+      children: [
+        ArcadeBackground(
+          child: SafeArea(
+            child: Column(
+              children: [
+                TopCurrencyHeader(
+                  onOpenShop: () => _onItemTapped(4),
+                ),
+                const SizedBox(height: 2),
+                const DotsBoxesLogo(size: 84),
+                const SizedBox(height: 6),
+                Text(
+                  'DOTS & BOXES',
+                  style: AppTextStyles.bungee(
+                    color: Colors.white,
+                    fontSize: 24,
                   ),
                 ),
-              ),
+                Expanded(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 430),
+                      child: ListView(
+                        shrinkWrap: true,
+                        primary: false,
+                        padding: const EdgeInsets.fromLTRB(22, 4, 22, 22),
+                        children: [
+                          for (final item in menuData) ...[
+                            Padding(
+                              padding: EdgeInsets.only(
+                                bottom: item.title == 'PASS & PLAY' ? 0 : 12,
+                              ),
+                              child: GamePillButton(
+                                label: item.title,
+                                subtitle: item.subtitle,
+                                icon: item.icon,
+                                height: 56,
+                                borderRadius: 18,
+                                startColor: item.title.contains('MULTIPLAYER')
+                                    ? AppColors.arcadeGreen
+                                    : item.title.contains('FRIENDS')
+                                        ? AppColors.goldStart
+                                        : item.title.contains('COMPUTER')
+                                            ? AppColors.arcadeRed
+                                            : AppColors.cyanGlow,
+                                endColor: item.title.contains('MULTIPLAYER')
+                                    ? const Color(0xFF17A852)
+                                    : item.title.contains('FRIENDS')
+                                        ? AppColors.goldEnd
+                                        : item.title.contains('COMPUTER')
+                                            ? const Color(0xFFD32F2F)
+                                            : const Color(0xFF0288D1),
+                                onTap: () {
+                                  AudioHelper.playLineTapSound(true);
+                                  if (player != null) {
+                                    MenuNavigationHandler(context,
+                                            player: player)
+                                        .navigate(item.title);
+                                  } else {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Please login again'),
+                                        duration: Duration(seconds: 2),
+                                      ),
+                                    );
+                                  }
+                                },
+                              ),
+                            ),
+                            if (item.title == 'PASS & PLAY')
+                              Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    _compactHomeAction(
+                                      icon: Icons.emoji_events_rounded,
+                                      colors: const [
+                                        Color(0xFFFFD54F),
+                                        Color(0xFFFF8A00),
+                                      ],
+                                      tooltip: 'Achievements',
+                                      onTap: () => _onItemTapped(3),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    _compactHomeAction(
+                                      icon: Icons.donut_large_rounded,
+                                      colors: const [
+                                        Color(0xFFB39DDB),
+                                        Color(0xFF512DA8),
+                                      ],
+                                      tooltip: 'Lucky Spinner',
+                                      onTap: _openWheelOfCoins,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    _compactHomeAction(
+                                      icon: Icons.settings_rounded,
+                                      colors: const [
+                                        Color(0xFF64B5F6),
+                                        Color(0xFF1565C0),
+                                      ],
+                                      tooltip: 'Settings',
+                                      onTap: () => Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              const ArcadeSettingsScreen(),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
+        ),
+        if (_coinAnimationActive)
+          IgnorePointer(
+            child: AnimatedBuilder(
+              animation: _coinAnimationController,
+              builder: (_, __) {
+                final progress = Curves.easeInOutCubic
+                    .transform(_coinAnimationController.value);
+                final target = Offset(screenSize.width * .78, 58);
+                final start =
+                    Offset(screenSize.width * .5, screenSize.height * .58);
+                return Stack(
+                  children: [
+                    Positioned(
+                      left: target.dx - 30,
+                      top: target.dy + 24,
+                      child: Opacity(
+                        opacity: progress < .15
+                            ? 0
+                            : ((1 - progress) * 2).clamp(0.0, 1.0),
+                        child: Text(
+                          '+$_coinAnimationReward',
+                          style: const TextStyle(
+                            color: Color(0xFFFFD54F),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                    ...List.generate(12, (i) {
+                      final angle = (math.pi * 2 * i / 12) - math.pi / 2;
+                      final spread =
+                          math.sin(progress * math.pi) * (18 + i % 3 * 6);
+                      final dx = math.cos(angle) * spread;
+                      final dy = math.sin(angle) * spread;
+                      final position = Offset(
+                        start.dx + (target.dx - start.dx) * progress + dx,
+                        start.dy +
+                            (target.dy - start.dy) * progress +
+                            dy -
+                            math.sin(progress * math.pi) * 70,
+                      );
+                      final opacity = (1 - progress * .25).clamp(0.0, 1.0);
+                      return Positioned(
+                        left: position.dx - 12,
+                        top: position.dy - 12,
+                        child: Opacity(
+                          opacity: opacity,
+                          child: const Icon(
+                            Icons.monetization_on_rounded,
+                            color: Color(0xFFFFD54F),
+                            size: 24,
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _compactHomeAction({
+    required IconData icon,
+    required List<Color> colors,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: colors,
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              border: Border.all(color: Colors.white, width: 2),
+              boxShadow: [
+                BoxShadow(
+                  color: colors.last.withValues(alpha: 0.42),
+                  blurRadius: 8,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: tooltip == 'Lucky Spinner'
+                ? Padding(
+                    padding: const EdgeInsets.all(5),
+                    child: Image.asset(
+                      'assets/images/lucky_spinner.png',
+                      fit: BoxFit.contain,
+                    ),
+                  )
+                : Icon(icon, color: Colors.white, size: 28),
+          ),
         ),
       ),
     );
   }
+}
+
+class CompactLuckySpinnerPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width * 0.38;
+    final segmentAngle = math.pi * 2 / 8;
+
+    canvas.drawCircle(
+      center,
+      radius + 5,
+      Paint()
+        ..color = const Color(0xFF263238)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
+    );
+    canvas.drawCircle(
+      center,
+      radius + 2,
+      Paint()..color = const Color(0xFFFFC107),
+    );
+
+    const colors = [
+      Color(0xFF1565C0),
+      Color(0xFF42A5F5),
+      Color(0xFFEF5350),
+      Color(0xFFFFC107),
+      Color(0xFF66BB6A),
+      Color(0xFF29B6F6),
+      Color(0xFFAB47BC),
+      Color(0xFFFF7043),
+    ];
+
+    for (var i = 0; i < 8; i++) {
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius - 2),
+        -math.pi / 2 + i * segmentAngle,
+        segmentAngle,
+        true,
+        Paint()..color = colors[i],
+      );
+    }
+
+    canvas.drawCircle(
+      center,
+      7,
+      Paint()..color = const Color(0xFFFFC107),
+    );
+    canvas.drawCircle(
+      center,
+      4,
+      Paint()..color = const Color(0xFF263238),
+    );
+
+    final pointerPath = Path()
+      ..moveTo(center.dx - 5, 1)
+      ..lineTo(center.dx + 5, 1)
+      ..lineTo(center.dx, 9)
+      ..close();
+    canvas.drawPath(
+      pointerPath,
+      Paint()..color = const Color(0xFF263238),
+    );
+
+    canvas.drawCircle(
+      Offset(center.dx - 8, center.dy - 2),
+      1.2,
+      Paint()..color = Colors.white,
+    );
+    canvas.drawCircle(
+      Offset(center.dx + 8, center.dy - 2),
+      1.2,
+      Paint()..color = Colors.white,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

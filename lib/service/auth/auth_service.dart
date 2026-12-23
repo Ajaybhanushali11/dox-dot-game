@@ -260,7 +260,11 @@ class AuthService {
     }
   }
 
-  Future<Map<String, dynamic>> updateUsername(String newUsername) async {
+  Future<Map<String, dynamic>> updateUsername(
+    String newUsername, {
+    String country = '',
+    String profileImage = '',
+  }) async {
     final token = await getToken();
     if (token == null) throw Exception("Token not found");
 
@@ -270,7 +274,11 @@ class AuthService {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $token',
       },
-      body: jsonEncode({'username': newUsername}),
+      body: jsonEncode({
+        'username': newUsername,
+        'country': country,
+        'profileImage': profileImage,
+      }),
     );
 
     final data = jsonDecode(response.body);

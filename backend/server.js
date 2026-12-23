@@ -21,6 +21,7 @@ const playerRoutes = require("./routes/playerRoutes");
 const User = require("./models/user");
 const Game = require("./models/Game");
 const Player = require("./models/Player");
+const SpinTransaction = require("./models/SpinTransaction");
 
 const app = express();
 const server = http.createServer(app);
@@ -507,7 +508,7 @@ app.post("/update-username", async (req, res) => {
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
     const userId = decoded.userId;
-    const { username } = req.body;
+    const { username, country, profileImage } = req.body;
 
     if (!username || username.length < 3 || !/^[a-zA-Z0-9_]+$/.test(username)) {
       return res.status(400).json({ message: "Min 3 characters, alphanumeric & underscore only." });
@@ -524,6 +525,8 @@ app.post("/update-username", async (req, res) => {
     }
 
     player.username = username;
+    if (typeof country === "string") player.country = country.trim();
+    if (typeof profileImage === "string") player.profileImage = profileImage;
     player.usernameSet = true;
     await player.save();
 
@@ -1086,8 +1089,16 @@ io.on("connection", (socket) => {
     console.log(`👥 Player joined room ${roomId}: ${joinerIdStr} (Socket ID: ${socket.id}). Total players: ${room.players.length}`);
 
     if (room.players.length === 2) {
+      if (room.tossIssued) return;
       const [hostId, guestId] = room.players;
-      room.currentPlayer = hostId;
+      const startingIndex = require("crypto").randomInt(2);
+      const startingPlayerId = room.players[startingIndex];
+      room.tossIssued = true;
+      room.toss = {
+        tossId: `${roomId}-${Date.now()}`,
+        startingPlayerId,
+      };
+      room.currentPlayer = startingPlayerId;
       room.scores = { [hostId]: 0, [guestId]: 0 };
 
       const hostPayload = await getPlayerPayload(hostId);
@@ -1099,15 +1110,17 @@ io.on("connection", (socket) => {
       const hostStartPayload = {
         roomId,
         opponent: guestPayload,
-        youStart: true,
+        youStart: hostId === startingPlayerId,
         gridSize: room.gridSize,
+        toss: room.toss,
       };
 
       const guestStartPayload = {
         roomId,
         opponent: hostPayload,
-        youStart: false,
+        youStart: guestId === startingPlayerId,
         gridSize: room.gridSize,
+        toss: room.toss,
       };
 
       // Emit to direct socket connections
@@ -1118,14 +1131,21 @@ io.on("connection", (socket) => {
       emitToUser(hostId, "start_game", hostStartPayload);
       emitToUser(guestId, "start_game", guestStartPayload);
 
-      io.to(roomId).emit("turn_update", {
-        currentPlayer: hostId,
-        turnEndsAt: Date.now() + TURN_DURATION_MS,
-      });
-      scheduleTurnTimer(roomId);
-
       console.log(`🎮 MATCH STARTED in room ${roomId}: ${hostId} vs ${guestId}`);
     }
+  });
+
+  socket.on("coin_toss_complete", ({ roomId, tossId } = {}) => {
+    const room = rooms[roomId];
+    if (!room || !room.toss || room.toss.tossId !== tossId || room.tossCompleted) {
+      return;
+    }
+    room.tossCompleted = true;
+    io.to(roomId).emit("turn_update", {
+      currentPlayer: room.currentPlayer,
+      turnEndsAt: Date.now() + TURN_DURATION_MS,
+    });
+    scheduleTurnTimer(roomId);
   });
 
   socket.on("cancel_match", ({ userId } = {}) => {
@@ -1262,9 +1282,11 @@ io.on("connection", (socket) => {
         const roomGridSize = peerSocket.userData?.gridSize || requestedGridSize;
         
         // Create room with proper structure
+        const startingIndex = require("crypto").randomInt(2);
+        const startingPlayerId = [peerUserId, localUserId][startingIndex];
         rooms[roomId] = {
           players: [peerUserId, localUserId],
-          currentPlayer: peerUserId, // First player (who waited) starts
+          currentPlayer: startingPlayerId,
           lines: [],
           scores: { [peerUserId]: 0, [localUserId]: 0 },
           completedBoxes: [],
@@ -1274,6 +1296,11 @@ io.on("connection", (socket) => {
           isFinished: false,
           cleanupTimer: null,
           timeoutCounts: {},
+          tossIssued: true,
+          toss: {
+            tossId: `${roomId}-${Date.now()}`,
+            startingPlayerId,
+          },
         };
 
         // Join both players to room
@@ -1321,29 +1348,23 @@ io.on("connection", (socket) => {
         const startPayloadPeer = {
           roomId,
           opponent: localPayload,
-          youStart: true,
+          youStart: startingPlayerId === peerUserId,
           gridSize: roomGridSize,
+          toss: rooms[roomId].toss,
         };
         const startPayloadLocal = {
           roomId,
           opponent: peerPayload,
-          youStart: false,
+          youStart: startingPlayerId === localUserId,
           gridSize: roomGridSize,
+          toss: rooms[roomId].toss,
         };
 
         socket.emit("start_game", startPayloadLocal);
         peerSocket.emit("start_game", startPayloadPeer);
-        scheduleTurnTimer(roomId);
 
         emitToUser(peerUserId, "start_game", startPayloadPeer);
         emitToUser(localUserId, "start_game", startPayloadLocal);
-
-        // Broadcast initial turn
-        io.to(roomId).emit("turn_update", {
-          currentPlayer: peerUserId
-        });
-        emitToUser(peerUserId, "turn_update", { currentPlayer: peerUserId });
-        emitToUser(localUserId, "turn_update", { currentPlayer: peerUserId });
 
       } else {
         // Add to waiting queue
@@ -2346,6 +2367,136 @@ app.patch('/api/players/daily-reward', async (req, res) => {
     });
   } catch (e) {
     console.error('Daily reward error:', e);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.post('/api/players/spin', async (req, res) => {
+  const authHeader = req.headers['authorization'];
+  if (!authHeader?.startsWith('Bearer ')) return res.status(401).json({ message: 'Token required' });
+  const token = authHeader.split(' ')[1];
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    const player = await Player.findOne({ userId: decoded.userId });
+    if (!player) return res.status(404).json({ message: 'Player not found' });
+
+    const rewards = [50, 100, 50, 200, 100, 300, 50, 150, 500, 100, 300, 50, 200, 50, 100, 50];
+    const now = new Date();
+    const cooldownMs = 24 * 60 * 60 * 1000;
+    const cutoff = new Date(now.getTime() - cooldownMs);
+    if (player.lastSpinAt && player.lastSpinAt > cutoff) {
+      const nextSpinAt = new Date(player.lastSpinAt.getTime() + cooldownMs);
+      return res.status(400).json({
+        message: 'Lucky spinner is not ready yet',
+        alreadySpun: true,
+        nextSpinAt: nextSpinAt.toISOString(),
+        remainingSeconds: Math.max(0, Math.ceil((nextSpinAt.getTime() - now.getTime()) / 1000)),
+      });
+    }
+
+    const prizeIndex = require('crypto').randomInt(rewards.length);
+    const rewardCoins = rewards[prizeIndex];
+    const spinId = new mongoose.Types.ObjectId().toString();
+
+    await SpinTransaction.create({
+      spinId,
+      player: player._id,
+      userId: player.userId,
+      prizeIndex,
+      rewardCoins,
+      status: 'pending',
+    });
+
+    const claimedPlayer = await Player.findOneAndUpdate(
+      {
+        _id: player._id,
+        $or: [{ lastSpinAt: null }, { lastSpinAt: { $lte: cutoff } }],
+      },
+      {
+        $inc: { coins: rewardCoins },
+        $set: { lastSpinAt: now, lastSpinId: spinId },
+      },
+      { new: true }
+    );
+
+    if (!claimedPlayer) {
+      await SpinTransaction.deleteOne({ spinId, status: 'pending' });
+      const latestPlayer = await Player.findById(player._id);
+      const nextSpinAt = latestPlayer?.lastSpinAt
+        ? new Date(latestPlayer.lastSpinAt.getTime() + cooldownMs)
+        : null;
+      return res.status(400).json({
+        message: 'Lucky spinner is not ready yet',
+        alreadySpun: true,
+        nextSpinAt: nextSpinAt ? nextSpinAt.toISOString() : null,
+      });
+    }
+
+    await SpinTransaction.updateOne(
+      { spinId, status: 'pending' },
+      { $set: { status: 'claimed', claimedAt: now } }
+    );
+
+    res.json({
+      success: true,
+      spinId,
+      prize: { type: 'coins', amount: rewardCoins },
+      prizeIndex,
+      coins: claimedPlayer.coins,
+      diamonds: claimedPlayer.diamonds,
+      nextSpinAt: new Date(now.getTime() + cooldownMs).toISOString(),
+    });
+  } catch (e) {
+    console.error('Lucky spinner error:', e);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.get('/api/players/spin/status', async (req, res) => {
+  const authHeader = req.headers['authorization'];
+  if (!authHeader?.startsWith('Bearer ')) return res.status(401).json({ message: 'Token required' });
+  const token = authHeader.split(' ')[1];
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    const player = await Player.findOne({ userId: decoded.userId });
+    if (!player) return res.status(404).json({ message: 'Player not found' });
+    const now = new Date();
+    const nextSpinAt = player.lastSpinAt
+      ? new Date(player.lastSpinAt.getTime() + 24 * 60 * 60 * 1000)
+      : null;
+    res.json({
+      ready: !nextSpinAt || now >= nextSpinAt,
+      nextSpinAt: nextSpinAt ? nextSpinAt.toISOString() : null,
+      remainingSeconds: nextSpinAt
+        ? Math.max(0, Math.ceil((nextSpinAt.getTime() - now.getTime()) / 1000))
+        : 0,
+    });
+  } catch (e) {
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+app.get('/api/players/spin/history', async (req, res) => {
+  const authHeader = req.headers['authorization'];
+  if (!authHeader?.startsWith('Bearer ')) return res.status(401).json({ message: 'Token required' });
+  const token = authHeader.split(' ')[1];
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    const player = await Player.findOne({ userId: decoded.userId });
+    if (!player) return res.status(404).json({ message: 'Player not found' });
+    const history = await SpinTransaction.find({ player: player._id, status: 'claimed' })
+      .sort({ claimedAt: -1 })
+      .limit(20)
+      .lean();
+    res.json({
+      history: history.map((item) => ({
+        spinId: item.spinId,
+        prizeIndex: item.prizeIndex,
+        rewardCoins: item.rewardCoins,
+        claimedAt: item.claimedAt,
+      })),
+    });
+  } catch (e) {
     res.status(500).json({ message: 'Server error' });
   }
 });

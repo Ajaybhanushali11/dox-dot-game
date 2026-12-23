@@ -23,7 +23,8 @@ class PlayerFeatureService {
     final response = method == 'POST'
         ? await http.post(uri, headers: headers, body: jsonEncode(body ?? {}))
         : method == 'PATCH'
-            ? await http.patch(uri, headers: headers, body: jsonEncode(body ?? {}))
+            ? await http.patch(uri,
+                headers: headers, body: jsonEncode(body ?? {}))
             : await http.get(uri, headers: headers);
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -41,6 +42,15 @@ class PlayerFeatureService {
 
   Future<Map<String, dynamic>> claimDailyReward() =>
       _request('/api/players/daily-reward', method: 'PATCH');
+
+  Future<Map<String, dynamic>> spinLuckyWheel() =>
+      _request('/api/players/spin', method: 'POST');
+
+  Future<Map<String, dynamic>> getLuckySpinStatus() =>
+      _request('/api/players/spin/status');
+
+  Future<Map<String, dynamic>> getLuckySpinHistory() =>
+      _request('/api/players/spin/history');
 
   Future<Map<String, dynamic>> getWeeklyLeaderboard() =>
       _request('/api/players/leaderboard/weekly');
@@ -70,8 +80,7 @@ class PlayerFeatureService {
         method: 'PATCH', body: {'allowFreeText': enabled});
   }
 
-  Future<Map<String, dynamic>> purchaseCosmetic(
-          String itemId, int price) =>
+  Future<Map<String, dynamic>> purchaseCosmetic(String itemId, int price) =>
       _request('/api/players/shop/purchase',
           method: 'POST', body: {'itemId': itemId, 'price': price});
 }

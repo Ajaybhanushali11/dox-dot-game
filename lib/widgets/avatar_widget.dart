@@ -26,10 +26,7 @@ class AvatarWidget extends StatelessWidget {
 
     if (localImage != null && !kIsWeb) {
       provider = FileImage(localImage!);
-    } else if (profileImage != null &&
-        profileImage!.isNotEmpty &&
-        !profileImage!.contains('default_avatar') &&
-        !profileImage!.contains('profile_pic')) {
+    } else if (profileImage != null && profileImage!.isNotEmpty) {
       if (profileImage!.startsWith('http') ||
           profileImage!.startsWith('blob:') ||
           profileImage!.startsWith('data:')) {

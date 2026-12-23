@@ -5,10 +5,14 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 
 import '../component/audio_helper.dart';
+import '../models/player.dart';
 import '../provider/player_provider.dart' show PlayerProvider;
 import '../service/auth/auth_service.dart';
 import '../service/auth/auth_toggle_screen.dart';
@@ -34,6 +38,7 @@ class _UserProfileScreenState extends State<UserProfileScreen>
   late String currentUsername;
   late AnimationController _animController;
   late Animation<double> _fadeAnim;
+  String _playerCode = '';
 
   @override
   void initState() {
@@ -50,6 +55,33 @@ class _UserProfileScreenState extends State<UserProfileScreen>
     _fadeAnim =
         CurvedAnimation(parent: _animController, curve: Curves.easeInOut);
     _animController.forward();
+    _loadOrCreatePlayerCode();
+  }
+
+  Future<void> _loadOrCreatePlayerCode() async {
+    final player =
+        Provider.of<PlayerProvider>(context, listen: false).currentPlayer;
+    final storageKey = 'player_public_code_${player?.id ?? 'guest'}';
+    final preferences = await SharedPreferences.getInstance();
+    String code = preferences.getString(storageKey) ?? '';
+    if (code.isEmpty) {
+      final uuid = const Uuid().v4().replaceAll('-', '').toLowerCase();
+      code = uuid.substring(0, 24);
+      await preferences.setString(storageKey, code);
+    }
+    code = code.toLowerCase();
+    await preferences.setString(storageKey, code);
+    if (!mounted) return;
+    setState(() => _playerCode = code);
+  }
+
+  Future<void> _copyPlayerCode() async {
+    if (_playerCode.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: _playerCode));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Player ID copied')),
+    );
   }
 
   @override
@@ -59,7 +91,7 @@ class _UserProfileScreenState extends State<UserProfileScreen>
     super.dispose();
   }
 
-  Future<void> _pickImage() async {
+  Future<void> _pickImage({ValueChanged<String>? onSelected}) async {
     final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (!mounted) return;
     if (picked != null) {
@@ -83,6 +115,7 @@ class _UserProfileScreenState extends State<UserProfileScreen>
         playerProvider.setPlayer(updatedPlayer);
         await authService.savePlayer(updatedPlayer);
       }
+      onSelected?.call(selectedProfileImage);
       setState(() {
         profileImage = kIsWeb ? null : File(selectedProfileImage);
       });
@@ -91,6 +124,20 @@ class _UserProfileScreenState extends State<UserProfileScreen>
 
   void _showEditDialog() async {
     final controller = TextEditingController(text: currentUsername);
+    final playerProvider =
+        Provider.of<PlayerProvider>(context, listen: false);
+    final initialPlayer = playerProvider.currentPlayer;
+    final countryController =
+        TextEditingController(text: initialPlayer?.country ?? '');
+    String selectedProfileImage =
+        initialPlayer?.profileImage.isNotEmpty == true
+            ? initialPlayer!.profileImage
+            : 'assets/images/default_avatar.png';
+    const demoAvatars = [
+      'assets/images/default_avatar.png',
+      'assets/images/profile_pic.png',
+      'assets/images/computer_avatar.png',
+    ];
     String? localError;
     bool isSaving = false;
 
@@ -103,17 +150,104 @@ class _UserProfileScreenState extends State<UserProfileScreen>
               backgroundColor: const Color(0xFF0D2B6B),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               title: const Text(
-                'Edit Username',
+                'Edit Profile',
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
               ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  GestureDetector(
+                    onTap: () async {
+                      await _pickImage(
+                        onSelected: (image) {
+                          setDialogState(() {
+                            selectedProfileImage = image;
+                          });
+                        },
+                      );
+                    },
+                    child: Stack(
+                      alignment: Alignment.bottomRight,
+                      children: [
+                        Container(
+                          width: 92,
+                          height: 92,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: const Color(0xFFFFD54F),
+                              width: 3,
+                            ),
+                          ),
+                          child: ClipOval(
+                            child: AvatarWidget(
+                              username: currentUsername,
+                              profileImage: selectedProfileImage,
+                              localImage: profileImage,
+                              radius: 46,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1565C0),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt_rounded,
+                            size: 16,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: demoAvatars.map((avatar) {
+                      final isSelected = selectedProfileImage == avatar;
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        child: GestureDetector(
+                          onTap: () {
+                            setDialogState(() {
+                              selectedProfileImage = avatar;
+                            });
+                          },
+                          child: Container(
+                            width: 52,
+                            height: 52,
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: isSelected
+                                    ? const Color(0xFFFFD54F)
+                                    : Colors.white24,
+                                width: isSelected ? 3 : 1,
+                              ),
+                            ),
+                            child: ClipOval(
+                              child: Image.asset(
+                                avatar,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 12),
                   const Text(
-                    'Enter a new unique username.',
+                    'Choose a demo avatar or add a photo',
                     style: TextStyle(color: Colors.white70),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: controller,
                     style: const TextStyle(color: Colors.white),
@@ -131,6 +265,51 @@ class _UserProfileScreenState extends State<UserProfileScreen>
                         borderSide: const BorderSide(color: Color(0xFF4FC3F7), width: 2),
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: [
+                      '',
+                      'India',
+                      'United States',
+                      'United Kingdom',
+                      'Canada',
+                      'Australia',
+                      'Japan',
+                      'Germany',
+                      'France',
+                    ].contains(countryController.text)
+                        ? countryController.text
+                        : '',
+                    dropdownColor: const Color(0xFF102A43),
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      labelText: 'Country',
+                      labelStyle: const TextStyle(color: Colors.white70),
+                      filled: true,
+                      fillColor: Colors.white.withValues(alpha: 0.1),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: '', child: Text('🌍 Earth')),
+                      DropdownMenuItem(value: 'India', child: Text('🇮🇳 India')),
+                      DropdownMenuItem(
+                          value: 'United States', child: Text('🇺🇸 United States')),
+                      DropdownMenuItem(
+                          value: 'United Kingdom',
+                          child: Text('🇬🇧 United Kingdom')),
+                      DropdownMenuItem(value: 'Canada', child: Text('🇨🇦 Canada')),
+                      DropdownMenuItem(
+                          value: 'Australia', child: Text('🇦🇺 Australia')),
+                      DropdownMenuItem(value: 'Japan', child: Text('🇯🇵 Japan')),
+                      DropdownMenuItem(value: 'Germany', child: Text('🇩🇪 Germany')),
+                      DropdownMenuItem(value: 'France', child: Text('🇫🇷 France')),
+                    ],
+                    onChanged: (value) {
+                      countryController.text = value ?? '';
+                    },
                   ),
                   if (localError != null) ...[
                     const SizedBox(height: 8),
@@ -177,10 +356,21 @@ class _UserProfileScreenState extends State<UserProfileScreen>
                           });
 
                           try {
-                            final response = await authService.updateUsername(newUsername);
+                            final response = await authService.updateUsername(
+                              newUsername,
+                              country: countryController.text.trim(),
+                              profileImage: selectedProfileImage,
+                            );
                             if (response['success'] == true) {
                               if (mounted) {
-                                Provider.of<PlayerProvider>(context, listen: false).setPlayer(response['player']);
+                                final updatedPlayer = (response['player'] as Player)
+                                    .copyWith(
+                                      profileImage: selectedProfileImage,
+                                      country: countryController.text.trim(),
+                                    );
+                                Provider.of<PlayerProvider>(context, listen: false)
+                                    .setPlayer(updatedPlayer);
+                                await authService.savePlayer(updatedPlayer);
                                 setState(() {
                                   currentUsername = newUsername;
                                 });
@@ -304,23 +494,7 @@ class _UserProfileScreenState extends State<UserProfileScreen>
               ),
               child: Column(
                 children: [
-                  // ── Avatar Card ──
-                  _buildAvatarCard(player!),
-
-                  const SizedBox(height: 16),
-
-                  // ── Stats Card ──
-                  _buildStatsCard(player),
-
-                  const SizedBox(height: 16),
-
-                  // ── Multiplayer Stats Card ──
-                  _buildMultiplayerCard(player),
-
-                  const SizedBox(height: 16),
-
-                  // ── Currency Card ──
-                  _buildCurrencyCard(player),
+                  _buildStatisticsPanel(player!),
 
                   const SizedBox(height: 24),
 
@@ -332,6 +506,393 @@ class _UserProfileScreenState extends State<UserProfileScreen>
           ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildStatisticsPanel(Player player) {
+    final level = player.level;
+    final targetXP = _getXPTarget(level);
+    final currentLevelXp = (player.xp % targetXP).clamp(0, targetXP);
+    final xpProgress = targetXP > 0
+        ? (currentLevelXp / targetXP).clamp(0.0, 1.0)
+        : 0.0;
+    final totalFinishedGames = player.wins + player.losses;
+    final winRate = totalFinishedGames > 0
+        ? player.wins / totalFinishedGames * 100
+        : 0.0;
+    final streakRating = (player.winStreak.clamp(0, 10) / 10) * 100;
+    final performanceRating =
+        ((winRate * 0.5) + (player.averageScore.clamp(0, 100) * 0.3) +
+                (streakRating * 0.2))
+            .clamp(0, 100)
+            .round();
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF1976D2), Color(0xFF0D47A1)],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFFFD54F), width: 3),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x66000000),
+            blurRadius: 14,
+            offset: Offset(0, 7),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          const SizedBox(height: 18),
+          Container(
+            width: 230,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFC62828),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: const Color(0xFFFFB74D), width: 2),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x99000000),
+                  blurRadius: 5,
+                  offset: Offset(0, 3),
+                ),
+              ],
+            ),
+            child: const Text(
+              'STATISTICS',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.yellowAccent,
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: _buildPlayerCodeCard(player),
+          ),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF123F91),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.white70, width: 2),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 76,
+                    height: 76,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFF4FC3F7), width: 3),
+                    ),
+                    child: ClipOval(
+                      child: AvatarWidget(
+                        username: currentUsername,
+                        profileImage: player.profileImage,
+                        localImage: profileImage,
+                        radius: 38,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          currentUsername,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        if (player.country.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_countryFlag(player.country).isNotEmpty)
+                                Text(
+                                  _countryFlag(player.country),
+                                  style: const TextStyle(fontSize: 14),
+                                )
+                              else
+                                const Icon(
+                                  Icons.public,
+                                  color: Color(0xFF4FC3F7),
+                                  size: 15,
+                                ),
+                              const SizedBox(width: 3),
+                              Text(
+                                player.country.isEmpty
+                                    ? 'Earth'
+                                    : player.country,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        const SizedBox(height: 5),
+                        Row(
+                          children: [
+                            const Icon(Icons.monetization_on,
+                                color: Color(0xFFFFD54F), size: 18),
+                            const SizedBox(width: 4),
+                            Text('${player.coins}',
+                                style: const TextStyle(color: Colors.white)),
+                            const SizedBox(width: 16),
+                            const Icon(Icons.diamond,
+                                color: Color(0xFF4FC3F7), size: 18),
+                            const SizedBox(width: 4),
+                            Text('${player.diamonds}',
+                                style: const TextStyle(color: Colors.white)),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text('Level $level',
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12)),
+                const SizedBox(height: 4),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        height: 18,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF263238),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.18),
+                          ),
+                        ),
+                      ),
+                      FractionallySizedBox(
+                        widthFactor: xpProgress,
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          height: 18,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [
+                                Color(0xFF4FC3F7),
+                                Color(0xFFFFD54F),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFFFFD54F)
+                                    .withValues(alpha: 0.45),
+                                blurRadius: 5,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '$currentLevelXp/$targetXP',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Column(
+              children: [
+                _statisticsRow('GAMES WON', player.wins.toString(), Icons.thumb_up),
+                _statisticsRow('GAMES LOST', '${player.losses}', Icons.thumb_down),
+                _statisticsRow('WIN STREAK', '${player.winStreak}', Icons.whatshot),
+                _statisticsRow('BOXES CAPTURED', '${player.totalScore}', Icons.grid_view),
+                _statisticsRow('TOTAL MOVES', '0', Icons.swap_horiz),
+                _statisticsRow('PERFECT GAMES', '0', Icons.auto_awesome),
+                _statisticsRow('TOURNAMENTS WON', '0', Icons.military_tech),
+                _statisticsRow('PERFORMANCE RATING', '$performanceRating', Icons.speed),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+            child: ElevatedButton.icon(
+              onPressed: _showEditDialog,
+              icon: const Icon(Icons.edit_document),
+              label: const Text('Edit Profile'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFFB300),
+                foregroundColor: const Color(0xFF102A43),
+                minimumSize: const Size(double.infinity, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _countryFlag(String country) {
+    const flags = {
+      'India': '🇮🇳',
+      'United States': '🇺🇸',
+      'United Kingdom': '🇬🇧',
+      'Canada': '🇨🇦',
+      'Australia': '🇦🇺',
+      'Japan': '🇯🇵',
+      'Germany': '🇩🇪',
+      'France': '🇫🇷',
+    };
+    return flags[country] ?? '';
+  }
+
+  Widget _statisticsRow(String label, String value, IconData icon) {
+    return Container(
+      height: 42,
+      margin: const EdgeInsets.only(bottom: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1565C0),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: const Color(0xFF4FC3F7), width: 1),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: const Color(0xFFFFD54F), size: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w900,
+                fontSize: 13,
+              ),
+            ),
+          ),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w900,
+              fontSize: 18,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPlayerCodeCard(Player player) {
+    final code = _playerCode.isEmpty ? 'Generating...' : _playerCode;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7F9FC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFF64B5F6), width: 1.2),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: 4,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          if (_countryFlag(player.country).isNotEmpty)
+            Text(
+              _countryFlag(player.country),
+              style: const TextStyle(fontSize: 20),
+            )
+          else
+            const Icon(
+              Icons.public,
+              color: Color(0xFF1565C0),
+              size: 21,
+            ),
+          const SizedBox(width: 8),
+          const Text(
+            'Player ID',
+            style: TextStyle(
+              color: Color(0xFF455A64),
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: SelectableText(
+              code,
+              maxLines: 1,
+              style: const TextStyle(
+                color: Color(0xFF102A43),
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.45,
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: _playerCode.isEmpty ? null : _copyPlayerCode,
+            tooltip: 'Copy ID',
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+            icon: const Icon(
+              Icons.copy_rounded,
+              color: Color(0xFF1565C0),
+              size: 18,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -363,8 +924,7 @@ class _UserProfileScreenState extends State<UserProfileScreen>
     final double xpPercentage = targetXP > 0
         ? (currentLevelXp / targetXP.toDouble()).clamp(0.0, 1.0)
         : 0.0;
-    return _gameCard(
-      child: Column(
+    return Column(
         children: [
           // Avatar with camera edit
           Stack(
@@ -495,8 +1055,7 @@ class _UserProfileScreenState extends State<UserProfileScreen>
             ],
           ),
         ],
-      ),
-    );
+      );
   }
 
   Widget _buildStatsCard(player) {
@@ -505,8 +1064,7 @@ class _UserProfileScreenState extends State<UserProfileScreen>
         ? '${(((player.wins ?? 0) / totalMatches) * 100).toStringAsFixed(1)}%'
         : '0.0%';
 
-    return _gameCard(
-      child: Column(
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _sectionTitle('Game Stats'),
@@ -528,13 +1086,11 @@ class _UserProfileScreenState extends State<UserProfileScreen>
             ],
           ),
         ],
-      ),
-    );
+      );
   }
 
   Widget _buildMultiplayerCard(player) {
-    return _gameCard(
-      child: Column(
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _sectionTitle('Online Multiplayer'),
@@ -559,13 +1115,11 @@ class _UserProfileScreenState extends State<UserProfileScreen>
             ],
           ),
         ],
-      ),
-    );
+      );
   }
 
   Widget _buildCurrencyCard(player) {
-    return _gameCard(
-      child: Column(
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _sectionTitle('Wallet'),
@@ -584,8 +1138,7 @@ class _UserProfileScreenState extends State<UserProfileScreen>
             ],
           ),
         ],
-      ),
-    );
+      );
   }
 
   Widget _buildLogoutBtn(BuildContext context) {

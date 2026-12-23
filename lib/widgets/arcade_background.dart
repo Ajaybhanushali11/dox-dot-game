@@ -59,49 +59,54 @@ class ArcadeBackground extends StatelessWidget {
 }
 
 class _ArcadeSunburstPainter extends CustomPainter {
-    @override
-    void paint(Canvas canvas, Size size) {
-      final center = Offset(size.width * 0.50, size.height * 0.22);
-      final radius = math.max(size.width, size.height) * 0.82;
-      final paint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.055)
-        ..style = PaintingStyle.fill;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width * 0.50, size.height * 0.22);
+    final radius = math.max(size.width, size.height) * 0.82;
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.055)
+      ..style = PaintingStyle.fill;
 
-      for (int i = 0; i < 18; i++) {
-        final start = (i * math.pi * 2 / 18) - math.pi / 36;
-        final end = start + math.pi / 36;
-        final path = Path()
-          ..moveTo(center.dx, center.dy)
-          ..lineTo(
-            center.dx + math.cos(start) * radius,
-            center.dy + math.sin(start) * radius,
-          )
-          ..lineTo(
-            center.dx + math.cos(end) * radius,
-            center.dy + math.sin(end) * radius,
-          )
-          ..close();
-        canvas.drawPath(path, paint);
-      }
+    for (int i = 0; i < 18; i++) {
+      final start = (i * math.pi * 2 / 18) - math.pi / 36;
+      final end = start + math.pi / 36;
+      final path = Path()
+        ..moveTo(center.dx, center.dy)
+        ..lineTo(
+          center.dx + math.cos(start) * radius,
+          center.dy + math.sin(start) * radius,
+        )
+        ..lineTo(
+          center.dx + math.cos(end) * radius,
+          center.dy + math.sin(end) * radius,
+        )
+        ..close();
+      canvas.drawPath(path, paint);
     }
-
-    @override
-    bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
   }
 
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
 
 class _SubtleDotGridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
+    const double topPadding = 24;
     final paint = Paint()
       ..color = const Color(0xFF38BDF8).withValues(alpha: 0.08)
       ..style = PaintingStyle.fill;
     const double step = 34;
+    canvas.save();
+    canvas.clipRect(
+        Rect.fromLTWH(0, topPadding, size.width, size.height - topPadding));
+    canvas.translate(0, -20);
     for (double x = 16; x < size.width; x += step) {
       for (double y = 16; y < size.height; y += step) {
         canvas.drawCircle(Offset(x, y), 1.4, paint);
       }
     }
+    canvas.restore();
   }
 
   @override
@@ -505,7 +510,7 @@ class TopCurrencyHeader extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 96),
+                      constraints: const BoxConstraints(maxWidth: 118),
                       child: Text(
                         player?.username ?? 'Guest',
                         maxLines: 1,
@@ -566,24 +571,83 @@ class TopCurrencyHeader extends StatelessWidget {
     required String value,
     VoidCallback? onAdd,
   }) {
+    return _AnimatedCurrencyChip(
+      icon: icon,
+      iconColor: iconColor,
+      value: value,
+      onAdd: onAdd,
+    );
+  }
+}
+
+class _AnimatedCurrencyChip extends StatefulWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String value;
+  final VoidCallback? onAdd;
+
+  const _AnimatedCurrencyChip({
+    required this.icon,
+    required this.iconColor,
+    required this.value,
+    this.onAdd,
+  });
+
+  @override
+  State<_AnimatedCurrencyChip> createState() => _AnimatedCurrencyChipState();
+}
+
+class _AnimatedCurrencyChipState extends State<_AnimatedCurrencyChip>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: onAdd,
+      onTap: widget.onAdd,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
           color: AppColors.arcadeCardSoft,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: AppColors.arcadeCardBorder,
-          ),
+          border: Border.all(color: AppColors.arcadeCardBorder),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: iconColor, size: 16),
+            AnimatedBuilder(
+              animation: _controller,
+              builder: (_, __) {
+                final scale = 0.92 +
+                    (Curves.easeInOut.transform(_controller.value) * 0.12);
+                return Transform.scale(
+                  scale: scale,
+                  child: Icon(
+                    widget.icon,
+                    color: widget.iconColor,
+                    size: 16,
+                  ),
+                );
+              },
+            ),
             const SizedBox(width: 4),
             Text(
-              value,
+              widget.value,
               style: GoogleFonts.outfit(
                 color: AppColors.arcadeText,
                 fontSize: 12.5,

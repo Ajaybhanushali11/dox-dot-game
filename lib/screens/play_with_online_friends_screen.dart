@@ -167,83 +167,88 @@ class _PlayWithFriendState extends State<PlayWithFriend>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBodyBehindAppBar: false,
-      appBar: AppBar(
-        backgroundColor: AppColors.arcadeBlueDeep,
-        elevation: 0,
-        title: Text(
-          "Play with Friends",
-          style: GoogleFonts.outfit(
-            fontWeight: FontWeight.w800,
-            color: Colors.white,
-            fontSize: 20,
-            letterSpacing: 0.5,
-          ),
-        ),
-        centerTitle: true,
-        leading: widget.isEmbedded
-            ? null
-            : IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new,
-                    color: Colors.white, size: 18),
-                onPressed: () => Navigator.pop(context),
-              ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(48),
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-            ),
-            child: TabBar(
-              controller: _tabController,
-              indicator: BoxDecoration(
-                color: AppColors.arcadeBlueMid,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              indicatorSize: TabBarIndicatorSize.tab,
-              labelColor: Colors.white,
-              unselectedLabelColor: Colors.white54,
-              labelStyle: GoogleFonts.inter(
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
-              unselectedLabelStyle: GoogleFonts.inter(
-                fontWeight: FontWeight.w500,
-                fontSize: 13,
-              ),
-              tabs: const [
-                Tab(
-                  iconMargin: EdgeInsets.only(bottom: 2),
-                  icon: Icon(Icons.meeting_room_rounded, size: 18),
-                  text: "Room",
-                ),
-                Tab(
-                  iconMargin: EdgeInsets.only(bottom: 2),
-                  icon: Icon(Icons.people_alt_rounded, size: 18),
-                  text: "Buddies",
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      backgroundColor: AppColors.arcadeBlueDeep,
       body: ArcadeBackground(
-        child: TabBarView(
-          controller: _tabController,
-          children: [
-            // Tab 1: Room (Create / Join)
-            CreateJoinRoomScreen(
-              onCreateWithFee: _handleCreateRoom,
-              onJoin: _handleJoinRoom,
-              onInvite: () => _tabController.animateTo(1),
-            ),
-
-            // Tab 2: Buddies (Reuses complete FriendsScreen with invite & requests flow)
-            const FriendsScreen(showHeader: false, inviteMode: true),
-          ],
+        child: SafeArea(
+          child: Column(
+            children: [
+              SizedBox(
+                height: 56,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (!widget.isEmbedded)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: IconButton(
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(
+                            Icons.arrow_back_ios_new,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    Text(
+                      "Play with Friends",
+                      style: GoogleFonts.outfit(
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        fontSize: 20,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                height: 48,
+                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(14),
+                  border:
+                      Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                ),
+                child: TabBar(
+                  controller: _tabController,
+                  indicator: BoxDecoration(
+                    color: AppColors.arcadeBlueMid,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  labelColor: Colors.white,
+                  unselectedLabelColor: Colors.white54,
+                  tabs: const [
+                    Tab(
+                      iconMargin: EdgeInsets.only(bottom: 2),
+                      icon: Icon(Icons.meeting_room_rounded, size: 18),
+                      text: "Room",
+                    ),
+                    Tab(
+                      iconMargin: EdgeInsets.only(bottom: 2),
+                      icon: Icon(Icons.people_alt_rounded, size: 18),
+                      text: "Buddies",
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    CreateJoinRoomScreen(
+                      onCreateWithFee: _handleCreateRoom,
+                      onJoin: _handleJoinRoom,
+                      onInvite: () => _tabController.animateTo(1),
+                    ),
+                    const FriendsScreen(
+                      showHeader: false,
+                      inviteMode: true,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
