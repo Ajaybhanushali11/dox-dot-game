@@ -290,8 +290,7 @@ class _RestartOverlayState extends State<RestartOverlay> {
                           if (game.isMultiplayerMode)
                             Row(
                               children: [
-                                const Icon(Icons.monetization_on,
-                                    color: Colors.orange, size: 20),
+                                const GoldCoinIcon(size: 20),
                                 const SizedBox(width: 4),
                                 Text(
                                   isDraw
@@ -651,10 +650,7 @@ class _RestartOverlayState extends State<RestartOverlay> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(
-                          Icons.monetization_on_rounded,
-                          color: AppColors.goldStart,
-                        ),
+                        const GoldCoinIcon(size: 22),
                         const SizedBox(width: 8),
                         const Text(
                           'Reward',

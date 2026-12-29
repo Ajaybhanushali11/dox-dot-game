@@ -7,42 +7,27 @@ import '../service/socket_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/arcade_background.dart';
 import 'create_join_room_screen.dart';
-import 'friends_screen.dart';
 import 'matching_screen.dart';
 
 class PlayWithFriend extends StatefulWidget {
   final bool isEmbedded;
   final int initialTabIndex;
+  final String? roomCode;
+  final int entryFee;
 
   const PlayWithFriend({
     Key? key,
     this.isEmbedded = false,
     this.initialTabIndex = 0,
+    this.roomCode,
+    this.entryFee = 100,
   }) : super(key: key);
 
   @override
   State<PlayWithFriend> createState() => _PlayWithFriendState();
 }
 
-class _PlayWithFriendState extends State<PlayWithFriend>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(
-      length: 2,
-      vsync: this,
-      initialIndex: widget.initialTabIndex.clamp(0, 1),
-    );
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
+class _PlayWithFriendState extends State<PlayWithFriend> {
 
   void _handleCreateRoom(int entryFee, int boardSize) {
     final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
@@ -96,7 +81,9 @@ class _PlayWithFriendState extends State<PlayWithFriend>
           },
           onCancel: () {
             socketService.socket?.emit('leave_room', code);
-            if (mounted) Navigator.maybePop(context);
+            if (mounted && Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            }
           },
           onTimeout: () {
             socketService.socket?.emit('leave_room', code);
@@ -153,7 +140,9 @@ class _PlayWithFriendState extends State<PlayWithFriend>
           },
           onCancel: () {
             socketService.socket?.emit('leave_room', code);
-            if (mounted) Navigator.maybePop(context);
+            if (mounted && Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            }
           },
           onTimeout: () {
             socketService.socket?.emit('leave_room', code);
@@ -199,52 +188,10 @@ class _PlayWithFriendState extends State<PlayWithFriend>
                   ],
                 ),
               ),
-              Container(
-                height: 48,
-                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(14),
-                  border:
-                      Border.all(color: Colors.white.withValues(alpha: 0.25)),
-                ),
-                child: TabBar(
-                  controller: _tabController,
-                  indicator: BoxDecoration(
-                    color: AppColors.arcadeBlueMid,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  labelColor: Colors.white,
-                  unselectedLabelColor: Colors.white54,
-                  tabs: const [
-                    Tab(
-                      iconMargin: EdgeInsets.only(bottom: 2),
-                      icon: Icon(Icons.meeting_room_rounded, size: 18),
-                      text: "Room",
-                    ),
-                    Tab(
-                      iconMargin: EdgeInsets.only(bottom: 2),
-                      icon: Icon(Icons.people_alt_rounded, size: 18),
-                      text: "Buddies",
-                    ),
-                  ],
-                ),
-              ),
               Expanded(
-                child: TabBarView(
-                  controller: _tabController,
-                  children: [
-                    CreateJoinRoomScreen(
-                      onCreateWithFee: _handleCreateRoom,
-                      onJoin: _handleJoinRoom,
-                      onInvite: () => _tabController.animateTo(1),
-                    ),
-                    const FriendsScreen(
-                      showHeader: false,
-                      inviteMode: true,
-                    ),
-                  ],
+                child: CreateJoinRoomScreen(
+                  onCreateWithFee: _handleCreateRoom,
+                  onJoin: _handleJoinRoom,
                 ),
               ),
             ],

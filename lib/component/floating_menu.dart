@@ -13,6 +13,7 @@ class FloatingMenu extends StatefulWidget {
   final VoidCallback onBack;
   final bool showPauseMenu;
   final bool isMultiplayerMode;
+  final ValueChanged<bool>? onMenuToggle;
 
   const FloatingMenu({
     super.key,
@@ -20,6 +21,7 @@ class FloatingMenu extends StatefulWidget {
     required this.onBack,
     this.showPauseMenu = true,
     this.isMultiplayerMode = false,
+    this.onMenuToggle,
   });
 
   @override
@@ -47,8 +49,10 @@ class _FloatingMenuState extends State<FloatingMenu>
   void toggleMenu() {
     if (_controller.isCompleted) {
       _controller.reverse();
+      widget.onMenuToggle?.call(false);
     } else {
       _controller.forward();
+      widget.onMenuToggle?.call(true);
     }
   }
 

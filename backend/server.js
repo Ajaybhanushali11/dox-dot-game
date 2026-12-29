@@ -2607,15 +2607,14 @@ app.get("/api/players/leaderboard/weekly", async (req, res) => {
   if (!userId) return res.status(401).json({ message: 'Token required' });
   const weekKey = getWeekStartKey();
   await ensureWeeklyReset(weekKey);
-  const players = await Player.find({ weeklyWins: { $gt: 0 } })
-    .sort({ weeklyWins: -1, wins: -1 })
-    .limit(50)
+  const players = await Player.find({})
+    .sort({ weeklyWins: -1, wins: -1, level: -1, username: 1 })
     .select('username profileImage weeklyWins wins level');
   const current = await Player.findOne({ userId });
   const rank = current
-    ? await Player.countDocuments({ weeklyWins: { $gt: current.weeklyWins || 0 } }) + 1
+    ? players.findIndex((p) => p.username === current.username) + 1
     : null;
-  res.json({ weekStart: weekKey, rank, players });
+  res.json({ weekStart: weekKey, rank: rank && rank > 0 ? rank : null, players });
 });
 
 app.post("/api/players/block", async (req, res) => {

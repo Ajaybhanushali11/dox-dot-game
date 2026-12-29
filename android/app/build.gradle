@@ -148,7 +148,7 @@ android {
 
     defaultConfig {
         applicationId "com.example.box_dot_game"
-        minSdk 21 // Minimum SDK version for Google Sign-In
+        minSdkVersion flutter.minSdkVersion // Minimum SDK version for Google Sign-In
         targetSdk 34 // Set targetSdk to 34 (Android 14)
       //  versionCode flutterVersionCode.toInteger()
        // versionName flutterVersionName

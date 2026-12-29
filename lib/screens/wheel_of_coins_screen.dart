@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../widgets/arcade_background.dart';
 import 'package:provider/provider.dart';
 
 import '../provider/player_provider.dart';
@@ -244,11 +245,7 @@ class _WheelOfCoinsScreenState extends State<WheelOfCoinsScreen>
                                     opacity: opacity,
                                     child: Transform.scale(
                                       scale: scale,
-                                      child: const Icon(
-                                        Icons.monetization_on_rounded,
-                                        color: Color(0xFFFFD54F),
-                                        size: 24,
-                                      ),
+                                      child: const GoldCoinIcon(size: 24),
                                     ),
                                   ),
                                 );

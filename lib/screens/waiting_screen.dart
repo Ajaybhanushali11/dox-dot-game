@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../widgets/arcade_background.dart';
 
 class WaitingScreenUI extends StatefulWidget {
   final String roomId;
@@ -181,7 +182,9 @@ class _WaitingScreenUIState extends State<WaitingScreenUI>
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: iconColor, size: 20),
+          icon == Icons.monetization_on
+              ? const GoldCoinIcon(size: 20)
+              : Icon(icon, color: iconColor, size: 20),
           const SizedBox(width: 6),
           Text(
             value,
@@ -421,11 +424,7 @@ class _WaitingScreenUIState extends State<WaitingScreenUI>
   Widget _buildEntryFeeSection() {
     return Column(
       children: [
-        const Icon(
-          Icons.monetization_on,
-          color: Color(0xFFFFD54F),
-          size: 40,
-        ),
+        const GoldCoinIcon(size: 40),
         const SizedBox(height: 6),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 8),

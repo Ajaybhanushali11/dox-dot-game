@@ -184,8 +184,7 @@ class ScoreOverlay extends StatelessWidget {
                     tween: Tween<double>(begin: progress, end: 0.0),
                     duration: Duration(milliseconds: remainingMs),
                     onEnd: () {
-                      if (!game.isMultiplayerMode &&
-                          isActive &&
+                      if (isActive &&
                           game.isGameActive &&
                           remainingMs > 0) {
                         game.handlePlayerTimeout(isPlayer1: isLeftPlayer);

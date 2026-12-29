@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../component/animated_navigator.dart';
+import 'arcade_background.dart';
 import '../component/audio_helper.dart';
 import '../provider/player_provider.dart';
 import '../screens/user_profile_screen.dart';
@@ -189,7 +190,9 @@ class HeaderSection extends StatelessWidget {
       BuildContext context, double screenWidth, IconData icon, String value) {
     return Row(
       children: [
-        Icon(icon, color: Theme.of(context).colorScheme.secondary, size: screenWidth * 0.06),
+        icon == Icons.monetization_on
+            ? GoldCoinIcon(size: screenWidth * 0.06)
+            : Icon(icon, color: Theme.of(context).colorScheme.secondary, size: screenWidth * 0.06),
         const SizedBox(width: 4),
         Text(
           value,

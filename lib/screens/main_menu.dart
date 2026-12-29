@@ -355,125 +355,164 @@ class _MainMenuState extends State<MainMenu> with TickerProviderStateMixin {
     return Stack(
       children: [
         ArcadeBackground(
-          child: SafeArea(
-            child: Column(
-              children: [
-                TopCurrencyHeader(
-                  onOpenShop: () => _onItemTapped(4),
-                ),
-                const SizedBox(height: 2),
-                const DotsBoxesLogo(size: 84),
-                const SizedBox(height: 6),
-                Text(
-                  'DOTS & BOXES',
-                  style: AppTextStyles.bungee(
-                    color: Colors.white,
-                    fontSize: 24,
-                  ),
-                ),
-                Expanded(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 430),
-                      child: ListView(
-                        shrinkWrap: true,
-                        primary: false,
-                        padding: const EdgeInsets.fromLTRB(22, 4, 22, 22),
-                        children: [
-                          for (final item in menuData) ...[
-                            Padding(
-                              padding: EdgeInsets.only(
-                                bottom: item.title == 'PASS & PLAY' ? 0 : 12,
-                              ),
-                              child: GamePillButton(
-                                label: item.title,
-                                subtitle: item.subtitle,
-                                icon: item.icon,
-                                height: 56,
-                                borderRadius: 18,
-                                startColor: item.title.contains('MULTIPLAYER')
-                                    ? AppColors.arcadeGreen
-                                    : item.title.contains('FRIENDS')
-                                        ? AppColors.goldStart
-                                        : item.title.contains('COMPUTER')
-                                            ? AppColors.arcadeRed
-                                            : AppColors.cyanGlow,
-                                endColor: item.title.contains('MULTIPLAYER')
-                                    ? const Color(0xFF17A852)
-                                    : item.title.contains('FRIENDS')
-                                        ? AppColors.goldEnd
-                                        : item.title.contains('COMPUTER')
-                                            ? const Color(0xFFD32F2F)
-                                            : const Color(0xFF0288D1),
-                                onTap: () {
-                                  AudioHelper.playLineTapSound(true);
-                                  if (player != null) {
-                                    MenuNavigationHandler(context,
-                                            player: player)
-                                        .navigate(item.title);
-                                  } else {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Please login again'),
-                                        duration: Duration(seconds: 2),
-                                      ),
-                                    );
-                                  }
-                                },
-                              ),
-                            ),
-                            if (item.title == 'PASS & PLAY')
-                              Padding(
-                                padding: const EdgeInsets.only(top: 12),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    _compactHomeAction(
-                                      icon: Icons.emoji_events_rounded,
-                                      colors: const [
-                                        Color(0xFFFFD54F),
-                                        Color(0xFFFF8A00),
-                                      ],
-                                      tooltip: 'Achievements',
-                                      onTap: () => _onItemTapped(3),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    _compactHomeAction(
-                                      icon: Icons.donut_large_rounded,
-                                      colors: const [
-                                        Color(0xFFB39DDB),
-                                        Color(0xFF512DA8),
-                                      ],
-                                      tooltip: 'Lucky Spinner',
-                                      onTap: _openWheelOfCoins,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    _compactHomeAction(
-                                      icon: Icons.settings_rounded,
-                                      colors: const [
-                                        Color(0xFF64B5F6),
-                                        Color(0xFF1565C0),
-                                      ],
-                                      tooltip: 'Settings',
-                                      onTap: () => Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) =>
-                                              const ArcadeSettingsScreen(),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ],
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset(
+                'assets/images/home_background.png',
+                fit: BoxFit.cover,
+              ),
+              Container(color: const Color(0x18051B4A)),
+              SafeArea(
+                child: Column(
+                  children: [
+                    TopCurrencyHeader(
+                      onOpenShop: () => _onItemTapped(4),
+                    ),
+                    const SizedBox(height: 2),
+                    const DotsBoxesLogo(size: 84),
+                    const SizedBox(height: 6),
+                    Text(
+                      'DOTS & BOXES',
+                      style: AppTextStyles.bungee(
+                        color: Colors.white,
+                        fontSize: 24,
                       ),
                     ),
-                  ),
+                    Expanded(
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 430),
+                          child: ListView(
+                            shrinkWrap: true,
+                            primary: false,
+                            padding: const EdgeInsets.fromLTRB(22, 4, 22, 22),
+                            children: [
+                              for (final item in menuData) ...[
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                    bottom:
+                                        item.title == 'PASS & PLAY' ? 0 : 12,
+                                  ),
+                                  child: GamePillButton(
+                                    label: item.title.contains('MULTIPLAYER')
+                                        ? 'PLAY ONLINE'
+                                        : item.title.contains('COMPUTER')
+                                            ? 'VS COMPUTER'
+                                            : item.title,
+                                    subtitle: item.title.contains('COMPUTER')
+                                        ? 'Play offline solo'
+                                        : item.title == 'PASS & PLAY'
+                                            ? '2 players on 1 phone'
+                                            : item.subtitle,
+                                    icon: item.icon,
+                                    height: 56,
+                                    borderRadius: 18,
+                                    titleFontSize: 18,
+                                    subtitleFontSize: 12,
+                                    iconSize: 24,
+                                    borderColor: item.title
+                                            .contains('MULTIPLAYER')
+                                        ? const Color(0xFF63E8F8)
+                                        : item.title.contains('FRIENDS')
+                                            ? const Color(0xFFFFD95A)
+                                            : item.title.contains('COMPUTER')
+                                                ? const Color(0xFFFF8290)
+                                                : const Color(0xFF83ABFF),
+                                    startColor: item.title
+                                            .contains('MULTIPLAYER')
+                                        ? const Color(0xFF12C8E8)
+                                        : item.title.contains('FRIENDS')
+                                            ? const Color(0xFFFFC400)
+                                            : item.title.contains('COMPUTER')
+                                                ? const Color(0xFFFF4655)
+                                                : const Color(0xFF3978F6),
+                                    endColor: item.title.contains('MULTIPLAYER')
+                                        ? const Color(0xFF0787C8)
+                                        : item.title.contains('FRIENDS')
+                                            ? const Color(0xFFFF8F00)
+                                            : item.title.contains('COMPUTER')
+                                                ? const Color(0xFFE5233A)
+                                                : const Color(0xFF1D4FD7),
+                                    onTap: () {
+                                      AudioHelper.playLineTapSound(true);
+                                      if (player != null) {
+                                        MenuNavigationHandler(context,
+                                                player: player)
+                                            .navigate(item.title);
+                                      } else {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Please login again'),
+                                            duration: Duration(seconds: 2),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                  ),
+                                ),
+                                if (item.title == 'PASS & PLAY')
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 12),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        _compactHomeAction(
+                                          icon: Icons.emoji_events_rounded,
+                                          colors: const [
+                                            Color(0xFFFFD54F),
+                                            Color(0xFFFF8A00),
+                                          ],
+                                          tooltip: 'Leaderboard',
+                                          onTap: () => Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  const ArcadeLeaderboardScreen(),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        _compactHomeAction(
+                                          icon: Icons.settings_rounded,
+                                          colors: const [
+                                            Color(0xFF64B5F6),
+                                            Color(0xFF1565C0),
+                                          ],
+                                          tooltip: 'Settings',
+                                          onTap: () => Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  const ArcadeSettingsScreen(),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        _compactHomeAction(
+                                          icon: Icons.donut_large_rounded,
+                                          colors: const [
+                                            Color(0xFFB39DDB),
+                                            Color(0xFF512DA8),
+                                          ],
+                                          tooltip: 'Lucky Spinner',
+                                          onTap: _openWheelOfCoins,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              )
+            ],
           ),
         ),
         if (_coinAnimationActive)
@@ -524,11 +563,7 @@ class _MainMenuState extends State<MainMenu> with TickerProviderStateMixin {
                         top: position.dy - 12,
                         child: Opacity(
                           opacity: opacity,
-                          child: const Icon(
-                            Icons.monetization_on_rounded,
-                            color: Color(0xFFFFD54F),
-                            size: 24,
-                          ),
+                          child: const GoldCoinIcon(size: 24),
                         ),
                       );
                     }),
@@ -547,27 +582,33 @@ class _MainMenuState extends State<MainMenu> with TickerProviderStateMixin {
     required String tooltip,
     required VoidCallback onTap,
   }) {
+    const sharedBgColors = [
+      Color(0xFF64B5F6),
+      Color(0xFF1565C0),
+    ];
+    final borderRadius = BorderRadius.circular(14);
+
     return Tooltip(
       message: tooltip,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          customBorder: const CircleBorder(),
+          borderRadius: borderRadius,
           child: Container(
-            width: 48,
-            height: 48,
+            width: 50,
+            height: 50,
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                colors: colors,
+              borderRadius: borderRadius,
+              gradient: const LinearGradient(
+                colors: sharedBgColors,
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               border: Border.all(color: Colors.white, width: 2),
               boxShadow: [
                 BoxShadow(
-                  color: colors.last.withValues(alpha: 0.42),
+                  color: sharedBgColors.last.withValues(alpha: 0.42),
                   blurRadius: 8,
                   offset: const Offset(0, 4),
                 ),
@@ -575,13 +616,21 @@ class _MainMenuState extends State<MainMenu> with TickerProviderStateMixin {
             ),
             child: tooltip == 'Lucky Spinner'
                 ? Padding(
-                    padding: const EdgeInsets.all(5),
+                    padding: const EdgeInsets.all(4),
                     child: Image.asset(
-                      'assets/images/lucky_spinner.png',
+                      'assets/images/spin_icon.png',
                       fit: BoxFit.contain,
                     ),
                   )
-                : Icon(icon, color: Colors.white, size: 28),
+                : tooltip == 'Achievements' || tooltip == 'Leaderboard'
+                    ? Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Image.asset(
+                          'assets/images/leaderboard_icon.png',
+                          fit: BoxFit.contain,
+                        ),
+                      )
+                    : Icon(icon, color: Colors.white, size: 28),
           ),
         ),
       ),

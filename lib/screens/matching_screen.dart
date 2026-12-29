@@ -15,8 +15,8 @@ import '../game/dot_and_box_game.dart';
 import '../service/socket_service.dart';
 import '../provider/friends_provider.dart';
 import '../theme/app_colors.dart';
-import 'play_with_online_friends_screen.dart';
 import 'shared_game_screen.dart';
+import 'friends_screen.dart';
 
 class MatchingScreen extends StatefulWidget {
   final String? roomId;
@@ -59,6 +59,8 @@ class _MatchingScreenState extends State<MatchingScreen>
   late AnimationController _rotationController;
   late AnimationController _connectController;
   late Animation<double> _connectProgress;
+  late AnimationController _entryFeeController;
+  late Animation<double> _entryFeeAnimation;
 
   Timer? _countdownTimer;
   int _secondsLeft = 30;
@@ -94,6 +96,15 @@ class _MatchingScreenState extends State<MatchingScreen>
     _connectProgress = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _connectController, curve: Curves.easeInOutSine),
     );
+    _entryFeeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    );
+    _entryFeeAnimation = CurvedAnimation(
+      parent: _entryFeeController,
+      curve: Curves.easeInOutCubic,
+    );
+    _entryFeeController.repeat(reverse: true);
 
     // 3. Countdown timer starting at 30s
     _startTimer();
@@ -326,12 +337,27 @@ class _MatchingScreenState extends State<MatchingScreen>
 
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
-        builder: (_) => SharedGameScreen(
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 450),
+        reverseTransitionDuration: const Duration(milliseconds: 300),
+        pageBuilder: (_, __, ___) => SharedGameScreen(
           game: game,
           showFloatingMenu: true,
           isGradientBackground: false,
         ),
+        transitionsBuilder: (_, animation, __, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+              child: child,
+            ),
+          );
+        },
       ),
     );
   }
@@ -349,6 +375,7 @@ class _MatchingScreenState extends State<MatchingScreen>
             _secondsLeft--;
           });
         } else {
+         
           _countdownTimer?.cancel();
           final activeSocket = widget.socket ?? _socketService?.socket;
           try {
@@ -379,6 +406,8 @@ class _MatchingScreenState extends State<MatchingScreen>
     });
     _countdownTimer?.cancel();
     _connectController.forward();
+    _entryFeeController.stop();
+    _entryFeeController.forward(from: 0);
   }
 
   @override
@@ -412,6 +441,7 @@ class _MatchingScreenState extends State<MatchingScreen>
     }
     _rotationController.dispose();
     _connectController.dispose();
+    _entryFeeController.dispose();
     _countdownTimer?.cancel();
     super.dispose();
   }
@@ -426,7 +456,7 @@ class _MatchingScreenState extends State<MatchingScreen>
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     final width = size.width;
-    final double loaderSize = (width * 0.64).clamp(210.0, 268.0);
+    final double loaderSize = (width * 0.76).clamp(260.0, 330.0);
     final bool isSocketConnected =
         (widget.socket ?? _socketService?.socket)?.connected ?? false;
 
@@ -460,13 +490,14 @@ class _MatchingScreenState extends State<MatchingScreen>
                                   width: 40,
                                   height: 40,
                                   child: Material(
-                                    color: AppColors.arcadeRed,
+                                    color: Colors.transparent,
                                     shape: const CircleBorder(
                                       side: BorderSide(
                                         color: Colors.white,
                                         width: 2,
                                       ),
                                     ),
+                                    clipBehavior: Clip.antiAlias,
                                     child: IconButton(
                                       icon: const Icon(
                                         Icons.arrow_back_ios_new,
@@ -476,42 +507,36 @@ class _MatchingScreenState extends State<MatchingScreen>
                                       onPressed: _cancelAndExit,
                                       padding: EdgeInsets.zero,
                                       tooltip: 'Back',
+                                      splashColor:
+                                          Colors.white.withValues(alpha: 0.20),
                                     ),
                                   ),
                                 ),
                                 Expanded(
-                                  child: Container(
+                                  child: Padding(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 12, vertical: 7),
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        colors: [
-                                          Color(0xFFC62828),
-                                          Color(0xFFE53935),
-                                        ],
-                                      ),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                          color: const Color(0xFFFFD54F),
-                                          width: 2),
-                                      boxShadow: const [
-                                        BoxShadow(
-                                          color: Color(0x66000000),
-                                          blurRadius: 5,
-                                          offset: Offset(0, 3),
+                                        horizontal: 8),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        widget.isFriendMode
+                                            ? "PLAY WITH FRIENDS"
+                                            : "ONLINE MULTIPLAYER",
+                                        maxLines: 1,
+                                        textAlign: TextAlign.center,
+                                        style: GoogleFonts.outfit(
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.w900,
+                                          color: Colors.white,
+                                          letterSpacing: 0.8,
+                                          shadows: const [
+                                            Shadow(
+                                              color: Color(0x66000000),
+                                              blurRadius: 6,
+                                              offset: Offset(0, 2),
+                                            ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
-                                    child: Text(
-                                      widget.isFriendMode
-                                          ? "PLAY WITH FRIENDS"
-                                          : "ONLINE MULTIPLAYER",
-                                      textAlign: TextAlign.center,
-                                      style: GoogleFonts.outfit(
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.w900,
-                                        color: Colors.white,
-                                        letterSpacing: 0.5,
                                       ),
                                     ),
                                   ),
@@ -616,41 +641,43 @@ class _MatchingScreenState extends State<MatchingScreen>
                                                   ),
                                                 ),
 
-                                                // B: Rotating Dash Ticker ring
-                                                RotationTransition(
-                                                  turns: _rotationController,
-                                                  child: CustomPaint(
-                                                    size: Size(
-                                                        loaderSize * 0.90,
-                                                        loaderSize * 0.90),
-                                                    painter:
-                                                        MatchingCircularTickerPainter(
-                                                      color: Colors.amber
-                                                          .withValues(
-                                                              alpha: 0.85),
+                                                // B: Rotating Dash Ticker ring (hidden once connected)
+                                                if (!_isConnecting)
+                                                  RotationTransition(
+                                                    turns: _rotationController,
+                                                    child: CustomPaint(
+                                                      size: Size(
+                                                          loaderSize * 0.90,
+                                                          loaderSize * 0.90),
+                                                      painter:
+                                                          MatchingCircularTickerPainter(
+                                                        color: Colors.amber
+                                                            .withValues(
+                                                                alpha: 0.85),
+                                                      ),
                                                     ),
                                                   ),
-                                                ),
 
-                                                // C: Connect Indicator (Solid drawing on match success)
-                                                AnimatedBuilder(
-                                                  animation: _connectProgress,
-                                                  builder: (context, child) {
-                                                    return CustomPaint(
-                                                      size: Size(
-                                                          loaderSize * 0.92,
-                                                          loaderSize * 0.92),
-                                                      painter:
-                                                          SolidConnectionRingPainter(
-                                                        progress:
-                                                            _connectProgress
-                                                                .value,
-                                                        color:
-                                                            Colors.tealAccent,
-                                                      ),
-                                                    );
-                                                  },
-                                                ),
+                                                // C: Connect Indicator (hidden once connected)
+                                                if (!_isConnecting)
+                                                  AnimatedBuilder(
+                                                    animation: _connectProgress,
+                                                    builder: (context, child) {
+                                                      return CustomPaint(
+                                                        size: Size(
+                                                            loaderSize * 0.92,
+                                                            loaderSize * 0.92),
+                                                        painter:
+                                                            SolidConnectionRingPainter(
+                                                          progress:
+                                                              _connectProgress
+                                                                  .value,
+                                                          color:
+                                                              Colors.tealAccent,
+                                                        ),
+                                                      );
+                                                    },
+                                                  ),
 
                                                 // D: Inner components (Left player, Center VS, Right Player/Empty)
                                                 Row(
@@ -659,68 +686,64 @@ class _MatchingScreenState extends State<MatchingScreen>
                                                           .spaceEvenly,
                                                   children: [
                                                     // Left Avatar (You)
-                                                    _buildPlayerSlot(
-                                                      name: widget.you.username,
-                                                      profileImage: widget
-                                                          .you.profileImage,
-                                                      isYou: true,
+                                                    Expanded(
+                                                      child: _buildPlayerSlot(
+                                                        name: widget.you.username,
+                                                        profileImage: widget
+                                                            .you.profileImage,
+                                                        isYou: true,
+                                                      ),
                                                     ),
 
-                                                    // Center VS Indicator
-                                                    Container(
-                                                      width: 50,
-                                                      height: 50,
-                                                      decoration: BoxDecoration(
-                                                        shape: BoxShape.circle,
-                                                        gradient:
-                                                            const LinearGradient(
-                                                          colors: [
-                                                            Colors.blueAccent,
-                                                            Color(0xFF0D47A1)
-                                                          ],
-                                                          begin:
-                                                              Alignment.topLeft,
-                                                          end: Alignment
-                                                              .bottomRight,
-                                                        ),
-                                                        boxShadow: [
-                                                          BoxShadow(
-                                                            color: Colors
-                                                                .blueAccent
-                                                                .withValues(
-                                                                    alpha: 0.4),
-                                                            blurRadius: 10,
-                                                            spreadRadius: 1,
+                                                    // Center indicator:
+                                                    // VS before match, treasure
+                                                    // chest after opponent connects.
+                                                    _isConnecting
+                                                        ? SizedBox(
+                                                            width: math.min(
+                                                              130.0,
+                                                              size.width * 0.32,
+                                                            ),
+                                                            height: 100,
+                                                            child:
+                                                                _buildMatchCoinChest(),
+                                                          )
+                                                        : const SizedBox(
+                                                            width: 50,
+                                                            height: 50,
+                                                            child: Center(
+                                                              child: Text(
+                                                                "VS",
+                                                                style: TextStyle(
+                                                                  color: Colors.white,
+                                                                  fontSize: 24,
+                                                                  fontWeight: FontWeight.w900,
+                                                                  fontStyle: FontStyle.italic,
+                                                                  shadows: [
+                                                                    Shadow(
+                                                                      color: Colors.black45,
+                                                                      blurRadius: 4,
+                                                                      offset: Offset(1, 2),
+                                                                    ),
+                                                                  ],
+                                                                ),
+                                                              ),
+                                                            ),
                                                           ),
-                                                        ],
-                                                      ),
-                                                      child: Center(
-                                                        child: Text(
-                                                          "VS",
-                                                          style: GoogleFonts
-                                                              .outfit(
-                                                            color: Colors.white,
-                                                            fontSize: 20,
-                                                            fontWeight:
-                                                                FontWeight.w900,
-                                                            fontStyle: FontStyle
-                                                                .italic,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
 
                                                     // Right Avatar (Opponent or Empty)
-                                                    _buildPlayerSlot(
-                                                      name: _liveOpponent
-                                                              ?.username ??
-                                                          "Empty",
-                                                      profileImage:
-                                                          _liveOpponent
-                                                              ?.profileImage,
-                                                      isYou: false,
-                                                      isEmpty:
-                                                          _liveOpponent == null,
+                                                    Expanded(
+                                                      child: _buildPlayerSlot(
+                                                        name: _liveOpponent
+                                                                ?.username ??
+                                                            "Empty",
+                                                        profileImage:
+                                                            _liveOpponent
+                                                                ?.profileImage,
+                                                        isYou: false,
+                                                        isEmpty:
+                                                            _liveOpponent == null,
+                                                      ),
                                                     ),
                                                   ],
                                                 ),
@@ -733,36 +756,61 @@ class _MatchingScreenState extends State<MatchingScreen>
 
                           // Entry Fee info box
                           Center(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 20, vertical: 12),
-                              decoration: BoxDecoration(
-                                color: AppColors.arcadeCard,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: AppColors.arcadeCardBorder,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.monetization_on,
-                                    color: Colors.amber,
-                                    size: 22,
+                            child: AnimatedBuilder(
+                              animation: _entryFeeAnimation,
+                              builder: (context, _) {
+                                final progress = _entryFeeAnimation.value;
+                                final coinOffset =
+                                    Curves.easeInOutCubic.transform(progress);
+                                return SizedBox(
+                                  height: 68,
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      Transform.translate(
+                                        offset: Offset(
+                                            -72 * (1 - coinOffset), -2),
+                                        child: const _GoldCoin(size: 24),
+                                      ),
+                                      Transform.translate(
+                                        offset: Offset(
+                                            72 * (1 - coinOffset), -2),
+                                        child: const _GoldCoin(size: 24),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 20, vertical: 12),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.arcadeCard,
+                                          borderRadius:
+                                              BorderRadius.circular(16),
+                                          border: Border.all(
+                                            color: AppColors.arcadeCardBorder,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const _GoldCoin(size: 22),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              "ENTRY: ${widget.entryFee} COINS",
+                                              style: GoogleFonts.outfit(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w900,
+                                                color: AppColors.arcadeText,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    "ENTRY: ${widget.entryFee} COINS",
-                                    style: GoogleFonts.outfit(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w900,
-                                      color: AppColors.arcadeText,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                );
+                              },
                             ),
                           ),
 
@@ -777,6 +825,69 @@ class _MatchingScreenState extends State<MatchingScreen>
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildMatchCoinChest() {
+    return AnimatedBuilder(
+      animation: _entryFeeAnimation,
+      builder: (context, _) {
+        final t = Curves.easeInOutCubic.transform(_entryFeeAnimation.value);
+        final hasCoins = widget.entryFee > 0;
+        const coinsPerSide = 30; // 60 gold coins total (30 from each player)
+        return SizedBox(
+          width: 150,
+          height: 110,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              Positioned.fill(
+                child: Image.asset(
+                  'assets/images/match_treasure_chest.png',
+                  fit: BoxFit.contain,
+                ),
+              ),
+              if (hasCoins && t >= 0.0)
+                ...List.generate(coinsPerSide, (i) {
+                  final start = i * (0.82 / (coinsPerSide - 1));
+                  final local = ((t - start) / 0.18).clamp(0.0, 1.0);
+                  final progress = Curves.linear.transform(local);
+                  if (local <= 0 || local >= 1) return const SizedBox.shrink();
+                  final opacity = progress > 0.85
+                      ? ((1 - progress) / 0.15).clamp(0.0, 1.0)
+                      : 1.0;
+                  return Positioned(
+                    left: -40 + 100 * progress,
+                    top: 52.0,
+                    child: Opacity(
+                      opacity: opacity,
+                      child: const _GoldCoin(size: 14),
+                    ),
+                  );
+                }),
+              if (hasCoins && t >= 0.0)
+                ...List.generate(coinsPerSide, (i) {
+                  final start = i * (0.82 / (coinsPerSide - 1));
+                  final local = ((t - start) / 0.18).clamp(0.0, 1.0);
+                  final progress = Curves.linear.transform(local);
+                  if (local <= 0 || local >= 1) return const SizedBox.shrink();
+                  final opacity = progress > 0.85
+                      ? ((1 - progress) / 0.15).clamp(0.0, 1.0)
+                      : 1.0;
+                  return Positioned(
+                    right: -40 + 100 * progress,
+                    top: 52.0,
+                    child: Opacity(
+                      opacity: opacity,
+                      child: const _GoldCoin(size: 14),
+                    ),
+                  );
+                }),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -1052,6 +1163,7 @@ class _MatchingScreenState extends State<MatchingScreen>
                   name: _liveOpponent?.username ?? 'Waiting...',
                   profileImage: _liveOpponent?.profileImage,
                   isHost: false,
+                   onTap: _liveOpponent == null ? _openFriendsList : null,
                 ),
               ),
             ],
@@ -1154,14 +1266,67 @@ class _MatchingScreenState extends State<MatchingScreen>
   }
 
   void _openFriendsList() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const PlayWithFriend(
-          isEmbedded: false,
-          initialTabIndex: 1,
-        ),
-      ),
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        return Dialog(
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 18, vertical: 32),
+          backgroundColor: const Color(0xFF102A43),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: Color(0xFFFFD54F), width: 2),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: SizedBox(
+              height: MediaQuery.of(dialogContext).size.height * 0.72,
+              child: Column(
+                children: [
+                  Padding(
+                    padding:
+                        const EdgeInsets.fromLTRB(12, 8, 8, 4),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Buddies',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 18,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          icon: const Icon(Icons.close_rounded,
+                              color: Colors.white),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(
+                    height: 1,
+                    color: Colors.white24,
+                  ),
+                  Expanded(
+                    child: FriendsScreen(
+                      showHeader: false,
+                      showBackButton: false,
+                      inviteMode: true,
+                      roomCode: widget.roomId,
+                      entryFee: widget.entryFee,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -1169,8 +1334,9 @@ class _MatchingScreenState extends State<MatchingScreen>
     required String name,
     String? profileImage,
     required bool isHost,
+    VoidCallback? onTap,
   }) {
-    return Container(
+    final slot = Container(
       height: 118,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -1220,6 +1386,9 @@ class _MatchingScreenState extends State<MatchingScreen>
         ],
       ),
     );
+    return onTap == null
+        ? slot
+        : GestureDetector(onTap: onTap, behavior: HitTestBehavior.opaque, child: slot);
   }
 }
 
@@ -1343,4 +1512,56 @@ class MiniDotsGridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(CustomPainter oldDelegate) => false;
+}
+
+class _GoldCoin extends StatelessWidget {
+  const _GoldCoin({this.size = 22});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const RadialGradient(
+          center: Alignment(-0.3, -0.35),
+          radius: 0.9,
+          colors: [
+            Color(0xFFFFF59D),
+            Color(0xFFFFD54F),
+            Color(0xFFFFA000),
+            Color(0xFFE65100),
+          ],
+          stops: [0.0, 0.35, 0.78, 1.0],
+        ),
+        border: Border.all(
+          color: const Color(0xFFFFE082),
+          width: size * 0.10,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Colors.black26,
+            blurRadius: 3,
+            offset: Offset(0, 1.5),
+          ),
+        ],
+      ),
+      child: Center(
+        child: Container(
+          width: size * 0.56,
+          height: size * 0.56,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: const Color(0xFFFFF8E1).withValues(alpha: 0.8),
+              width: size * 0.06,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

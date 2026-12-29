@@ -16,13 +16,17 @@ class OnlineArenaScreen extends StatefulWidget {
 }
 
 class _OnlineArenaScreenState extends State<OnlineArenaScreen> {
-  static const _arenas = [
-    (100, 100, 190),
-    (500, 500, 950),
-    (1000, 1000, 1900),
-    (2500, 2500, 4750),
-    (5000, 5000, 9500),
-  ];
+  static const _entryFees = [100, 500, 1000, 2500, 5000];
+  int _selectedFeeIndex = 0;
+
+  int get _entryFee => _entryFees[_selectedFeeIndex];
+
+  void _changeEntryFee(int direction) {
+    setState(() {
+      _selectedFeeIndex =
+          (_selectedFeeIndex + direction).clamp(0, _entryFees.length - 1);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,27 +37,36 @@ class _OnlineArenaScreenState extends State<OnlineArenaScreen> {
             children: [
               _buildHeader(),
               Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 28),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 430),
-                      child: Column(
-                        children: [
-                          _buildArenaPanel(),
-                          const SizedBox(height: 16),
-                          Text(
-                            '1240 players online',
-                            style: GoogleFonts.outfit(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(22, 8, 22, 28),
+                      child: ConstrainedBox(
+                        constraints:
+                            BoxConstraints(minHeight: constraints.maxHeight - 36),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 430),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _buildArenaPanel(),
+                                const SizedBox(height: 16),
+                                Text(
+                                  '1240 players online',
+                                  style: GoogleFonts.outfit(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
                 ),
               ),
             ],
@@ -108,6 +121,7 @@ class _OnlineArenaScreenState extends State<OnlineArenaScreen> {
   }
 
   Widget _buildArenaPanel() {
+    final winning = (_entryFee * 1.9).round();
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
@@ -125,137 +139,153 @@ class _OnlineArenaScreenState extends State<OnlineArenaScreen> {
       ),
       child: Column(
         children: [
-          _tableHeader(),
-          const SizedBox(height: 10),
-          ..._arenas.map(_buildArenaRow),
-        ],
-      ),
-    );
-  }
-
-  Widget _tableHeader() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.arcadeCardSoft,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 4,
-            child: Text(
-              'ENTRY',
-              style: GoogleFonts.outfit(
-                color: AppColors.arcadeTextMuted,
-                fontWeight: FontWeight.w900,
-                fontSize: 12,
-              ),
+          Text(
+            'SELECT ENTRY',
+            style: GoogleFonts.outfit(
+              color: AppColors.arcadeTextMuted,
+              fontWeight: FontWeight.w900,
+              fontSize: 13,
+              letterSpacing: 1,
             ),
           ),
-          Expanded(
-            flex: 4,
-            child: Text(
-              'WINNING',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.outfit(
-                color: AppColors.arcadeTextMuted,
-                fontWeight: FontWeight.w900,
-                fontSize: 12,
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _feeStepButton(
+                icon: Icons.remove,
+                enabled: _selectedFeeIndex > 0,
+                onTap: () => _changeEntryFee(-1),
               ),
-            ),
-          ),
-          const SizedBox(width: 66),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildArenaRow((int, int, int) arena) {
-    final entry = arena.$1;
-    final winning = arena.$3;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-        decoration: BoxDecoration(
-          color: AppColors.arcadeCardSoft,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: AppColors.arcadeCardBorder,
-          ),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              flex: 4,
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.monetization_on_rounded,
-                    color: AppColors.goldStart,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    '$entry',
-                    style: GoogleFonts.outfit(
-                      color: AppColors.arcadeText,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 14,
+              const SizedBox(width: 8),
+              Expanded(
+                child: Container(
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: AppColors.arcadeCardSoft,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppColors.arcadeCardBorder,
+                      width: 1.5,
                     ),
                   ),
-                ],
-              ),
-            ),
-            Expanded(
-              flex: 4,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.monetization_on_rounded,
-                    color: AppColors.goldStart,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    '$winning',
-                    style: GoogleFonts.outfit(
-                      color: AppColors.arcadeGreen,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 14,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            SizedBox(
-              width: 58,
-              height: 38,
-              child: ElevatedButton(
-                onPressed: () => _joinArena(entry),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.arcadeGreen,
-                  foregroundColor: Colors.white,
-                  elevation: 3,
-                  padding: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const GoldCoinIcon(size: 24),
+                      const SizedBox(width: 8),
+                      Text(
+                        '$_entryFee',
+                        style: GoogleFonts.outfit(
+                          color: AppColors.arcadeText,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 26,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                child: Text(
-                  'JOIN',
+              ),
+              const SizedBox(width: 8),
+              _feeStepButton(
+                icon: Icons.add,
+                enabled: _selectedFeeIndex < _entryFees.length - 1,
+                onTap: () => _changeEntryFee(1),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: AppColors.arcadeCardSoft,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'WINNING',
                   style: GoogleFonts.outfit(
-                    fontSize: 10,
+                    color: AppColors.arcadeTextMuted,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
+                Row(
+                  children: [
+                    const GoldCoinIcon(size: 19),
+                    const SizedBox(width: 5),
+                    Text(
+                      '$winning',
+                      style: GoogleFonts.outfit(
+                        color: AppColors.arcadeGreen,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 18,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton(
+              onPressed: () => _joinArena(_entryFee),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.arcadeGreen,
+                foregroundColor: Colors.white,
+                elevation: 4,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: Text(
+                'JOIN',
+                style: GoogleFonts.outfit(
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1,
+                ),
               ),
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _feeStepButton({
+    required IconData icon,
+    required bool enabled,
+    required VoidCallback onTap,
+  }) {
+    return SizedBox(
+      width: 44,
+      height: 44,
+      child: ElevatedButton(
+        onPressed: enabled ? onTap : null,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.white,
+          foregroundColor: const Color(0xFF1565C0),
+          disabledBackgroundColor: const Color(0xFFEFF4FB),
+          disabledForegroundColor: const Color(0xFF90A4AE),
+          elevation: enabled ? 2 : 0,
+          padding: EdgeInsets.zero,
+          shape: CircleBorder(
+            side: BorderSide(
+              color: enabled
+                  ? const Color(0xFF64B5F6)
+                  : const Color(0xFFB0C4DE),
+              width: 1.5,
+            ),
+          ),
+        ),
+        child: Icon(
+          icon,
+          size: 22,
+          color: enabled ? const Color(0xFF1565C0) : const Color(0xFF90A4AE),
         ),
       ),
     );

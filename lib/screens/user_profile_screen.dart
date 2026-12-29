@@ -656,8 +656,7 @@ class _UserProfileScreenState extends State<UserProfileScreen>
                         const SizedBox(height: 5),
                         Row(
                           children: [
-                            const Icon(Icons.monetization_on,
-                                color: Color(0xFFFFD54F), size: 18),
+                            const GoldCoinIcon(size: 18),
                             const SizedBox(width: 4),
                             Text('${player.coins}',
                                 style: const TextStyle(color: Colors.white)),

@@ -3,19 +3,18 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../theme/app_colors.dart';
+import '../widgets/arcade_background.dart';
 
 class CreateJoinRoomScreen extends StatefulWidget {
   final ValueChanged<void>? onCreate;
   final void Function(int entryFee, int boardSize)? onCreateWithFee;
   final ValueChanged<String> onJoin;
-  final VoidCallback? onInvite;
 
   const CreateJoinRoomScreen({
     super.key,
     this.onCreate,
     this.onCreateWithFee,
     required this.onJoin,
-    this.onInvite,
   });
 
   @override
@@ -115,37 +114,6 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
               ),
               const SizedBox(height: 24),
 
-              if (widget.onInvite != null) ...[
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton.icon(
-                    onPressed: widget.onInvite,
-                    icon: const Icon(Icons.person_add_alt_1_rounded),
-                    label: Text(
-                      'INVITE FRIEND',
-                      style: GoogleFonts.outfit(
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.arcadeGreen,
-                      foregroundColor: Colors.white,
-                      elevation: 4,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: const BorderSide(
-                          color: Colors.white,
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-              ],
-
               // ── Tab Content ──────────────────────────────────────────
               AnimatedCrossFade(
                 duration: const Duration(milliseconds: 250),
@@ -226,8 +194,7 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.monetization_on_rounded,
-                color: Color(0xFFFFD54F), size: 22),
+            const GoldCoinIcon(size: 22),
             const SizedBox(width: 8),
             Text(
               "SELECT LOBBY FEE",
@@ -275,8 +242,7 @@ class _CreateJoinRoomScreenState extends State<CreateJoinRoomScreen> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.monetization_on,
-                      color: Color(0xFFFFD54F), size: 24),
+                  const GoldCoinIcon(size: 24),
                   const SizedBox(width: 8),
                   Text(
                     "$entryFee",

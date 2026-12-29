@@ -19,15 +19,33 @@ class LoadingScreen extends StatefulWidget {
 class _LoadingScreenState extends State<LoadingScreen> {
   final AuthService authService = AuthService();
   bool isLoading = true; // ✅ Track loading status
+  bool _started = false;
 
   @override
-  void initState() {
-    super.initState();
-    _checkAuth();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      _started = true;
+      _checkAuth();
+    }
   }
 
   Future<void> _checkAuth() async {
-    await Future.delayed(const Duration(milliseconds: 800));
+    await Future.wait([
+      Future.delayed(const Duration(milliseconds: 800)),
+      precacheImage(
+        const AssetImage('assets/images/home_background.png'),
+        context,
+      ),
+      precacheImage(
+        const AssetImage('assets/images/leaderboard_icon.png'),
+        context,
+      ),
+      precacheImage(
+        const AssetImage('assets/images/spin_icon.png'),
+        context,
+      ),
+    ]);
     if (!mounted) return;
 
     final token = await authService.getToken();
@@ -72,8 +90,20 @@ class _LoadingScreenState extends State<LoadingScreen> {
 
   void _navigateToScreen(bool isValid) {
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(
-        builder: (_) => isValid ? const MainMenu() : const AuthToggleScreen(),
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 350),
+        pageBuilder: (_, __, ___) =>
+            isValid ? const MainMenu() : const AuthToggleScreen(),
+        transitionsBuilder: (_, animation, __, child) {
+          final slide = Tween<Offset>(
+            begin: const Offset(1.0, 0.0),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          ));
+          return SlideTransition(position: slide, child: child);
+        },
       ),
       (route) => false,
     );

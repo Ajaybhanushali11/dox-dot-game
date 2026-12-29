@@ -593,6 +593,70 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
   void render(Canvas canvas) {
     super.render(canvas);
 
+    // 0. Draw warm cream board card behind the dot grid only
+    if (dots.isNotEmpty) {
+      double minX = dots.first.x;
+      double maxX = dots.first.x;
+      double minY = dots.first.y;
+      double maxY = dots.first.y;
+      for (final d in dots) {
+        if (d.x < minX) minX = d.x;
+        if (d.x > maxX) maxX = d.x;
+        if (d.y < minY) minY = d.y;
+        if (d.y > maxY) maxY = d.y;
+      }
+      const boardPad = 28.0;
+      final boardRect = Rect.fromLTRB(
+        minX - boardPad,
+        minY - boardPad,
+        maxX + boardPad,
+        maxY + boardPad,
+      );
+      final boardRRect =
+          RRect.fromRectAndRadius(boardRect, const Radius.circular(24.0));
+      canvas.drawRRect(
+        boardRRect.shift(const Offset(0, 8)),
+        Paint()
+          ..color = Colors.black.withAlpha(80)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16.0),
+      );
+      canvas.drawRRect(
+        boardRRect,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFFFFFCF3),
+              Color(0xFFF7F0DC),
+              Color(0xFFEDE2C8),
+            ],
+          ).createShader(boardRect),
+      );
+      // 3D beveled inner tray
+      final innerRect = boardRect.deflate(6.5);
+      final innerRRect =
+          RRect.fromRectAndRadius(innerRect, const Radius.circular(18.0));
+      canvas.drawRRect(
+        innerRRect,
+        Paint()..color = const Color(0xFFFAF5E6),
+      );
+      canvas.drawRRect(
+        innerRRect,
+        Paint()
+          ..color = const Color(0xFFE0D4B8)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.0,
+      );
+      canvas.drawRRect(
+        boardRRect,
+        Paint()
+          ..color = Colors.white.withAlpha(220)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5,
+      );
+    }
+
     // 1. Draw completed boxes FIRST
     for (final box in completedBoxes) {
       final elapsedMs =
@@ -705,20 +769,19 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
       canvas.restore();
     }
 
-    // 2. Draw lines
+    // 2. Draw clean solid lines
     for (final line in lines) {
-      final linePaint = Paint()
-        ..color = line.color
-        ..strokeWidth = 4
-        ..strokeCap = StrokeCap.round;
+      final p1 = Offset(line.start.x, line.start.y);
+      final p2 = Offset(line.end.x, line.end.y);
 
-      /*canvas.drawLine(line.start.toOffset(), line.end.toOffset(), linePaint);
-   
-   */
+      // Main solid colored bar
       canvas.drawLine(
-        Offset(line.start.x, line.start.y),
-        Offset(line.end.x, line.end.y),
-        linePaint,
+        p1,
+        p2,
+        Paint()
+          ..color = line.color
+          ..strokeWidth = 7.5
+          ..strokeCap = StrokeCap.round,
       );
     }
 
@@ -727,7 +790,7 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
       final previewPaint = Paint()
         ..color = (isMultiplayerMode ? localLineColor : Colors.green.shade400)
             .withValues(alpha: 0.75)
-        ..strokeWidth = 5
+        ..strokeWidth = 6
         ..strokeCap = StrokeCap.round;
 
       canvas.drawLine(
@@ -737,20 +800,56 @@ class DotsAndBoxesGame extends FlameGame with TapCallbacks, DragCallbacks {
       );
     }
 
-    // 3. Draw dots on top
+    // 3. Draw 3D metallic glossy dots on top
     for (final dot in dots) {
-      // Outer dot shadow
+      final center = Offset(dot.x, dot.y);
+
+      // Drop shadow under dot
       canvas.drawCircle(
-        Offset(dot.x, dot.y),
-        10,
-        Paint()..color = Colors.black.withValues(alpha: 0.15),
+        center + const Offset(0, 2.0),
+        10.5,
+        Paint()
+          ..color = Colors.black.withValues(alpha: 0.25)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.0),
       );
 
-      // Inner dot
+      // Silver metallic outer ring
       canvas.drawCircle(
-        Offset(dot.x, dot.y),
-        5,
-        Paint()..color = Colors.black,
+        center,
+        10.0,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFFFFFFFF),
+              Color(0xFFB0BCC8),
+              Color(0xFF6B7C8F),
+            ],
+          ).createShader(Rect.fromCircle(center: center, radius: 10.0)),
+      );
+
+      // Dark navy glossy inner sphere
+      canvas.drawCircle(
+        center,
+        6.8,
+        Paint()
+          ..shader = const RadialGradient(
+            center: Alignment(-0.35, -0.35),
+            radius: 0.9,
+            colors: [
+              Color(0xFF3E5778),
+              Color(0xFF16253C),
+              Color(0xFF0A1322),
+            ],
+          ).createShader(Rect.fromCircle(center: center, radius: 6.8)),
+      );
+
+      // Specular white shine dot
+      canvas.drawCircle(
+        center + const Offset(-2.2, -2.2),
+        1.8,
+        Paint()..color = Colors.white.withValues(alpha: 0.85),
       );
     }
   }

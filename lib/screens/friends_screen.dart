@@ -17,12 +17,16 @@ class FriendsScreen extends StatefulWidget {
   final bool showHeader;
   final bool showBackButton;
   final bool inviteMode;
+  final String? roomCode;
+  final int entryFee;
 
   const FriendsScreen({
     super.key,
     this.showHeader = true,
     this.showBackButton = true,
     this.inviteMode = false,
+    this.roomCode,
+    this.entryFee = 100,
   });
 
   @override
@@ -69,7 +73,7 @@ class _FriendsScreenState extends State<FriendsScreen>
       return;
     }
 
-    final roomCode =
+    final roomCode = widget.roomCode ??
         DateTime.now().millisecondsSinceEpoch.toString().substring(7);
 
     // Requirement 3: "The invite should stay visible for only 3–4 seconds on the sender's side."
@@ -96,6 +100,19 @@ class _FriendsScreenState extends State<FriendsScreen>
     );
 
     // Requirement 5: Keep friend slot empty until accepted, start timer.
+    if (widget.roomCode != null && widget.roomCode!.isNotEmpty) {
+      socketService.sendGameInvite(
+        fromUserId: you.id,
+        fromUsername: you.username,
+        fromAvatar: you.profileImage,
+        toUserId: friend.id,
+        roomCode: roomCode,
+        entryFee: widget.entryFee,
+      );
+      if (mounted) Navigator.pop(context);
+      return;
+    }
+
     Navigator.push(
       context,
       MaterialPageRoute(

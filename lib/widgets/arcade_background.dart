@@ -25,92 +25,18 @@ class ArcadeBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      width: double.infinity,
+      height: double.infinity,
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppColors.arcadeBlueTop,
-            AppColors.arcadeBlueMid,
-            AppColors.arcadeBlueBottom,
-          ],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
+        color: Color(0xFF17225A),
+        image: DecorationImage(
+          image: AssetImage('assets/images/home_background.png'),
+          fit: BoxFit.cover,
         ),
       ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (showDots)
-            IgnorePointer(
-              child: CustomPaint(
-                painter: _ArcadeSunburstPainter(),
-              ),
-            ),
-          if (showDots)
-            IgnorePointer(
-              child: CustomPaint(
-                painter: _SubtleDotGridPainter(),
-              ),
-            ),
-          child,
-        ],
-      ),
+      child: child,
     );
   }
-}
-
-class _ArcadeSunburstPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width * 0.50, size.height * 0.22);
-    final radius = math.max(size.width, size.height) * 0.82;
-    final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.055)
-      ..style = PaintingStyle.fill;
-
-    for (int i = 0; i < 18; i++) {
-      final start = (i * math.pi * 2 / 18) - math.pi / 36;
-      final end = start + math.pi / 36;
-      final path = Path()
-        ..moveTo(center.dx, center.dy)
-        ..lineTo(
-          center.dx + math.cos(start) * radius,
-          center.dy + math.sin(start) * radius,
-        )
-        ..lineTo(
-          center.dx + math.cos(end) * radius,
-          center.dy + math.sin(end) * radius,
-        )
-        ..close();
-      canvas.drawPath(path, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _SubtleDotGridPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    const double topPadding = 24;
-    final paint = Paint()
-      ..color = const Color(0xFF38BDF8).withValues(alpha: 0.08)
-      ..style = PaintingStyle.fill;
-    const double step = 34;
-    canvas.save();
-    canvas.clipRect(
-        Rect.fromLTWH(0, topPadding, size.width, size.height - topPadding));
-    canvas.translate(0, -20);
-    for (double x = 16; x < size.width; x += step) {
-      for (double y = 16; y < size.height; y += step) {
-        canvas.drawCircle(Offset(x, y), 1.4, paint);
-      }
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Glossy Boxy mascot used on Splash, Login and Home screens.
@@ -355,24 +281,32 @@ class GamePillButton extends StatelessWidget {
   final String label;
   final String? subtitle;
   final IconData? icon;
+  final Color borderColor;
   final Color startColor;
   final Color endColor;
   final Color textColor;
   final VoidCallback? onTap;
   final double height;
   final double borderRadius;
+  final double titleFontSize;
+  final double subtitleFontSize;
+  final double iconSize;
 
   const GamePillButton({
     super.key,
     required this.label,
     this.subtitle,
     this.icon,
+    this.borderColor = Colors.white,
     this.startColor = AppColors.goldStart,
     this.endColor = AppColors.goldEnd,
     this.textColor = Colors.white,
     this.onTap,
     this.height = 52,
     this.borderRadius = 16,
+    this.titleFontSize = 16,
+    this.subtitleFontSize = 11,
+    this.iconSize = 22,
   });
 
   @override
@@ -398,7 +332,7 @@ class GamePillButton extends StatelessWidget {
             ),
             borderRadius: BorderRadius.circular(borderRadius),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.92),
+              color: borderColor.withValues(alpha: 0.92),
               width: 2.2,
             ),
             boxShadow: enabled
@@ -415,7 +349,7 @@ class GamePillButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (icon != null) ...[
-                Icon(icon, color: textColor, size: 22),
+                Icon(icon, color: textColor, size: iconSize),
                 const SizedBox(width: 8),
               ],
               Column(
@@ -424,7 +358,7 @@ class GamePillButton extends StatelessWidget {
                   Text(
                     label,
                     style: GoogleFonts.outfit(
-                      fontSize: 16,
+                      fontSize: titleFontSize,
                       fontWeight: FontWeight.w900,
                       color: textColor,
                       letterSpacing: 0.8,
@@ -441,7 +375,7 @@ class GamePillButton extends StatelessWidget {
                     Text(
                       subtitle!,
                       style: GoogleFonts.inter(
-                        fontSize: 11,
+                        fontSize: subtitleFontSize,
                         fontWeight: FontWeight.w600,
                         color: textColor.withValues(alpha: 0.78),
                       ),
@@ -487,78 +421,87 @@ class TopCurrencyHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          GestureDetector(
-            onTap: () {
-              AudioHelper.playLineTapSound(true);
-              AnimatedNavigator.navigateWithFade(
-                context,
-                const UserProfileScreen(),
-              );
-            },
+          Expanded(
+            child: GestureDetector(
+              onTap: () {
+                AudioHelper.playLineTapSound(true);
+                AnimatedNavigator.navigateWithFade(
+                  context,
+                  const UserProfileScreen(),
+                );
+              },
+              child: Row(
+                children: [
+                  HexAvatar(
+                    username: player?.username ?? 'Player',
+                    profileImage: player?.profileImage,
+                    size: 40,
+                    borderColor: cosmetics.frameColor,
+                    borderWidth: 2.2,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          player?.username ?? 'Guest',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.outfit(
+                            color: AppColors.arcadeText,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [AppColors.goldStart, AppColors.goldEnd],
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'LV ${player?.level ?? 1}',
+                            style: GoogleFonts.outfit(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.arcadeText,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                HexAvatar(
-                  username: player?.username ?? 'Player',
-                  profileImage: player?.profileImage,
-                  size: 40,
-                  borderColor: cosmetics.frameColor,
-                  borderWidth: 2.2,
+                _currencyChip(
+                  icon: Icons.monetization_on_rounded,
+                  iconColor: AppColors.goldStart,
+                  value: '${player?.coins ?? 0}',
+                  onAdd: onOpenShop,
                 ),
-                const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 118),
-                      child: Text(
-                        player?.username ?? 'Guest',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.outfit(
-                          color: AppColors.arcadeText,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 1.5),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [AppColors.goldStart, AppColors.goldEnd],
-                        ),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'LV ${player?.level ?? 1}',
-                        style: GoogleFonts.outfit(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.arcadeText,
-                        ),
-                      ),
-                    ),
-                  ],
+                const SizedBox(width: 6),
+                _currencyChip(
+                  icon: Icons.diamond_rounded,
+                  iconColor: const Color(0xFF38BDF8),
+                  value: '${player?.diamonds ?? 0}',
+                  onAdd: onOpenShop,
                 ),
               ],
             ),
-          ),
-          const Spacer(),
-          _currencyChip(
-            icon: Icons.monetization_on_rounded,
-            iconColor: AppColors.goldStart,
-            value: '${player?.coins ?? 0}',
-            onAdd: onOpenShop,
-          ),
-          const SizedBox(width: 8),
-          _currencyChip(
-            icon: Icons.diamond_rounded,
-            iconColor: const Color(0xFF38BDF8),
-            value: '${player?.diamonds ?? 0}',
-            onAdd: onOpenShop,
           ),
         ],
       ),
@@ -637,11 +580,13 @@ class _AnimatedCurrencyChipState extends State<_AnimatedCurrencyChip>
                     (Curves.easeInOut.transform(_controller.value) * 0.12);
                 return Transform.scale(
                   scale: scale,
-                  child: Icon(
-                    widget.icon,
-                    color: widget.iconColor,
-                    size: 16,
-                  ),
+                  child: widget.icon == Icons.monetization_on_rounded
+                      ? const GoldCoinIcon(size: 17)
+                      : Icon(
+                          widget.icon,
+                          color: widget.iconColor,
+                          size: 16,
+                        ),
                 );
               },
             ),
@@ -665,6 +610,58 @@ class _AnimatedCurrencyChipState extends State<_AnimatedCurrencyChip>
               child: const Icon(Icons.add, color: Colors.white, size: 12),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class GoldCoinIcon extends StatelessWidget {
+  final double size;
+
+  const GoldCoinIcon({super.key, this.size = 20});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const RadialGradient(
+          center: Alignment(-0.3, -0.35),
+          radius: 0.9,
+          colors: [
+            Color(0xFFFFF59D),
+            Color(0xFFFFD54F),
+            Color(0xFFFFA000),
+            Color(0xFFE65100),
+          ],
+          stops: [0.0, 0.35, 0.78, 1.0],
+        ),
+        border: Border.all(
+          color: const Color(0xFFFFE082),
+          width: size * 0.10,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Colors.black26,
+            blurRadius: 3,
+            offset: Offset(0, 1.5),
+          ),
+        ],
+      ),
+      child: Center(
+        child: Container(
+          width: size * 0.56,
+          height: size * 0.56,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: const Color(0xFFFFF8E1).withValues(alpha: 0.8),
+              width: size * 0.06,
+            ),
+          ),
         ),
       ),
     );

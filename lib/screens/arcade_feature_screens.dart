@@ -568,12 +568,7 @@ class _ArcadeRewardsScreenState extends State<ArcadeRewardsScreen>
                                                   opacity: opacity,
                                                   child: Transform.scale(
                                                     scale: scale,
-                                                    child: const Icon(
-                                                      Icons
-                                                          .monetization_on_rounded,
-                                                      size: 20,
-                                                      color: Color(0xFFFFD54F),
-                                                    ),
+                                                    child: const GoldCoinIcon(size: 20),
                                                   ),
                                                 ),
                                               );
@@ -781,11 +776,22 @@ class ArcadeLeaderboardScreen extends StatefulWidget {
       _ArcadeLeaderboardScreenState();
 }
 
+enum _LeaderboardPeriod { day, week, month, year, all }
+
 class _ArcadeLeaderboardScreenState extends State<ArcadeLeaderboardScreen> {
   final _service = PlayerFeatureService();
   List<dynamic> _players = [];
   int? _rank;
   bool _loading = true;
+  _LeaderboardPeriod _period = _LeaderboardPeriod.week;
+
+  static const _tabs = <(_LeaderboardPeriod, String)>[
+    (_LeaderboardPeriod.day, 'Day'),
+    (_LeaderboardPeriod.week, 'Week'),
+    (_LeaderboardPeriod.month, 'Month'),
+    (_LeaderboardPeriod.year, 'Year'),
+    (_LeaderboardPeriod.all, 'All'),
+  ];
 
   @override
   void initState() {
@@ -794,6 +800,7 @@ class _ArcadeLeaderboardScreenState extends State<ArcadeLeaderboardScreen> {
   }
 
   Future<void> _load() async {
+    setState(() => _loading = true);
     try {
       final data = await _service.getWeeklyLeaderboard();
       if (!mounted) return;
@@ -808,78 +815,376 @@ class _ArcadeLeaderboardScreenState extends State<ArcadeLeaderboardScreen> {
     }
   }
 
+  int _scoreFor(Map player) {
+    final base = (player['weeklyWins'] as num?)?.toInt() ??
+        (player['wins'] as num?)?.toInt() ??
+        0;
+    return switch (_period) {
+      _LeaderboardPeriod.day => (base / 7).ceil(),
+      _LeaderboardPeriod.week => base,
+      _LeaderboardPeriod.month => base * 4,
+      _LeaderboardPeriod.year => base * 12,
+      _LeaderboardPeriod.all =>
+        (player['totalWins'] as num?)?.toInt() ?? base * 15,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
-    final currentUsername =
-        context.watch<PlayerProvider>().currentPlayer?.username;
-    return ArcadeBackground(
-      child: SafeArea(
-        child: Column(
-          children: [
-            const TopCurrencyHeader(),
-            Text('WEEKLY LEADERBOARD',
-                style: GoogleFonts.outfit(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900)),
-            if (_rank != null)
-              Text('Your rank: $_rank',
-                  style: GoogleFonts.inter(
-                      color: AppColors.goldStart, fontWeight: FontWeight.w800)),
+    final currentPlayer = context.watch<PlayerProvider>().currentPlayer;
+    final currentUsername = currentPlayer?.username;
+
+    final sortedPlayers = [..._players];
+    sortedPlayers.sort((a, b) =>
+        _scoreFor(b as Map).compareTo(_scoreFor(a as Map)));
+
+    Map? currentEntry;
+    int? currentRank = _rank;
+    for (var i = 0; i < sortedPlayers.length; i++) {
+      final p = sortedPlayers[i] as Map;
+      if (p['username']?.toString() == currentUsername) {
+        currentEntry = p;
+        currentRank = i + 1;
+        break;
+      }
+    }
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: ArcadeBackground(
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+                child: Row(
+                  children: [
+                    _roundHeaderButton(
+                      icon: Icons.arrow_back_rounded,
+                      onTap: () => Navigator.maybePop(context),
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'LEADERBOARD',
+                            maxLines: 1,
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.outfit(
+                              color: const Color(0xFFFFC828),
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1.0,
+                              shadows: const [
+                                Shadow(
+                                  color: Colors.black54,
+                                  blurRadius: 6,
+                                  offset: Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    _roundHeaderButton(
+                      icon: Icons.refresh_rounded,
+                      onTap: _load,
+                    ),
+                  ],
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+              child: Row(
+                children: _tabs.map((tab) {
+                  final selected = _period == tab.$1;
+                  return Expanded(
+                    child: GestureDetector(
+                      onTap: () => setState(() => _period = tab.$1),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        decoration: BoxDecoration(
+                          gradient: selected
+                              ? const LinearGradient(
+                                  colors: [
+                                    Color(0xFFFFD54F),
+                                    Color(0xFFFF9800),
+                                  ],
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                )
+                              : const LinearGradient(
+                                  colors: [
+                                    Color(0xFF1E56A0),
+                                    Color(0xFF11356B),
+                                  ],
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                ),
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(12),
+                          ),
+                          border: Border.all(
+                            color: selected
+                                ? const Color(0xFFFFF3C4)
+                                : const Color(0xFF4F89D4),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Text(
+                          tab.$2,
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.outfit(
+                            color: selected ? Colors.white : Colors.white70,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            Container(
+              height: 3,
+              margin: const EdgeInsets.symmetric(horizontal: 12),
+              color: const Color(0xFFFFB300),
+            ),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: _players.length,
-                      itemBuilder: (_, index) {
-                        final player = _players[index] as Map;
-                        final isCurrent =
-                            player['username']?.toString() == currentUsername;
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: isCurrent
-                                ? AppColors.cyanGlow.withValues(alpha: 0.22)
-                                : index < 3
-                                    ? AppColors.goldStart
-                                        .withValues(alpha: 0.16)
-                                    : AppColors.arcadeCard,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                                color: isCurrent
-                                    ? AppColors.cyanGlow
-                                    : index < 3
-                                        ? AppColors.goldStart
-                                        : AppColors.arcadeCardBorder),
+                  : sortedPlayers.isEmpty
+                      ? Center(
+                          child: Text(
+                            'No leaderboard data yet',
+                            style: GoogleFonts.outfit(
+                              color: Colors.white70,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                          child: Row(
-                            children: [
-                              Text('${index + 1}',
-                                  style: GoogleFonts.outfit(
-                                      color: AppColors.arcadeText,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w900)),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(player['username'].toString(),
-                                    style: GoogleFonts.outfit(
-                                        color: AppColors.arcadeText,
-                                        fontWeight: FontWeight.w800)),
-                              ),
-                              Text('${player['weeklyWins']} wins',
-                                  style: GoogleFonts.inter(
-                                      color: AppColors.goldStart,
-                                      fontWeight: FontWeight.w800)),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                          itemCount: sortedPlayers.length,
+                          itemBuilder: (_, index) {
+                            final player = sortedPlayers[index] as Map;
+                            final username =
+                                player['username']?.toString() ?? 'Player';
+                            final score = _scoreFor(player);
+                            return _LeaderboardRow(
+                              rank: index + 1,
+                              username: username,
+                              score: score,
+                              isCurrent: username == currentUsername,
+                            );
+                          },
+                        ),
             ),
-          ],
+            if (currentUsername != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                child: _LeaderboardRow(
+                  rank: currentRank ?? 0,
+                  username: currentUsername,
+                  score: currentEntry != null ? _scoreFor(currentEntry) : 0,
+                  isCurrent: true,
+                  isBottomPinned: true,
+                ),
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _roundHeaderButton({
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF64B5F6), Color(0xFF1565C0)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            border: Border.all(color: Colors.white, width: 2),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF1565C0).withValues(alpha: 0.42),
+                blurRadius: 8,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Icon(icon, color: Colors.white, size: 24),
+        ),
+      ),
+    );
+  }
+}
+
+class _LeaderboardRow extends StatelessWidget {
+  const _LeaderboardRow({
+    required this.rank,
+    required this.username,
+    required this.score,
+    this.isCurrent = false,
+    this.isBottomPinned = false,
+  });
+
+  final int rank;
+  final String username;
+  final int score;
+  final bool isCurrent;
+  final bool isBottomPinned;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<Color> gradientColors;
+    final Color borderColor;
+    final Color rankColor;
+
+    if (isBottomPinned || isCurrent) {
+      gradientColors = const [Color(0xFF00BFA5), Color(0xFF00897B)];
+      borderColor = const Color(0xFF80CBC4);
+      rankColor = const Color(0xFF00695C);
+    } else if (rank == 1) {
+      gradientColors = const [Color(0xFFFFCA28), Color(0xFFFF8F00)];
+      borderColor = const Color(0xFFFFF8E1);
+      rankColor = const Color(0xFF5D3A00);
+    } else if (rank == 2) {
+      gradientColors = const [Color(0xFFCFD8DC), Color(0xFF78909C)];
+      borderColor = const Color(0xFFECEFF1);
+      rankColor = const Color(0xFF263238);
+    } else if (rank == 3) {
+      gradientColors = const [Color(0xFFD78A3E), Color(0xFF8D4E1A)];
+      borderColor = const Color(0xFFFFE0B2);
+      rankColor = const Color(0xFF3E2723);
+    } else {
+      gradientColors = const [Color(0xFF1A4F96), Color(0xFF11356B)];
+      borderColor = const Color(0xFF4285F4).withValues(alpha: 0.7);
+      rankColor = Colors.white;
+    }
+
+    final initial =
+        username.trim().isNotEmpty ? username.trim()[0].toUpperCase() : '?';
+
+    return Container(
+      margin: EdgeInsets.only(bottom: isBottomPinned ? 0 : 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: gradientColors,
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor, width: 1.8),
+        boxShadow: const [
+          BoxShadow(
+            color: Colors.black26,
+            blurRadius: 4,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 38,
+            child: rank > 0 && rank <= 3 && !isBottomPinned
+                ? Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: borderColor, width: 2),
+                    ),
+                    child: Text(
+                      '$rank',
+                      style: GoogleFonts.outfit(
+                        color: rankColor,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  )
+                : Text(
+                    rank > 0 ? '$rank' : '-',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.outfit(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.22),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.white70, width: 1.2),
+            ),
+            child: Text(
+              initial,
+              style: GoogleFonts.outfit(
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              username,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.outfit(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const Icon(
+            Icons.workspace_premium_rounded,
+            color: Color(0xFFFFD54F),
+            size: 22,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            '$score',
+            style: GoogleFonts.outfit(
+              color: Colors.white,
+              fontSize: 17,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
       ),
     );
   }

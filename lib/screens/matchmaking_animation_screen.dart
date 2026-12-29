@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import '../game/dot_and_box_game.dart';
+import '../widgets/arcade_background.dart';
 import 'shared_game_screen.dart';
 
 class MatchmakingAnimationScreen extends StatefulWidget {
@@ -99,7 +100,7 @@ class _MatchmakingAnimationScreenState extends State<MatchmakingAnimationScreen>
               top: MediaQuery.of(context).size.height / 2 + 50,
               child: FadeInUp(
                 duration: const Duration(seconds: 1),
-                child: const Icon(Icons.monetization_on, color: Colors.yellowAccent, size: 50),
+                child: const GoldCoinIcon(size: 50),
               ),
             ),
             Positioned(
@@ -107,7 +108,7 @@ class _MatchmakingAnimationScreenState extends State<MatchmakingAnimationScreen>
               top: MediaQuery.of(context).size.height / 2 + 50,
               child: FadeInUp(
                 duration: const Duration(seconds: 1),
-                child: const Icon(Icons.monetization_on, color: Colors.yellowAccent, size: 50),
+                child: const GoldCoinIcon(size: 50),
               ),
             ),
           ]

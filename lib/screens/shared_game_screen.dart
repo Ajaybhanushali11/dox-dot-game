@@ -69,16 +69,14 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
     required bool isDraw,
   }) async {
     if (!mounted) return;
-    final playerProvider =
-        Provider.of<PlayerProvider>(context, listen: false);
+    final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
     final player = playerProvider.currentPlayer;
     if (player == null) return;
 
     final wins = player.wins + (didWin ? 1 : 0);
     final losses = player.losses + (isDraw ? 0 : (didWin ? 0 : 1));
     final totalGames = wins + losses;
-    final averageScore =
-        totalGames > 0 ? wins / totalGames.toDouble() : 0.0;
+    final averageScore = totalGames > 0 ? wins / totalGames.toDouble() : 0.0;
 
     await playerProvider.updatePlayerStats(
       wins: wins,
@@ -102,7 +100,6 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
       if (mounted) {
         showGlassToast(context, msg);
       }
-
     };
 
     // ── Local Buddy Request Sent Callback ────────────────────────
@@ -234,7 +231,8 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
         barrierDismissible: false,
         builder: (dialogContext) => AlertDialog(
           title: const Text('REMATCH?'),
-          content: const Text('Opponent wants a rematch. Accept in 10 seconds.'),
+          content:
+              const Text('Opponent wants a rematch. Accept in 10 seconds.'),
           actions: [
             TextButton(
               onPressed: () {
@@ -332,8 +330,7 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
     if (_opponentRefreshTimer != null && _opponentRefreshTimer!.isActive) {
       return;
     }
-    _opponentRefreshTimer =
-        Timer.periodic(const Duration(seconds: 4), (_) {
+    _opponentRefreshTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!mounted || !game.isGameActive || !game.isMultiplayerMode) {
         _stopOpponentRefreshPolling();
         return;
@@ -512,8 +509,8 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
             isOnline
                 ? 'Your opponent will win if you quit the match!'
                 : 'Are you sure you want to exit the current match?',
-            style: const TextStyle(
-                color: AppColors.arcadeTextMuted, fontSize: 14),
+            style:
+                const TextStyle(color: AppColors.arcadeTextMuted, fontSize: 14),
           ),
           actions: [
             TextButton(
@@ -571,310 +568,322 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
         }
       },
       child: Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: Stack(
-        children: [
-          // ── Game Area ────────────────────────────────────────────────────
-          ArcadeBackground(child: buildGameArea()),
+        resizeToAvoidBottomInset: false,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        body: Stack(
+          children: [
+            // ── Game Area ────────────────────────────────────────────────────
+            ArcadeBackground(
+              showDots: false,
+              child: buildGameArea(),
+            ),
 
-          if (_showStartAnimation)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Container(
-                  color: Colors.black.withValues(alpha: 0.25),
-                  alignment: Alignment.center,
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0.72, end: 1.0),
-                    duration: const Duration(milliseconds: 650),
-                    curve: Curves.easeOutBack,
-                    builder: (context, scale, child) {
-                      return Transform.scale(
-                        scale: scale,
-                        child: Opacity(
-                          opacity: ((scale - 0.72) / 0.28).clamp(0.0, 1.0),
-                          child: child,
-                        ),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 28, vertical: 16),
-                      decoration: BoxDecoration(
-                        color: AppColors.arcadeCard,
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: Colors.white, width: 2.5),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.32),
-                            blurRadius: 18,
-                            offset: const Offset(0, 8),
+            if (_showStartAnimation)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Container(
+                    color: Colors.black.withValues(alpha: 0.25),
+                    alignment: Alignment.center,
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0.72, end: 1.0),
+                      duration: const Duration(milliseconds: 650),
+                      curve: Curves.easeOutBack,
+                      builder: (context, scale, child) {
+                        return Transform.scale(
+                          scale: scale,
+                          child: Opacity(
+                            opacity: ((scale - 0.72) / 0.28).clamp(0.0, 1.0),
+                            child: child,
                           ),
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.sports_esports_rounded,
-                            color: AppColors.arcadeBlueMid,
-                            size: 34,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'GET READY!',
-                            style: GoogleFonts.outfit(
-                              color: AppColors.arcadeText,
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1,
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 28, vertical: 16),
+                        decoration: BoxDecoration(
+                          color: AppColors.arcadeCard,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: Colors.white, width: 2.5),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.32),
+                              blurRadius: 18,
+                              offset: const Offset(0, 8),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.sports_esports_rounded,
+                              color: AppColors.arcadeBlueMid,
+                              size: 34,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'GET READY!',
+                              style: GoogleFonts.outfit(
+                                color: AppColors.arcadeText,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
 
-          // ── Reactive HUD & Chat Overlay (Active Match Only) ───────
-          ValueListenableBuilder<int>(
-            valueListenable: game.uiUpdateNotifier,
-            builder: (context, _, __) {
-              final bool isGameFinished = !game.isGameActive ||
-                  game.overlays.isActive('restartOverlay') ||
-                  game.winnerText.isNotEmpty;
-              final bool canShowChat =
-                  game.isMultiplayerMode && !isGameFinished;
+            // ── Reactive HUD & Chat Overlay (Active Match Only) ───────
+            ValueListenableBuilder<int>(
+              valueListenable: game.uiUpdateNotifier,
+              builder: (context, _, __) {
+                final bool isGameFinished = !game.isGameActive ||
+                    game.overlays.isActive('restartOverlay');
+                final bool canShowChat =
+                    game.isMultiplayerMode && !isGameFinished;
 
-              // Auto-dismiss chat overlay if game ends while chat is open
-              if (isGameFinished && _showChatOverlay) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted && _showChatOverlay) {
-                    setState(() {
-                      _showChatOverlay = false;
-                    });
-                  }
-                });
-              }
+                // Auto-dismiss chat overlay if game ends while chat is open
+                if (isGameFinished && _showChatOverlay) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted && _showChatOverlay) {
+                      setState(() {
+                        _showChatOverlay = false;
+                      });
+                    }
+                  });
+                }
 
-              return Stack(
-                children: [
-                  // ── Floating Menu (Hide when match ends so result overlay is completely clean)
-                  if (widget.showFloatingMenu && !isGameFinished)
-                    FloatingMenu(
-                      onRestart: restartGame,
-                      onBack: goBack,
-                      showPauseMenu: true,
-                      isMultiplayerMode: game.isMultiplayerMode,
-                    ),
-
-                  // ── Direct Chat Button (Single tap, disappears after game over)
-                  if (canShowChat)
-                    Positioned(
-                      bottom: 20,
-                      left: 90,
-                      child: _buildDirectChatBtn(),
-                    ),
-
-                  // ── In-Game Chat Overlay (Online Modes & Active Match Only) ──
-                  if (_showChatOverlay && canShowChat) ...[
-                    Positioned.fill(
-                      child: GestureDetector(
-                        onTap: () => setState(() {
-                          _showChatOverlay = false;
-                        }),
-                        child: Container(
-                          color: Colors.black.withValues(alpha: 0.35),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      bottom: 80,
-                      left: 20,
-                      child: InGameChatOverlay(
-                        game: game,
-                        chatNotifier: privateChatNotifier,
-                        initialTabIndex: 0,
-                        allowFreeText: true,
-                        onSendMessage: (msg, isPrivate) {
-                          final clientMsgId =
-                              'client-${DateTime.now().millisecondsSinceEpoch}';
-                          final currentList = privateChatNotifier.value;
-                          privateChatNotifier.value = List.from(currentList)
-                            ..add({
-                              'messageId': clientMsgId,
-                              'playerId': game.localPlayerId ?? 'me',
-                              'message': msg,
-                              'timestamp': DateTime.now(),
-                            });
-
-                          if (game.player1 != null &&
-                              game.localPlayerId == game.player1!.id) {
-                            game.player1Message = msg;
-                            game.p1MessageExpiresAt =
-                                DateTime.now().add(const Duration(seconds: 3));
-                            game.p1MessageTimer = 3.0;
-                          } else if (game.player2 != null &&
-                              game.localPlayerId == game.player2!.id) {
-                            game.player2Message = msg;
-                            game.p2MessageExpiresAt =
-                                DateTime.now().add(const Duration(seconds: 3));
-                            game.p2MessageTimer = 3.0;
-                          } else {
-                            game.player1Message = msg;
-                            game.p1MessageExpiresAt =
-                                DateTime.now().add(const Duration(seconds: 3));
-                            game.p1MessageTimer = 3.0;
-                          }
-                          game.uiUpdateNotifier.value++;
-                          game.onUpdateUI();
-                          game.sendChatMessage(msg, isPrivate: isPrivate);
-                          setState(() {
-                            _showChatOverlay = false;
-                            _hasUnreadMessages = false;
-                          });
-                        },
-                        onClose: () => setState(() {
-                          _showChatOverlay = false;
-                        }),
-                      ),
-                    ),
-                  ],
-                ],
-              );
-            },
-          ),
-
-          // ── Non-blocking Bottom Waiting / Connection Banner (board stays playable!) ──
-          if ((isLocalOffline || isOpponentOffline) &&
-              game.isMultiplayerMode &&
-              game.isGameActive &&
-              !game.overlays.isActive('restartOverlay') &&
-              game.winnerText.isEmpty)
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: 84,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.navyCard.withValues(alpha: 0.94),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isLocalOffline
-                        ? Colors.redAccent
-                        : Colors.orangeAccent,
-                    width: 1.5,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.45),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Row(
+                return Stack(
                   children: [
-                    isLocalOffline
-                        ? const Icon(
-                            Icons.wifi_off_rounded,
-                            color: Colors.redAccent,
-                            size: 24,
-                          )
-                        : const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              color: Colors.orangeAccent,
-                              strokeWidth: 2.5,
-                            ),
-                          ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            isLocalOffline
-                                ? "Check Your Connection"
-                                : "Waiting for Opponent Player...",
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            isLocalOffline
-                                ? "Internet dropped. Reconnecting every 4s..."
-                                : "Opponent disconnected • You can still play your turn!",
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
+                    // ── Floating Menu (Hide when match ends so result overlay is completely clean)
+                    if (widget.showFloatingMenu && !isGameFinished)
+                      FloatingMenu(
+                        onRestart: restartGame,
+                        onBack: goBack,
+                        showPauseMenu: true,
+                        isMultiplayerMode: game.isMultiplayerMode,
+                        onMenuToggle: (isOpen) {
+                          if (!game.isMultiplayerMode) {
+                            if (isOpen) {
+                              game.pauseEngine();
+                            } else {
+                              game.resumeEngine();
+                            }
+                          }
+                        },
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    if (isLocalOffline)
-                      TextButton(
-                        onPressed: () => game.reconnectSocket(),
-                        style: TextButton.styleFrom(
-                          backgroundColor: AppColors.arcadeGreen,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+
+                    // ── Direct Chat Button (Single tap, disappears after game over)
+                    if (canShowChat)
+                      Positioned(
+                        bottom: 20,
+                        left: 90,
+                        child: _buildDirectChatBtn(),
+                      ),
+
+                    // ── In-Game Chat Overlay (Online Modes & Active Match Only) ──
+                    if (_showChatOverlay && canShowChat) ...[
+                      Positioned.fill(
+                        child: GestureDetector(
+                          onTap: () => setState(() {
+                            _showChatOverlay = false;
+                          }),
+                          child: Container(
+                            color: Colors.black.withValues(alpha: 0.35),
                           ),
                         ),
-                        child: const Text(
-                          "RETRY",
-                          style: TextStyle(
-                              fontSize: 11, fontWeight: FontWeight.w800),
-                        ),
-                      )
-                    else
-                      IconButton(
-                        tooltip: 'Refresh status',
-                        onPressed: () => game.checkOpponentStatus(),
-                        icon: const Icon(
-                          Icons.refresh_rounded,
-                          color: Colors.orangeAccent,
-                          size: 20,
-                        ),
-                        constraints: const BoxConstraints(),
-                        padding: const EdgeInsets.all(4),
                       ),
+                      Positioned(
+                        bottom: 80,
+                        left: 20,
+                        child: InGameChatOverlay(
+                          game: game,
+                          chatNotifier: privateChatNotifier,
+                          initialTabIndex: 0,
+                          allowFreeText: true,
+                          onSendMessage: (msg, isPrivate) {
+                            final clientMsgId =
+                                'client-${DateTime.now().millisecondsSinceEpoch}';
+                            final currentList = privateChatNotifier.value;
+                            privateChatNotifier.value = List.from(currentList)
+                              ..add({
+                                'messageId': clientMsgId,
+                                'playerId': game.localPlayerId ?? 'me',
+                                'message': msg,
+                                'timestamp': DateTime.now(),
+                              });
+
+                            if (game.player1 != null &&
+                                game.localPlayerId == game.player1!.id) {
+                              game.player1Message = msg;
+                              game.p1MessageExpiresAt = DateTime.now()
+                                  .add(const Duration(seconds: 3));
+                              game.p1MessageTimer = 3.0;
+                            } else if (game.player2 != null &&
+                                game.localPlayerId == game.player2!.id) {
+                              game.player2Message = msg;
+                              game.p2MessageExpiresAt = DateTime.now()
+                                  .add(const Duration(seconds: 3));
+                              game.p2MessageTimer = 3.0;
+                            } else {
+                              game.player1Message = msg;
+                              game.p1MessageExpiresAt = DateTime.now()
+                                  .add(const Duration(seconds: 3));
+                              game.p1MessageTimer = 3.0;
+                            }
+                            game.uiUpdateNotifier.value++;
+                            game.onUpdateUI();
+                            game.sendChatMessage(msg, isPrivate: isPrivate);
+                            setState(() {
+                              _showChatOverlay = false;
+                              _hasUnreadMessages = false;
+                            });
+                          },
+                          onClose: () => setState(() {
+                            _showChatOverlay = false;
+                          }),
+                        ),
+                      ),
+                    ],
                   ],
-                ),
-              ),
+                );
+              },
             ),
 
-          // ── Buddy Request Banner (Real-time incoming buddy request) ────────
-          if (_showBuddyBanner && game.isMultiplayerMode)
-            Positioned(
-              top: safeTop + 6,
-              left: 0,
-              right: 0,
-              child: BuddyRequestBanner(
-                senderUsername: _bannerSenderUsername,
-                senderAvatarUrl: _bannerSenderAvatar,
-                onAccept: _onBannerAccept,
-                onDismiss: _onBannerDismiss,
-                autoDismissAfter: const Duration(seconds: 2),
+            // ── Non-blocking Bottom Waiting / Connection Banner (board stays playable!) ──
+            if ((isLocalOffline || isOpponentOffline) &&
+                game.isMultiplayerMode &&
+                game.isGameActive &&
+                !game.overlays.isActive('restartOverlay') &&
+                game.winnerText.isEmpty)
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 84,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AppColors.navyCard.withValues(alpha: 0.94),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: isLocalOffline
+                          ? Colors.redAccent
+                          : Colors.orangeAccent,
+                      width: 1.5,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      isLocalOffline
+                          ? const Icon(
+                              Icons.wifi_off_rounded,
+                              color: Colors.redAccent,
+                              size: 24,
+                            )
+                          : const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                color: Colors.orangeAccent,
+                                strokeWidth: 2.5,
+                              ),
+                            ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              isLocalOffline
+                                  ? "Check Your Connection"
+                                  : "Waiting for Opponent Player...",
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              isLocalOffline
+                                  ? "Internet dropped. Reconnecting every 4s..."
+                                  : "Opponent disconnected • You can still play your turn!",
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (isLocalOffline)
+                        TextButton(
+                          onPressed: () => game.reconnectSocket(),
+                          style: TextButton.styleFrom(
+                            backgroundColor: AppColors.arcadeGreen,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          child: const Text(
+                            "RETRY",
+                            style: TextStyle(
+                                fontSize: 11, fontWeight: FontWeight.w800),
+                          ),
+                        )
+                      else
+                        IconButton(
+                          tooltip: 'Refresh status',
+                          onPressed: () => game.checkOpponentStatus(),
+                          icon: const Icon(
+                            Icons.refresh_rounded,
+                            color: Colors.orangeAccent,
+                            size: 20,
+                          ),
+                          constraints: const BoxConstraints(),
+                          padding: const EdgeInsets.all(4),
+                        ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-        ],
-      ),
+
+            // ── Buddy Request Banner (Real-time incoming buddy request) ────────
+            if (_showBuddyBanner && game.isMultiplayerMode)
+              Positioned(
+                top: safeTop + 6,
+                left: 0,
+                right: 0,
+                child: BuddyRequestBanner(
+                  senderUsername: _bannerSenderUsername,
+                  senderAvatarUrl: _bannerSenderAvatar,
+                  onAccept: _onBannerAccept,
+                  onDismiss: _onBannerDismiss,
+                  autoDismissAfter: const Duration(seconds: 2),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
