@@ -8,7 +8,7 @@ class AnimatedNavigator {
       context,
       PageRouteBuilder(
         opaque: opaque,
-        barrierColor: opaque ? null : Colors.black54,
+        barrierColor: opaque ? null : Colors.transparent,
         transitionDuration: Duration(milliseconds: 500), // Animation Speed
         pageBuilder: (context, animation, secondaryAnimation) => screen,
         transitionsBuilder: (context, animation, secondaryAnimation, child) {

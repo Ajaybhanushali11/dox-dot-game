@@ -41,7 +41,8 @@ class HeaderSection extends StatelessWidget {
         borderRadius: const BorderRadius.vertical(
           bottom: Radius.circular(AppDimensions.radiusXL),
         ),
-        border: Border.all(color: Theme.of(context).colorScheme.secondary, width: 2),
+        border: Border.all(
+            color: Theme.of(context).colorScheme.secondary, width: 2),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.26),
@@ -57,9 +58,10 @@ class HeaderSection extends StatelessWidget {
           GestureDetector(
             onTap: () {
               AudioHelper.playLineTapSound(true);
-              AnimatedNavigator.navigateWithFade(
+              AnimatedNavigator.navigateWithFadeAndSlide(
                 context,
                 const UserProfileScreen(),
+                opaque: false,
               );
             },
             child: Stack(
@@ -92,7 +94,8 @@ class HeaderSection extends StatelessWidget {
                   child: Consumer<SocketService>(
                     builder: (context, socketService, _) {
                       final bool isOnline = socketService.isConnected;
-                      final Color statusColor = isOnline ? Colors.greenAccent : Colors.grey;
+                      final Color statusColor =
+                          isOnline ? Colors.greenAccent : Colors.grey;
                       return Container(
                         width: screenWidth * 0.045,
                         height: screenWidth * 0.045,
@@ -179,8 +182,8 @@ class HeaderSection extends StatelessWidget {
           const SizedBox(width: 10),
 
           // Diamonds
-          _buildCurrencySection(
-              context, screenWidth, Icons.diamond, player?.diamonds.toString() ?? '0'),
+          _buildCurrencySection(context, screenWidth, Icons.diamond,
+              player?.diamonds.toString() ?? '0'),
         ],
       ),
     );
@@ -192,7 +195,9 @@ class HeaderSection extends StatelessWidget {
       children: [
         icon == Icons.monetization_on
             ? GoldCoinIcon(size: screenWidth * 0.06)
-            : Icon(icon, color: Theme.of(context).colorScheme.secondary, size: screenWidth * 0.06),
+            : Icon(icon,
+                color: Theme.of(context).colorScheme.secondary,
+                size: screenWidth * 0.06),
         const SizedBox(width: 4),
         Text(
           value,
@@ -207,7 +212,9 @@ class HeaderSection extends StatelessWidget {
           onTap: () {
             // TODO: Add Coin/Diamond Purchase Function
           },
-          child: Icon(Icons.add, color: Theme.of(context).colorScheme.onPrimary, size: screenWidth * 0.05),
+          child: Icon(Icons.add,
+              color: Theme.of(context).colorScheme.onPrimary,
+              size: screenWidth * 0.05),
         ),
       ],
     );

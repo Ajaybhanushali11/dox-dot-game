@@ -2,7 +2,6 @@ import 'dart:ui';
 import 'dart:async';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:ionicons/ionicons.dart';
 
@@ -58,8 +57,6 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
   bool isOpponentOffline = false;
   bool isLocalOffline = false;
   bool _hasUnreadMessages = false;
-  bool _showStartAnimation = true;
-  Timer? _startAnimationTimer;
   Timer? _opponentRefreshTimer;
 
   final Set<String> _receivedMessageIds = {};
@@ -276,13 +273,15 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
       isLocalOffline = true;
     }
     _setupGameCallbacks();
-    _startAnimationTimer = Timer(const Duration(seconds: 1), () {
-      if (mounted) {
-        setState(() => _showStartAnimation = false);
-      }
-    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      showGlassToast(
+        context,
+        'GET READY!',
+        duration: const Duration(seconds: 2),
+      );
+
       if (game.isMultiplayerMode && mounted) {
         try {
           final fp = Provider.of<FriendsProvider>(context, listen: false);
@@ -360,7 +359,6 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
     game.onOpponentReconnected = null;
     game.onLocalDisconnected = null;
     game.onLocalReconnected = null;
-    _startAnimationTimer?.cancel();
     _stopOpponentRefreshPolling();
     final provider = _playerProvider;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -577,66 +575,6 @@ class _SharedGameScreenState extends State<SharedGameScreen> {
               showDots: false,
               child: buildGameArea(),
             ),
-
-            if (_showStartAnimation)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: Container(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    alignment: Alignment.center,
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0.72, end: 1.0),
-                      duration: const Duration(milliseconds: 650),
-                      curve: Curves.easeOutBack,
-                      builder: (context, scale, child) {
-                        return Transform.scale(
-                          scale: scale,
-                          child: Opacity(
-                            opacity: ((scale - 0.72) / 0.28).clamp(0.0, 1.0),
-                            child: child,
-                          ),
-                        );
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 28, vertical: 16),
-                        decoration: BoxDecoration(
-                          color: AppColors.arcadeCard,
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(color: Colors.white, width: 2.5),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.32),
-                              blurRadius: 18,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.sports_esports_rounded,
-                              color: AppColors.arcadeBlueMid,
-                              size: 34,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'GET READY!',
-                              style: GoogleFonts.outfit(
-                                color: AppColors.arcadeText,
-                                fontSize: 22,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 1,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
 
             // ── Reactive HUD & Chat Overlay (Active Match Only) ───────
             ValueListenableBuilder<int>(

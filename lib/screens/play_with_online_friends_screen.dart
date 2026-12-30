@@ -4,7 +4,6 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../provider/player_provider.dart';
 import '../service/socket_service.dart';
-import '../theme/app_colors.dart';
 import '../widgets/arcade_background.dart';
 import 'create_join_room_screen.dart';
 import 'matching_screen.dart';
@@ -28,7 +27,6 @@ class PlayWithFriend extends StatefulWidget {
 }
 
 class _PlayWithFriendState extends State<PlayWithFriend> {
-
   void _handleCreateRoom(int entryFee, int boardSize) {
     final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
     final socketService = Provider.of<SocketService>(context, listen: false);
@@ -48,21 +46,22 @@ class _PlayWithFriendState extends State<PlayWithFriend> {
       socketService.connectAndRegister(you.id);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text("Internet / server connection required for Play with Friends."),
+          content: Text(
+              "Internet / server connection required for Play with Friends."),
           backgroundColor: Colors.redAccent,
         ),
       );
       return;
     }
 
-    final code =
-        DateTime.now().millisecondsSinceEpoch.toString().substring(7);
+    final code = DateTime.now().millisecondsSinceEpoch.toString().substring(7);
 
     // Navigate to MatchingScreen in Friend mode with empty opponent slot
-    Navigator.push(
+    Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
-        builder: (_) => MatchingScreen(
+      PageRouteBuilder<void>(
+        opaque: false,
+        pageBuilder: (_, __, ___) => MatchingScreen(
           roomId: code,
           you: you,
           opponent: null, // Empty until opponent joins
@@ -90,6 +89,8 @@ class _PlayWithFriendState extends State<PlayWithFriend> {
             if (mounted) Navigator.maybePop(context);
           },
         ),
+        transitionsBuilder: (_, animation, __, child) =>
+            FadeTransition(opacity: animation, child: child),
       ),
     );
   }
@@ -113,7 +114,8 @@ class _PlayWithFriendState extends State<PlayWithFriend> {
       socketService.connectAndRegister(you.id);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text("Internet / server connection required to join a room."),
+          content:
+              Text("Internet / server connection required to join a room."),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -121,10 +123,11 @@ class _PlayWithFriendState extends State<PlayWithFriend> {
     }
 
     // Navigate to MatchingScreen in Friend mode
-    Navigator.push(
+    Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
-        builder: (_) => MatchingScreen(
+      PageRouteBuilder<void>(
+        opaque: false,
+        pageBuilder: (_, __, ___) => MatchingScreen(
           roomId: code,
           you: you,
           opponent: null, // Socket start_game will populate real opponent
@@ -149,6 +152,8 @@ class _PlayWithFriendState extends State<PlayWithFriend> {
             if (mounted) Navigator.maybePop(context);
           },
         ),
+        transitionsBuilder: (_, animation, __, child) =>
+            FadeTransition(opacity: animation, child: child),
       ),
     );
   }
@@ -156,47 +161,53 @@ class _PlayWithFriendState extends State<PlayWithFriend> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.arcadeBlueDeep,
-      body: ArcadeBackground(
-        child: SafeArea(
-          child: Column(
-            children: [
-              SizedBox(
-                height: 56,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    if (!widget.isEmbedded)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: IconButton(
-                          onPressed: () => Navigator.pop(context),
-                          icon: const Icon(
-                            Icons.arrow_back_ios_new,
-                            color: Colors.white,
+      backgroundColor: Colors.transparent,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(
+            color: const Color(0xFF0A1D4A).withValues(alpha: 0.82),
+          ),
+          SafeArea(
+            child: Column(
+              children: [
+                SizedBox(
+                  height: 56,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      if (!widget.isEmbedded)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 14),
+                            child: ArcadeBackButton(
+                              size: 40,
+                              onPressed: () => Navigator.pop(context),
+                            ),
                           ),
                         ),
+                      Text(
+                        "Play with Friends",
+                        style: GoogleFonts.outfit(
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          fontSize: 20,
+                        ),
                       ),
-                    Text(
-                      "Play with Friends",
-                      style: GoogleFonts.outfit(
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                        fontSize: 20,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: CreateJoinRoomScreen(
-                  onCreateWithFee: _handleCreateRoom,
-                  onJoin: _handleJoinRoom,
+                Expanded(
+                  child: CreateJoinRoomScreen(
+                    onCreateWithFee: _handleCreateRoom,
+                    onJoin: _handleJoinRoom,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

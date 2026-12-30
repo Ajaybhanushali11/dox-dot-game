@@ -20,7 +20,11 @@ class _ComputerSetupScreenState extends State<ComputerSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: ArcadeBackground(
+      backgroundColor: Colors.transparent,
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        color: const Color(0xFF0A1D4A).withValues(alpha: 0.82),
         child: SafeArea(
           child: Column(
             children: [
@@ -56,51 +60,16 @@ class _ComputerSetupScreenState extends State<ComputerSetupScreen> {
   Widget _buildHeader() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-      child: Row(
-        children: [
-          _roundBackButton(),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'VS COMPUTER',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.outfit(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-          const SizedBox(width: 48),
-        ],
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: _roundBackButton(),
       ),
     );
   }
 
   Widget _roundBackButton() {
-    return InkWell(
-      borderRadius: BorderRadius.circular(24),
-      onTap: () => Navigator.pop(context),
-      child: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: AppColors.arcadeCard,
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 2),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.22),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: const Icon(
-          Icons.arrow_back_rounded,
-          color: AppColors.arcadeText,
-        ),
-      ),
+    return ArcadeBackButton(
+      onPressed: () => Navigator.pop(context),
     );
   }
 
@@ -222,9 +191,7 @@ class _ComputerSetupScreenState extends State<ComputerSetupScreen> {
                       child: Text(
                         '$size×$size',
                         style: GoogleFonts.outfit(
-                          color: selected
-                              ? Colors.white
-                              : AppColors.arcadeText,
+                          color: selected ? Colors.white : AppColors.arcadeText,
                           fontWeight: FontWeight.w900,
                           fontSize: 15,
                         ),
@@ -268,7 +235,8 @@ class _ComputerSetupScreenState extends State<ComputerSetupScreen> {
           duration: const Duration(milliseconds: 180),
           height: 48,
           decoration: BoxDecoration(
-            color: selected ? AppColors.arcadeBlueMid : AppColors.arcadeCardSoft,
+            color:
+                selected ? AppColors.arcadeBlueMid : AppColors.arcadeCardSoft,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected

@@ -44,6 +44,28 @@ class SocketService extends ChangeNotifier {
     }
   }
 
+  Future<bool> ensureConnected(
+    String userId, {
+    Duration timeout = const Duration(seconds: 8),
+  }) async {
+    if (userId.isEmpty || userId == 'guest' || userId == 'local_player') {
+      return false;
+    }
+
+    if (_currentUserId != userId || _socket == null) {
+      connectAndRegister(userId);
+    } else if (!_socket!.connected) {
+      _socket!.connect();
+    }
+
+    final deadline = DateTime.now().add(timeout);
+    while (DateTime.now().isBefore(deadline)) {
+      if (_isConnected && _socket?.connected == true) return true;
+      await Future.delayed(const Duration(milliseconds: 150));
+    }
+    return _isConnected && _socket?.connected == true;
+  }
+
   void markUserOnline(String? userId) {
     if (userId != null && userId.isNotEmpty) {
       _onlineFriendIds.add(userId);

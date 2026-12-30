@@ -13,14 +13,15 @@ import '../provider/player_provider.dart';
 import '../widgets/header_section.dart';
 import '../widgets/menu_card.dart' show MenuCard;
 import '../widgets/arcade_background.dart';
+import '../widgets/glass_toast.dart';
+import '../widgets/daily_bonus_dialog.dart';
 // import '../component/set_username_dialog.dart';
 import 'friends_screen.dart';
 import 'play_with_online_friends_screen.dart';
 import 'arcade_feature_screens.dart';
 import 'wheel_of_coins_screen.dart';
-import '../theme/app_colors.dart';
-import '../theme/app_dimensions.dart';
 import '../theme/app_text_styles.dart';
+import '../service/player_feature_service.dart';
 import '../service/socket_service.dart';
 
 class MainMenu extends StatefulWidget {
@@ -30,16 +31,24 @@ class MainMenu extends StatefulWidget {
   State<MainMenu> createState() => _MainMenuState();
 }
 
-class _MainMenuState extends State<MainMenu> with TickerProviderStateMixin {
+class _MainMenuState extends State<MainMenu>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   bool _isLoading = true;
   int _selectedIndex = 0;
   bool _coinAnimationActive = false;
   int _coinAnimationReward = 0;
+  bool _checkingOnlineAccess = false;
+  bool _dailyBonusCheckInProgress = false;
+  bool _dailyBonusDialogShowing = false;
+  String? _dailyBonusDismissedDate;
+  Timer? _midnightTimer;
+  final _dailyBonusService = PlayerFeatureService();
   late final AnimationController _coinAnimationController;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _coinAnimationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1100),
@@ -49,8 +58,17 @@ class _MainMenuState extends State<MainMenu> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _midnightTimer?.cancel();
     _coinAnimationController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_isLoading) {
+      unawaited(_checkDailyBonus());
+    }
   }
 
   Future<void> _openWheelOfCoins() async {
@@ -149,6 +167,75 @@ class _MainMenuState extends State<MainMenu> with TickerProviderStateMixin {
       // Load initial friends and request count for badge
       friendsProvider.silentRefresh();
       setState(() => _isLoading = false);
+      _scheduleMidnightCheck();
+      unawaited(_checkDailyBonus());
+    }
+  }
+
+  String _dailyDateKey(DateTime date) =>
+      '${date.year}-${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+
+  void _scheduleMidnightCheck() {
+    _midnightTimer?.cancel();
+    final now = DateTime.now();
+    final nextMidnight = DateTime(now.year, now.month, now.day + 1);
+    _midnightTimer = Timer(nextMidnight.difference(now), () {
+      if (!mounted) return;
+      unawaited(_checkDailyBonus());
+      _scheduleMidnightCheck();
+    });
+  }
+
+  Future<void> _checkDailyBonus() async {
+    if (!mounted ||
+        _isLoading ||
+        _dailyBonusCheckInProgress ||
+        _dailyBonusDialogShowing) {
+      return;
+    }
+    final today = _dailyDateKey(DateTime.now());
+    if (_dailyBonusDismissedDate == today) return;
+    final player = context.read<PlayerProvider>().currentPlayer;
+    if (player == null ||
+        player.id.isEmpty ||
+        player.id == 'guest' ||
+        player.id == 'local_player') {
+      return;
+    }
+
+    _dailyBonusCheckInProgress = true;
+    try {
+      final status = await _dailyBonusService.getDailyRewardStatus();
+      if (!mounted || status['canClaim'] != true) return;
+      _dailyBonusDialogShowing = true;
+      final claimed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: true,
+        barrierColor: Colors.black.withValues(alpha: 0.72),
+        builder: (_) => DailyBonusDialog(
+          streakDay: (status['streakDay'] as num?)?.toInt() ?? 1,
+          coinsReward: (status['coinsReward'] as num?)?.toInt() ?? 0,
+          diamondsReward: (status['diamondsReward'] as num?)?.toInt() ?? 0,
+        ),
+      );
+      if (!mounted) return;
+      _dailyBonusDialogShowing = false;
+      if (claimed != true) _dailyBonusDismissedDate = today;
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Daily bonus could not be checked: '
+              '${error.toString().replaceFirst('Exception: ', '')}',
+            ),
+          ),
+        );
+      }
+    } finally {
+      _dailyBonusDialogShowing = false;
+      _dailyBonusCheckInProgress = false;
     }
   }
 
@@ -156,6 +243,52 @@ class _MainMenuState extends State<MainMenu> with TickerProviderStateMixin {
     setState(() {
       _selectedIndex = index;
     });
+  }
+
+  Future<void> _checkConnectionThen(VoidCallback onConnected) async {
+    if (_checkingOnlineAccess) return;
+
+    final player = context.read<PlayerProvider>().currentPlayer;
+    if (player == null ||
+        player.id.isEmpty ||
+        player.id == 'guest' ||
+        player.id == 'local_player') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please log in to use online features.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _checkingOnlineAccess = true);
+    showGlassToast(
+      context,
+      'Checking connection...',
+      duration: const Duration(seconds: 2),
+      position: GlassToastPosition.center,
+    );
+    late final bool connected;
+    try {
+      connected =
+          await context.read<SocketService>().ensureConnected(player.id);
+    } finally {
+      GlassToast.dismiss();
+      if (mounted) setState(() => _checkingOnlineAccess = false);
+    }
+
+    if (!mounted) return;
+    if (connected) {
+      onConnected();
+    } else {
+      showGlassToast(
+        context,
+        'Could not reach the online server. Check your connection and try again.',
+        duration: const Duration(seconds: 2),
+        position: GlassToastPosition.center,
+      );
+    }
   }
 
   @override
@@ -195,9 +328,13 @@ class _MainMenuState extends State<MainMenu> with TickerProviderStateMixin {
 
   Widget _buildCustomBottomNav() {
     return Container(
-      height: 76,
+      height: 48,
       decoration: BoxDecoration(
-        color: AppColors.arcadeBlueDeep,
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF064A92), Color(0xFF062B63)],
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.5),
@@ -213,13 +350,17 @@ class _MainMenuState extends State<MainMenu> with TickerProviderStateMixin {
         ),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          _buildNavItem(0, Icons.home_rounded, 'Home'),
-          _buildNavItem(1, Icons.people_alt_rounded, 'Friends'),
-          _buildNavItem(2, Icons.shield_rounded, 'Equipment'),
-          _buildNavItem(3, Icons.emoji_events_rounded, 'Events'),
-          _buildNavItem(4, Icons.shopping_bag_rounded, 'Shop'),
+          for (final item in const [
+            (Icons.home_rounded, 'Home'),
+            (Icons.people_alt_rounded, 'Friends'),
+            (Icons.shield_rounded, 'Equipment'),
+            (Icons.emoji_events_rounded, 'Events'),
+            (Icons.shopping_bag_rounded, 'Shop'),
+          ].indexed)
+            Expanded(
+              child: _buildNavItem(item.$1, item.$2.$1, item.$2.$2),
+            ),
         ],
       ),
     );
@@ -231,122 +372,152 @@ class _MainMenuState extends State<MainMenu> with TickerProviderStateMixin {
     return GestureDetector(
       onTap: () => _onItemTapped(index),
       behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+      child: SizedBox.expand(
+        child: Stack(
+          clipBehavior: Clip.none,
           children: [
-            Consumer<FriendsProvider>(
-              builder: (context, fp, _) {
-                final int badgeCount =
-                    index == 1 ? fp.incomingRequestsCount : 0;
-                return Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeOutCubic,
-                      width: isSelected ? 52 : 38,
-                      height: isSelected ? 52 : 38,
-                      margin: EdgeInsets.only(bottom: isSelected ? 0 : 4),
-                      transform: isSelected
-                          ? (Matrix4.identity()..translate(0.0, -3.0))
-                          : Matrix4.identity(),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: isSelected
-                              ? const [Color(0xFFFFF3A6), Color(0xFFFFB300)]
-                              : const [Color(0xFF4FC3F7), Color(0xFF1565C0)],
+            Positioned.fill(
+              top: isSelected ? -7 : 0,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                decoration: BoxDecoration(
+                  gradient: isSelected
+                      ? const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFFFFE77A), Color(0xFFFFB51B)],
+                        )
+                      : null,
+                  borderRadius: BorderRadius.circular(8),
+                  border: isSelected
+                      ? Border.all(color: const Color(0xFFFFF2B2), width: 1.2)
+                      : Border(
+                          right: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.12),
+                          ),
                         ),
-                        border: Border.all(
-                          color: isSelected ? Colors.white : Colors.white24,
-                          width: isSelected ? 3 : 1.5,
-                        ),
-                        boxShadow: [
+                  boxShadow: isSelected
+                      ? const [
                           BoxShadow(
-                            color: isSelected
-                                ? AppColors.arcadeYellow.withValues(alpha: 0.55)
-                                : const Color(0xFF1565C0)
-                                    .withValues(alpha: 0.35),
-                            blurRadius: isSelected ? 14 : 6,
-                            offset: const Offset(0, 4),
+                            color: Color(0x88000000),
+                            blurRadius: 5,
+                            offset: Offset(0, 3),
                           ),
-                          BoxShadow(
-                            color: isSelected
-                                ? Colors.white54
-                                : Colors.transparent,
-                            blurRadius: 3,
-                            offset: const Offset(-1, -2),
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        icon,
-                        color:
-                            isSelected ? const Color(0xFF173B68) : Colors.white,
-                        size: isSelected ? 32 : 26,
-                      ),
-                    ),
-                    if (badgeCount > 0)
-                      Positioned(
-                        top: -4,
-                        right: -7,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 4, vertical: 1.5),
-                          constraints: const BoxConstraints(
-                            minWidth: 16,
-                            minHeight: 16,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE53935),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: Theme.of(context).colorScheme.surface,
-                              width: 1.5,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.red.withValues(alpha: 0.5),
-                                blurRadius: 4,
-                                offset: const Offset(0, 1),
-                              ),
-                            ],
-                          ),
-                          child: Center(
-                            child: Text(
-                              badgeCount > 99 ? '99+' : '$badgeCount',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w900,
-                                height: 1.0,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              },
+                        ]
+                      : null,
+                ),
+              ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: AppTextStyles.inter(
-                color: isSelected ? AppColors.arcadeYellow : Colors.white70,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                fontSize: AppDimensions.fontXS + 1,
-                letterSpacing: 0.5,
+            Positioned.fill(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Consumer<FriendsProvider>(
+                    builder: (context, fp, _) {
+                      final int badgeCount =
+                          index == 1 ? fp.incomingRequestsCount : 0;
+                      return Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          SizedBox(
+                            width: 34,
+                            height: 29,
+                            child: Center(
+                              child: AnimatedScale(
+                                scale: isSelected ? 1.1 : 1,
+                                duration: const Duration(milliseconds: 200),
+                                curve: Curves.easeOutCubic,
+                                child: index == 4
+                                    ? _buildShopNavIcon(icon, isSelected)
+                                    : Icon(
+                                        icon,
+                                        color: isSelected
+                                            ? const Color(0xFF153967)
+                                            : Colors.white,
+                                        size: 25,
+                                      ),
+                              ),
+                            ),
+                          ),
+                          if (badgeCount > 0)
+                            Positioned(
+                              top: -4,
+                              right: -7,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 4, vertical: 1.5),
+                                constraints: const BoxConstraints(
+                                  minWidth: 16,
+                                  minHeight: 16,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFE53935),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color:
+                                        Theme.of(context).colorScheme.surface,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    badgeCount > 99 ? '99+' : '$badgeCount',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w900,
+                                      height: 1.0,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    label.toUpperCase(),
+                    style: AppTextStyles.inter(
+                      color:
+                          isSelected ? const Color(0xFF153967) : Colors.white70,
+                      fontWeight:
+                          isSelected ? FontWeight.w900 : FontWeight.w600,
+                      fontSize: 8.5,
+                      letterSpacing: 0.25,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildShopNavIcon(IconData icon, bool isSelected) {
+    final color = isSelected ? const Color(0xFF153967) : Colors.white;
+    return SizedBox(
+      width: 29,
+      height: 29,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(icon, color: color, size: 24),
+          Positioned(
+            right: 1,
+            bottom: 1,
+            child: Icon(
+              Icons.lock_rounded,
+              color: color,
+              size: 10,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -437,9 +608,20 @@ class _MainMenuState extends State<MainMenu> with TickerProviderStateMixin {
                                     onTap: () {
                                       AudioHelper.playLineTapSound(true);
                                       if (player != null) {
-                                        MenuNavigationHandler(context,
-                                                player: player)
-                                            .navigate(item.title);
+                                        void navigate() {
+                                          MenuNavigationHandler(
+                                            context,
+                                            player: player,
+                                          ).navigate(item.title);
+                                        }
+
+                                        if (item.title
+                                                .contains('MULTIPLAYER') ||
+                                            item.title.contains('FRIENDS')) {
+                                          _checkConnectionThen(navigate);
+                                        } else {
+                                          navigate();
+                                        }
                                       } else {
                                         ScaffoldMessenger.of(context)
                                             .showSnackBar(
@@ -466,13 +648,15 @@ class _MainMenuState extends State<MainMenu> with TickerProviderStateMixin {
                                             Color(0xFFFF8A00),
                                           ],
                                           tooltip: 'Leaderboard',
-                                          onTap: () => Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                              builder: (_) =>
-                                                  const ArcadeLeaderboardScreen(),
-                                            ),
-                                          ),
+                                          onTap: () => _checkConnectionThen(() {
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    const ArcadeLeaderboardScreen(),
+                                              ),
+                                            );
+                                          }),
                                         ),
                                         const SizedBox(width: 12),
                                         _compactHomeAction(
@@ -484,9 +668,17 @@ class _MainMenuState extends State<MainMenu> with TickerProviderStateMixin {
                                           tooltip: 'Settings',
                                           onTap: () => Navigator.push(
                                             context,
-                                            MaterialPageRoute(
-                                              builder: (_) =>
+                                            PageRouteBuilder<void>(
+                                              opaque: false,
+                                              barrierColor: Colors.transparent,
+                                              pageBuilder: (_, __, ___) =>
                                                   const ArcadeSettingsScreen(),
+                                              transitionsBuilder:
+                                                  (_, animation, __, child) =>
+                                                      FadeTransition(
+                                                opacity: animation,
+                                                child: child,
+                                              ),
                                             ),
                                           ),
                                         ),

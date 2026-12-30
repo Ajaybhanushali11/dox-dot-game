@@ -31,7 +31,11 @@ class _OnlineArenaScreenState extends State<OnlineArenaScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: ArcadeBackground(
+      backgroundColor: Colors.transparent,
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        color: const Color(0xFF0A1D4A).withValues(alpha: 0.78),
         child: SafeArea(
           child: Column(
             children: [
@@ -42,8 +46,8 @@ class _OnlineArenaScreenState extends State<OnlineArenaScreen> {
                     return SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(22, 8, 22, 28),
                       child: ConstrainedBox(
-                        constraints:
-                            BoxConstraints(minHeight: constraints.maxHeight - 36),
+                        constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight - 36),
                         child: Center(
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 430),
@@ -78,43 +82,11 @@ class _OnlineArenaScreenState extends State<OnlineArenaScreen> {
 
   Widget _buildHeader() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-      child: Row(
-        children: [
-          _roundBackButton(),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'PLAY ONLINE',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.outfit(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-          const SizedBox(width: 48),
-        ],
-      ),
-    );
-  }
-
-  Widget _roundBackButton() {
-    return InkWell(
-      borderRadius: BorderRadius.circular(24),
-      onTap: () => Navigator.pop(context),
-      child: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: AppColors.arcadeCard,
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 2),
-        ),
-        child: const Icon(
-          Icons.arrow_back_rounded,
-          color: AppColors.arcadeText,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: ArcadeBackButton(
+          onPressed: () => Navigator.pop(context),
         ),
       ),
     );
@@ -275,9 +247,8 @@ class _OnlineArenaScreenState extends State<OnlineArenaScreen> {
           padding: EdgeInsets.zero,
           shape: CircleBorder(
             side: BorderSide(
-              color: enabled
-                  ? const Color(0xFF64B5F6)
-                  : const Color(0xFFB0C4DE),
+              color:
+                  enabled ? const Color(0xFF64B5F6) : const Color(0xFFB0C4DE),
               width: 1.5,
             ),
           ),
@@ -293,9 +264,13 @@ class _OnlineArenaScreenState extends State<OnlineArenaScreen> {
 
   void _joinArena(int entryFee) {
     final socketService = Provider.of<SocketService>(context, listen: false);
-    final player = Provider.of<PlayerProvider>(context, listen: false).currentPlayer;
+    final player =
+        Provider.of<PlayerProvider>(context, listen: false).currentPlayer;
 
-    if (player == null || player.id.isEmpty || player.id == 'guest' || player.id == 'local_player') {
+    if (player == null ||
+        player.id.isEmpty ||
+        player.id == 'guest' ||
+        player.id == 'local_player') {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Online login is required to play Online Arena.'),
@@ -309,17 +284,23 @@ class _OnlineArenaScreenState extends State<OnlineArenaScreen> {
       socketService.connectAndRegister(player.id);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Connecting to server... Check your internet connection.'),
+          content:
+              Text('Connecting to server... Check your internet connection.'),
           backgroundColor: Colors.orange,
         ),
       );
       return;
     }
 
-    Navigator.push(
+    Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
-        builder: (_) => PlayWithMultiplayer(entryFee: entryFee),
+      PageRouteBuilder(
+        opaque: false,
+        barrierColor: Colors.transparent,
+        transitionDuration: const Duration(milliseconds: 220),
+        pageBuilder: (_, __, ___) => PlayWithMultiplayer(entryFee: entryFee),
+        transitionsBuilder: (_, anim, __, child) =>
+            FadeTransition(opacity: anim, child: child),
       ),
     );
   }

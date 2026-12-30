@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -9,10 +10,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../audio/audio_manager.dart';
 import '../provider/cosmetics_provider.dart';
 import '../provider/player_provider.dart';
+import '../service/socket_service.dart';
 import '../service/player_feature_service.dart';
 import '../theme/theme_provider.dart';
 import '../theme/app_colors.dart';
 import '../widgets/arcade_background.dart';
+import '../widgets/glass_toast.dart';
 
 class ArcadeEquipmentScreen extends StatelessWidget {
   const ArcadeEquipmentScreen({super.key});
@@ -408,6 +411,56 @@ class _ArcadeRewardsScreenState extends State<ArcadeRewardsScreen>
     }
   }
 
+  Future<void> _openLeaderboard() async {
+    final player = context.read<PlayerProvider>().currentPlayer;
+    if (player == null ||
+        player.id.isEmpty ||
+        player.id == 'guest' ||
+        player.id == 'local_player') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please log in to view the leaderboard.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
+
+    final socketService = context.read<SocketService>();
+    var connected =
+        socketService.isConnected && socketService.socket?.connected == true;
+    if (!connected) {
+      showGlassToast(
+        context,
+        'Checking connection...',
+        duration: const Duration(seconds: 2),
+      );
+      try {
+        connected = await socketService.ensureConnected(player.id);
+      } catch (error) {
+        debugPrint('Leaderboard connection check failed: $error');
+        connected = false;
+      } finally {
+        GlassToast.dismiss();
+      }
+    }
+
+    if (!mounted) return;
+    if (!connected) {
+      showGlassToast(
+        context,
+        'Could not reach the online server. Check your connection and try again.',
+        duration: const Duration(seconds: 2),
+      );
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ArcadeLeaderboardScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final missions = _missions;
@@ -568,7 +621,8 @@ class _ArcadeRewardsScreenState extends State<ArcadeRewardsScreen>
                                                   opacity: opacity,
                                                   child: Transform.scale(
                                                     scale: scale,
-                                                    child: const GoldCoinIcon(size: 20),
+                                                    child: const GoldCoinIcon(
+                                                        size: 20),
                                                   ),
                                                 ),
                                               );
@@ -627,11 +681,7 @@ class _ArcadeRewardsScreenState extends State<ArcadeRewardsScreen>
                         GamePillButton(
                           label: 'WEEKLY LEADERBOARD',
                           icon: Icons.emoji_events_rounded,
-                          onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) =>
-                                      const ArcadeLeaderboardScreen())),
+                          onTap: _openLeaderboard,
                         ),
                       ],
                     ),
@@ -783,6 +833,7 @@ class _ArcadeLeaderboardScreenState extends State<ArcadeLeaderboardScreen> {
   List<dynamic> _players = [];
   int? _rank;
   bool _loading = true;
+  String? _loadError;
   _LeaderboardPeriod _period = _LeaderboardPeriod.week;
 
   static const _tabs = <(_LeaderboardPeriod, String)>[
@@ -800,8 +851,27 @@ class _ArcadeLeaderboardScreenState extends State<ArcadeLeaderboardScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
     try {
+      final player = context.read<PlayerProvider>().currentPlayer;
+      final connected = player != null &&
+          player.id.isNotEmpty &&
+          player.id != 'guest' &&
+          player.id != 'local_player' &&
+          await context.read<SocketService>().ensureConnected(player.id);
+      if (!connected) {
+        if (!mounted) return;
+        setState(() {
+          _loading = false;
+          _loadError =
+              'Could not reach the online server. Check your connection and try again.';
+        });
+        return;
+      }
+
       final data = await _service.getWeeklyLeaderboard();
       if (!mounted) return;
       setState(() {
@@ -809,9 +879,13 @@ class _ArcadeLeaderboardScreenState extends State<ArcadeLeaderboardScreen> {
         _rank = data['rank'] as int?;
         _loading = false;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      debugPrint('Leaderboard load failed: $error');
+      setState(() {
+        _loading = false;
+        _loadError = 'Unable to load leaderboard. Check your connection.';
+      });
     }
   }
 
@@ -835,8 +909,8 @@ class _ArcadeLeaderboardScreenState extends State<ArcadeLeaderboardScreen> {
     final currentUsername = currentPlayer?.username;
 
     final sortedPlayers = [..._players];
-    sortedPlayers.sort((a, b) =>
-        _scoreFor(b as Map).compareTo(_scoreFor(a as Map)));
+    sortedPlayers
+        .sort((a, b) => _scoreFor(b as Map).compareTo(_scoreFor(a as Map)));
 
     Map? currentEntry;
     int? currentRank = _rank;
@@ -851,156 +925,194 @@ class _ArcadeLeaderboardScreenState extends State<ArcadeLeaderboardScreen> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: ArcadeBackground(
-        child: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-                child: Row(
-                  children: [
-                    _roundHeaderButton(
-                      icon: Icons.arrow_back_rounded,
-                      onTap: () => Navigator.maybePop(context),
-                    ),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            'LEADERBOARD',
-                            maxLines: 1,
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.outfit(
-                              color: const Color(0xFFFFC828),
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.0,
-                              shadows: const [
-                                Shadow(
-                                  color: Colors.black54,
-                                  blurRadius: 6,
-                                  offset: Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    _roundHeaderButton(
-                      icon: Icons.refresh_rounded,
-                      onTap: _load,
-                    ),
-                  ],
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-              child: Row(
-                children: _tabs.map((tab) {
-                  final selected = _period == tab.$1;
-                  return Expanded(
-                    child: GestureDetector(
-                      onTap: () => setState(() => _period = tab.$1),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        margin: const EdgeInsets.symmetric(horizontal: 2),
-                        padding: const EdgeInsets.symmetric(vertical: 9),
-                        decoration: BoxDecoration(
-                          gradient: selected
-                              ? const LinearGradient(
-                                  colors: [
-                                    Color(0xFFFFD54F),
-                                    Color(0xFFFF9800),
-                                  ],
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                )
-                              : const LinearGradient(
-                                  colors: [
-                                    Color(0xFF1E56A0),
-                                    Color(0xFF11356B),
-                                  ],
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                ),
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(12),
-                          ),
-                          border: Border.all(
-                            color: selected
-                                ? const Color(0xFFFFF3C4)
-                                : const Color(0xFF4F89D4),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Text(
-                          tab.$2,
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.outfit(
-                            color: selected ? Colors.white : Colors.white70,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+              child: Image.asset(
+                'assets/images/home_background.png',
+                fit: BoxFit.cover,
               ),
             ),
-            Container(
-              height: 3,
-              margin: const EdgeInsets.symmetric(horizontal: 12),
-              color: const Color(0xFFFFB300),
-            ),
-            Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : sortedPlayers.isEmpty
-                      ? Center(
-                          child: Text(
-                            'No leaderboard data yet',
-                            style: GoogleFonts.outfit(
-                              color: Colors.white70,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                          itemCount: sortedPlayers.length,
-                          itemBuilder: (_, index) {
-                            final player = sortedPlayers[index] as Map;
-                            final username =
-                                player['username']?.toString() ?? 'Player';
-                            final score = _scoreFor(player);
-                            return _LeaderboardRow(
-                              rank: index + 1,
-                              username: username,
-                              score: score,
-                              isCurrent: username == currentUsername,
-                            );
-                          },
-                        ),
-            ),
-            if (currentUsername != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                child: _LeaderboardRow(
-                  rank: currentRank ?? 0,
-                  username: currentUsername,
-                  score: currentEntry != null ? _scoreFor(currentEntry) : 0,
-                  isCurrent: true,
-                  isBottomPinned: true,
-                ),
-              ),
-            ],
           ),
-        ),
+          const Positioned.fill(
+            child: ColoredBox(color: Color(0x330A1D4A)),
+          ),
+          SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+                  child: Row(
+                    children: [
+                      ArcadeBackButton(
+                        onPressed: () => Navigator.maybePop(context),
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'LEADERBOARD',
+                              maxLines: 1,
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.outfit(
+                                color: const Color(0xFFFFC828),
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.0,
+                                shadows: const [
+                                  Shadow(
+                                    color: Colors.black54,
+                                    blurRadius: 6,
+                                    offset: Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      _roundHeaderButton(
+                        icon: Icons.refresh_rounded,
+                        onTap: _load,
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                  child: Row(
+                    children: _tabs.map((tab) {
+                      final selected = _period == tab.$1;
+                      return Expanded(
+                        child: GestureDetector(
+                          onTap: () => setState(() => _period = tab.$1),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            margin: const EdgeInsets.symmetric(horizontal: 2),
+                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            decoration: BoxDecoration(
+                              gradient: selected
+                                  ? const LinearGradient(
+                                      colors: [
+                                        Color(0xFFFFD54F),
+                                        Color(0xFFFF9800),
+                                      ],
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                    )
+                                  : const LinearGradient(
+                                      colors: [
+                                        Color(0xFF1E56A0),
+                                        Color(0xFF11356B),
+                                      ],
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                    ),
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(12),
+                              ),
+                              border: Border.all(
+                                color: selected
+                                    ? const Color(0xFFFFF3C4)
+                                    : const Color(0xFF4F89D4),
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Text(
+                              tab.$2,
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.outfit(
+                                color: selected ? Colors.white : Colors.white70,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                Container(
+                  height: 3,
+                  margin: const EdgeInsets.symmetric(horizontal: 12),
+                  color: const Color(0xFFFFB300),
+                ),
+                Expanded(
+                  child: _loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : _loadError != null
+                          ? Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    _loadError!,
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.outfit(
+                                      color: Colors.white70,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  TextButton.icon(
+                                    onPressed: _load,
+                                    icon: const Icon(Icons.refresh_rounded),
+                                    label: const Text('Retry'),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : sortedPlayers.isEmpty
+                              ? Center(
+                                  child: Text(
+                                    'No leaderboard data yet',
+                                    style: GoogleFonts.outfit(
+                                      color: Colors.white70,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                )
+                              : ListView.builder(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                                  itemCount: sortedPlayers.length,
+                                  itemBuilder: (_, index) {
+                                    final player = sortedPlayers[index] as Map;
+                                    final username =
+                                        player['username']?.toString() ??
+                                            'Player';
+                                    final score = _scoreFor(player);
+                                    return _LeaderboardRow(
+                                      rank: index + 1,
+                                      username: username,
+                                      score: score,
+                                      isCurrent: username == currentUsername,
+                                    );
+                                  },
+                                ),
+                ),
+                if (currentUsername != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                    child: _LeaderboardRow(
+                      rank: currentRank ?? 0,
+                      username: currentUsername,
+                      score: currentEntry != null ? _scoreFor(currentEntry) : 0,
+                      isCurrent: true,
+                      isBottomPinned: true,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1236,27 +1348,18 @@ class _ArcadeSettingsScreenState extends State<ArcadeSettingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: ArcadeBackground(
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        color: const Color(0xFF0A1D4A).withValues(alpha: 0.82),
         child: SafeArea(
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
               Row(
                 children: [
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: Container(
-                      width: 48,
-                      height: 48,
-                      decoration: const BoxDecoration(
-                        color: AppColors.arcadeCard,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.arrow_back_rounded,
-                        color: AppColors.arcadeText,
-                      ),
-                    ),
+                  ArcadeBackButton(
+                    onPressed: () => Navigator.pop(context),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

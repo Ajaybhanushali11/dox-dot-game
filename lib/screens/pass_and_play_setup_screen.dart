@@ -14,8 +14,7 @@ class PassAndPlaySetupScreen extends StatefulWidget {
   const PassAndPlaySetupScreen({super.key, required this.player});
 
   @override
-  State<PassAndPlaySetupScreen> createState() =>
-      _PassAndPlaySetupScreenState();
+  State<PassAndPlaySetupScreen> createState() => _PassAndPlaySetupScreenState();
 }
 
 class _PassAndPlaySetupScreenState extends State<PassAndPlaySetupScreen> {
@@ -48,7 +47,11 @@ class _PassAndPlaySetupScreenState extends State<PassAndPlaySetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: ArcadeBackground(
+      backgroundColor: Colors.transparent,
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        color: const Color(0xFF0A1D4A).withValues(alpha: 0.82),
         child: SafeArea(
           child: Column(
             children: [
@@ -110,22 +113,8 @@ class _PassAndPlaySetupScreenState extends State<PassAndPlaySetupScreen> {
   }
 
   Widget _roundBackButton() {
-    return InkWell(
-      borderRadius: BorderRadius.circular(24),
-      onTap: () => Navigator.pop(context),
-      child: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: AppColors.arcadeCard,
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 2),
-        ),
-        child: const Icon(
-          Icons.arrow_back_rounded,
-          color: AppColors.arcadeText,
-        ),
-      ),
+    return ArcadeBackButton(
+      onPressed: () => Navigator.pop(context),
     );
   }
 
@@ -234,9 +223,7 @@ class _PassAndPlaySetupScreenState extends State<PassAndPlaySetupScreen> {
                       child: Text(
                         '$size×$size',
                         style: GoogleFonts.outfit(
-                          color: selected
-                              ? Colors.white
-                              : AppColors.arcadeText,
+                          color: selected ? Colors.white : AppColors.arcadeText,
                           fontWeight: FontWeight.w900,
                         ),
                       ),
@@ -279,7 +266,8 @@ class _PassAndPlaySetupScreenState extends State<PassAndPlaySetupScreen> {
           duration: const Duration(milliseconds: 180),
           height: 48,
           decoration: BoxDecoration(
-            color: selected ? AppColors.arcadeBlueMid : AppColors.arcadeCardSoft,
+            color:
+                selected ? AppColors.arcadeBlueMid : AppColors.arcadeCardSoft,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected

@@ -7,6 +7,7 @@ import '../component/animated_navigator.dart';
 import '../component/audio_helper.dart';
 import '../provider/cosmetics_provider.dart';
 import '../provider/player_provider.dart';
+import '../service/socket_service.dart';
 import '../screens/user_profile_screen.dart';
 import '../theme/app_colors.dart';
 import 'avatar_widget.dart';
@@ -35,6 +36,84 @@ class ArcadeBackground extends StatelessWidget {
         ),
       ),
       child: child,
+    );
+  }
+}
+
+class ArcadeBackButton extends StatelessWidget {
+  final VoidCallback onPressed;
+  final double size;
+
+  const ArcadeBackButton({
+    super.key,
+    required this.onPressed,
+    this.size = 42,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(
+          side: BorderSide(color: Colors.white, width: 1.8),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: IconButton(
+          onPressed: onPressed,
+          icon: Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: Colors.white,
+            size: size * 0.42,
+          ),
+          padding: EdgeInsets.zero,
+          tooltip: 'Back',
+        ),
+      ),
+    );
+  }
+}
+
+class PlayerOnlineIndicator extends StatelessWidget {
+  final double size;
+
+  const PlayerOnlineIndicator({
+    super.key,
+    this.size = 14,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<SocketService>(
+      builder: (context, socketService, _) {
+        final isOnline = socketService.isConnected &&
+            socketService.socket?.connected == true;
+        return Container(
+          width: size,
+          height: size,
+          padding: isOnline ? EdgeInsets.zero : EdgeInsets.all(size * 0.22),
+          decoration: BoxDecoration(
+            color: isOnline ? const Color(0xFF32D477) : const Color(0xFF183D68),
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 1.5),
+            boxShadow: [
+              BoxShadow(
+                color: (isOnline ? const Color(0xFF32D477) : Colors.black)
+                    .withValues(alpha: 0.5),
+                blurRadius: 4,
+              ),
+            ],
+          ),
+          child: isOnline
+              ? null
+              : const CircularProgressIndicator(
+                  strokeWidth: 1.5,
+                  color: Color(0xFFFFD54F),
+                ),
+        );
+      },
     );
   }
 }
@@ -405,11 +484,18 @@ class TopCurrencyHeader extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(14, 10, 14, 6),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.arcadeCard.withValues(alpha: 0.96),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            const Color(0xFF1D5EA8).withValues(alpha: 0.90),
+            const Color(0xFF133C85).withValues(alpha: 0.92),
+          ],
+        ),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: AppColors.arcadeCardBorder,
-          width: 1.2,
+          color: const Color(0xFF5DA2F0).withValues(alpha: 0.75),
+          width: 1.4,
         ),
         boxShadow: [
           BoxShadow(
@@ -425,19 +511,30 @@ class TopCurrencyHeader extends StatelessWidget {
             child: GestureDetector(
               onTap: () {
                 AudioHelper.playLineTapSound(true);
-                AnimatedNavigator.navigateWithFade(
+                AnimatedNavigator.navigateWithFadeAndSlide(
                   context,
                   const UserProfileScreen(),
+                  opaque: false,
                 );
               },
               child: Row(
                 children: [
-                  HexAvatar(
-                    username: player?.username ?? 'Player',
-                    profileImage: player?.profileImage,
-                    size: 40,
-                    borderColor: cosmetics.frameColor,
-                    borderWidth: 2.2,
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      HexAvatar(
+                        username: player?.username ?? 'Player',
+                        profileImage: player?.profileImage,
+                        size: 40,
+                        borderColor: cosmetics.frameColor,
+                        borderWidth: 2.2,
+                      ),
+                      const Positioned(
+                        top: -2,
+                        right: -2,
+                        child: PlayerOnlineIndicator(size: 13),
+                      ),
+                    ],
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -450,7 +547,7 @@ class TopCurrencyHeader extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.outfit(
-                            color: AppColors.arcadeText,
+                            color: Colors.white,
                             fontSize: 14,
                             fontWeight: FontWeight.w800,
                           ),
@@ -566,9 +663,9 @@ class _AnimatedCurrencyChipState extends State<_AnimatedCurrencyChip>
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
-          color: AppColors.arcadeCardSoft,
+          color: const Color(0xFF0E1D4B),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.arcadeCardBorder),
+          border: Border.all(color: const Color(0xFF3E6BC9)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -594,7 +691,7 @@ class _AnimatedCurrencyChipState extends State<_AnimatedCurrencyChip>
             Text(
               widget.value,
               style: GoogleFonts.outfit(
-                color: AppColors.arcadeText,
+                color: Colors.white,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w800,
               ),

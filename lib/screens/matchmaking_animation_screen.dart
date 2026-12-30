@@ -17,10 +17,12 @@ class MatchmakingAnimationScreen extends StatefulWidget {
   }) : super(key: key);
 
   @override
-  _MatchmakingAnimationScreenState createState() => _MatchmakingAnimationScreenState();
+  _MatchmakingAnimationScreenState createState() =>
+      _MatchmakingAnimationScreenState();
 }
 
-class _MatchmakingAnimationScreenState extends State<MatchmakingAnimationScreen> {
+class _MatchmakingAnimationScreenState
+    extends State<MatchmakingAnimationScreen> {
   bool _coinsSubmitted = false;
 
   @override
@@ -71,49 +73,54 @@ class _MatchmakingAnimationScreenState extends State<MatchmakingAnimationScreen>
     return Scaffold(
       backgroundColor: Colors.blue.shade900,
       body: Stack(
-        children: [
-          Center(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                FadeInLeft(
-                  duration: const Duration(seconds: 1),
-                  child: _avatar('You', true),
-                ),
-                const SizedBox(width: 40),
-                ZoomIn(
-                  duration: const Duration(seconds: 1),
-                  child: const Text('VS', style: TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.bold, fontStyle: FontStyle.italic)),
-                ),
-                const SizedBox(width: 40),
-                FadeInRight(
-                  duration: const Duration(seconds: 1),
-                  child: _avatar('Opponent', false),
-                ),
-              ],
-            ),
-          ),
-          // Coins animation
-          if (_coinsSubmitted) ...[
-            Positioned(
-              left: MediaQuery.of(context).size.width / 2 - 80,
-              top: MediaQuery.of(context).size.height / 2 + 50,
-              child: FadeInUp(
-                duration: const Duration(seconds: 1),
-                child: const GoldCoinIcon(size: 50),
+          children: [
+            Center(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  FadeInLeft(
+                    duration: const Duration(seconds: 1),
+                    child: _avatar('You', true),
+                  ),
+                  const SizedBox(width: 40),
+                  ZoomIn(
+                    duration: const Duration(seconds: 1),
+                    child: const Text('VS',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 40,
+                            fontWeight: FontWeight.bold,
+                            fontStyle: FontStyle.italic)),
+                  ),
+                  const SizedBox(width: 40),
+                  FadeInRight(
+                    duration: const Duration(seconds: 1),
+                    child: _avatar('Opponent', false),
+                  ),
+                ],
               ),
             ),
-            Positioned(
-              right: MediaQuery.of(context).size.width / 2 - 80,
-              top: MediaQuery.of(context).size.height / 2 + 50,
-              child: FadeInUp(
-                duration: const Duration(seconds: 1),
-                child: const GoldCoinIcon(size: 50),
+            // Coins animation
+            if (_coinsSubmitted) ...[
+              Positioned(
+                left: MediaQuery.of(context).size.width / 2 - 80,
+                top: MediaQuery.of(context).size.height / 2 + 50,
+                child: FadeInUp(
+                  duration: const Duration(seconds: 1),
+                  child: const GoldCoinIcon(size: 50),
+                ),
               ),
-            ),
-          ]
-        ],
-      ),
+              Positioned(
+                right: MediaQuery.of(context).size.width / 2 - 80,
+                top: MediaQuery.of(context).size.height / 2 + 50,
+                child: FadeInUp(
+                  duration: const Duration(seconds: 1),
+                  child: const GoldCoinIcon(size: 50),
+                ),
+              ),
+            ]
+          ],
+        ),
     );
   }
 
@@ -124,7 +131,8 @@ class _MatchmakingAnimationScreenState extends State<MatchmakingAnimationScreen>
         CircleAvatar(
           radius: 40,
           backgroundColor: isYou ? Colors.blueAccent : Colors.redAccent,
-          child: Text(label[0], style: const TextStyle(color: Colors.white, fontSize: 32)),
+          child: Text(label[0],
+              style: const TextStyle(color: Colors.white, fontSize: 32)),
         ),
         const SizedBox(height: 8),
         Text(label, style: const TextStyle(color: Colors.white, fontSize: 18)),

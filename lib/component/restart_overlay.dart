@@ -41,7 +41,6 @@ class _RestartOverlayState extends State<RestartOverlay> {
         _navigateHome();
       }
     });
-
   }
 
   @override
@@ -59,8 +58,13 @@ class _RestartOverlayState extends State<RestartOverlay> {
         MaterialPageRoute(builder: (_) => const MainMenu()),
         (route) => false,
       );
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
     } else {
-      widget.game.initializeGame();
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const MainMenu()),
+        (route) => false,
+      );
     }
   }
 
@@ -175,9 +179,7 @@ class _RestartOverlayState extends State<RestartOverlay> {
                 decoration: BoxDecoration(
                   color: AppColors.arcadeCard,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                      color: Colors.white,
-                      width: 3),
+                  border: Border.all(color: Colors.white, width: 3),
                   boxShadow: const [
                     BoxShadow(
                         color: Colors.black54,
@@ -199,8 +201,7 @@ class _RestartOverlayState extends State<RestartOverlay> {
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
                         color: titleColor,
-                        border: Border.all(
-                            color: Colors.white, width: 2),
+                        border: Border.all(color: Colors.white, width: 2),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -348,8 +349,7 @@ class _RestartOverlayState extends State<RestartOverlay> {
                             child: Text(
                               loserName,
                               style: const TextStyle(
-                                  fontSize: 17,
-                                  color: AppColors.arcadeText),
+                                  fontSize: 17, color: AppColors.arcadeText),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -408,8 +408,7 @@ class _RestartOverlayState extends State<RestartOverlay> {
                         decoration: BoxDecoration(
                           color: AppColors.arcadeCardSoft,
                           borderRadius: BorderRadius.circular(16),
-                          border:
-                              Border.all(color: AppColors.arcadeCardBorder),
+                          border: Border.all(color: AppColors.arcadeCardBorder),
                         ),
                         child: const Text(
                           'Offline match — coins and XP unchanged',
@@ -586,8 +585,8 @@ class _RestartOverlayState extends State<RestartOverlay> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 24, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                     decoration: BoxDecoration(
                       color: AppColors.arcadeRed,
                       borderRadius: BorderRadius.circular(14),
@@ -645,8 +644,7 @@ class _RestartOverlayState extends State<RestartOverlay> {
                     decoration: BoxDecoration(
                       color: AppColors.arcadeCardSoft,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                          color: AppColors.arcadeCardBorder),
+                      border: Border.all(color: AppColors.arcadeCardBorder),
                     ),
                     child: Row(
                       children: [
@@ -681,8 +679,7 @@ class _RestartOverlayState extends State<RestartOverlay> {
                         foregroundColor: AppColors.arcadeText,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
-                          side: const BorderSide(
-                              color: Colors.white, width: 2),
+                          side: const BorderSide(color: Colors.white, width: 2),
                         ),
                       ),
                       child: Text(
@@ -701,5 +698,4 @@ class _RestartOverlayState extends State<RestartOverlay> {
       ),
     );
   }
-
 }

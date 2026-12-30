@@ -22,6 +22,7 @@ class MenuNavigationHandler {
         AnimatedNavigator.navigateWithFadeAndSlide(
           context,
           const ComputerSetupScreen(),
+          opaque: false,
         );
         print('this is a play with computer');
         break;
@@ -29,6 +30,7 @@ class MenuNavigationHandler {
         AnimatedNavigator.navigateWithFadeAndSlide(
           context,
           PassAndPlaySetupScreen(player: player),
+          opaque: false,
         );
         print('this is a pass & play');
         break;
@@ -36,6 +38,7 @@ class MenuNavigationHandler {
         AnimatedNavigator.navigateWithFadeAndSlide(
           context,
           const OnlineArenaScreen(),
+          opaque: false,
         );
         print('This is a play with multiplayer');
         break;
@@ -43,6 +46,7 @@ class MenuNavigationHandler {
         AnimatedNavigator.navigateWithFadeAndSlide(
           context,
           const PlayWithFriend(),
+          opaque: false,
         );
         print('This is a play with online friends');
         break;

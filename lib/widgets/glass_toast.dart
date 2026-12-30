@@ -3,6 +3,8 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+enum GlassToastPosition { bottom, center }
+
 class GlassToast {
   static OverlayEntry? _currentEntry;
   static Timer? _dismissTimer;
@@ -11,12 +13,9 @@ class GlassToast {
     BuildContext context,
     String message, {
     Duration duration = const Duration(milliseconds: 1800),
+    GlassToastPosition position = GlassToastPosition.bottom,
   }) {
-    _dismissTimer?.cancel();
-    try {
-      _currentEntry?.remove();
-    } catch (_) {}
-    _currentEntry = null;
+    dismiss();
 
     final overlayState = Overlay.maybeOf(context, rootOverlay: true);
     if (overlayState == null) return;
@@ -24,6 +23,7 @@ class GlassToast {
     final entry = OverlayEntry(
       builder: (ctx) => _GlassToastWidget(
         message: message,
+        position: position,
       ),
     );
 
@@ -31,13 +31,20 @@ class GlassToast {
     overlayState.insert(entry);
 
     _dismissTimer = Timer(duration, () {
-      try {
-        if (_currentEntry == entry) {
-          _currentEntry?.remove();
-          _currentEntry = null;
-        }
-      } catch (_) {}
+      if (_currentEntry == entry) {
+        _currentEntry = null;
+        _dismissTimer = null;
+        entry.remove();
+      }
     });
+  }
+
+  static void dismiss() {
+    _dismissTimer?.cancel();
+    _dismissTimer = null;
+    final entry = _currentEntry;
+    _currentEntry = null;
+    entry?.remove();
   }
 }
 
@@ -45,15 +52,23 @@ void showGlassToast(
   BuildContext context,
   String message, {
   Duration duration = const Duration(milliseconds: 1800),
+  GlassToastPosition position = GlassToastPosition.bottom,
 }) {
-  GlassToast.show(context, message, duration: duration);
+  GlassToast.show(
+    context,
+    message,
+    duration: duration,
+    position: position,
+  );
 }
 
 class _GlassToastWidget extends StatefulWidget {
   final String message;
+  final GlassToastPosition position;
 
   const _GlassToastWidget({
     required this.message,
+    required this.position,
   });
 
   @override
@@ -95,63 +110,68 @@ class _GlassToastWidgetState extends State<_GlassToastWidget>
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
 
-    return Positioned(
-      bottom: bottomPadding + 85,
-      left: 24,
-      right: 24,
+    return Positioned.fill(
       child: Material(
         color: Colors.transparent,
-        child: Center(
-          child: SlideTransition(
-            position: _slide,
-            child: FadeTransition(
-              opacity: _opacity,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        width: 1.2,
+        child: Align(
+          alignment: widget.position == GlassToastPosition.center
+              ? Alignment.center
+              : Alignment.bottomCenter,
+          child: Padding(
+            padding: widget.position == GlassToastPosition.center
+                ? const EdgeInsets.symmetric(horizontal: 24)
+                : EdgeInsets.fromLTRB(24, 0, 24, bottomPadding + 85),
+            child: SlideTransition(
+              position: _slide,
+              child: FadeTransition(
+                opacity: _opacity,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.35),
-                          blurRadius: 16,
-                          offset: const Offset(0, 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xE60A1D4A),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: const Color(0xFFFFD54F),
+                          width: 1.5,
                         ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.hourglass_top_rounded,
-                          color: Color(0xFFFFD54F),
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            widget.message,
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.inter(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.2,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.35),
+                            blurRadius: 16,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.hourglass_top_rounded,
+                            color: Color(0xFFFFD54F),
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              widget.message,
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.inter(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.2,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

@@ -26,7 +26,22 @@ class PlayerFeatureService {
             ? await http.patch(uri,
                 headers: headers, body: jsonEncode(body ?? {}))
             : await http.get(uri, headers: headers);
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(response.body);
+    } on FormatException {
+      throw Exception(
+        'The server returned a non-JSON response '
+        '(HTTP ${response.statusCode}). Restart or update the backend server.',
+      );
+    }
+    if (decoded is! Map<String, dynamic>) {
+      throw Exception(
+        'The server returned an unexpected response '
+        '(HTTP ${response.statusCode}).',
+      );
+    }
+    final data = decoded;
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception(data['message']?.toString() ?? 'Request failed');
     }
@@ -40,8 +55,18 @@ class PlayerFeatureService {
       _request('/api/players/missions/claim',
           method: 'POST', body: {'missionId': missionId});
 
-  Future<Map<String, dynamic>> claimDailyReward() =>
-      _request('/api/players/daily-reward', method: 'PATCH');
+  Future<Map<String, dynamic>> claimDailyReward() => _request(
+        '/api/players/daily-reward',
+        method: 'PATCH',
+        body: {
+          'timezoneOffsetMinutes': DateTime.now().timeZoneOffset.inMinutes,
+        },
+      );
+
+  Future<Map<String, dynamic>> getDailyRewardStatus() => _request(
+        '/api/players/daily-reward'
+        '?timezoneOffsetMinutes=${DateTime.now().timeZoneOffset.inMinutes}',
+      );
 
   Future<Map<String, dynamic>> spinLuckyWheel() =>
       _request('/api/players/spin', method: 'POST');

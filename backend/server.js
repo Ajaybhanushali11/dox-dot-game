@@ -2316,7 +2316,54 @@ app.get('/api/players/online-friends', async (req, res) => {
   }
 });
 
-// ── PATCH /api/players/daily-reward ──────────────────────────────────────────
+function dailyRewardCalendarDay(date, timezoneOffsetMinutes) {
+  const localTime = new Date(date.getTime() + timezoneOffsetMinutes * 60 * 1000);
+  return Date.UTC(
+    localTime.getUTCFullYear(),
+    localTime.getUTCMonth(),
+    localTime.getUTCDate()
+  );
+}
+
+// ── Daily reward status and claim ────────────────────────────────────────────
+app.get('/api/players/daily-reward', async (req, res) => {
+  const authHeader = req.headers['authorization'];
+  if (!authHeader?.startsWith('Bearer ')) return res.status(401).json({ message: 'Token required' });
+  const token = authHeader.split(' ')[1];
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    const player = await Player.findOne({ userId: decoded.userId });
+    if (!player) return res.status(404).json({ message: 'Player not found' });
+
+    const rawOffset = Number(req.query.timezoneOffsetMinutes);
+    const timezoneOffsetMinutes = Number.isFinite(rawOffset)
+      ? Math.max(-840, Math.min(840, rawOffset))
+      : 0;
+    const today = dailyRewardCalendarDay(new Date(), timezoneOffsetMinutes);
+    const lastClaimDay = player.lastClaimedAt
+      ? dailyRewardCalendarDay(new Date(player.lastClaimedAt), timezoneOffsetMinutes)
+      : null;
+    const claimedToday = lastClaimDay === today;
+    const consecutiveDay = lastClaimDay === today - 24 * 60 * 60 * 1000;
+    const streakDay = claimedToday
+      ? Math.min(player.dailyStreak || 1, 7)
+      : consecutiveDay
+        ? Math.min((player.dailyStreak || 0) + 1, 7)
+        : 1;
+    const dayRewards = [50, 75, 100, 125, 150, 200, 0];
+
+    res.json({
+      canClaim: !claimedToday,
+      streakDay,
+      coinsReward: dayRewards[streakDay - 1],
+      diamondsReward: streakDay === 7 ? 1 : 0,
+    });
+  } catch (e) {
+    console.error('Daily reward status error:', e);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 app.patch('/api/players/daily-reward', async (req, res) => {
   const authHeader = req.headers['authorization'];
   if (!authHeader?.startsWith('Bearer ')) return res.status(401).json({ message: 'Token required' });
@@ -2326,18 +2373,23 @@ app.patch('/api/players/daily-reward', async (req, res) => {
     const player = await Player.findOne({ userId: decoded.userId });
     if (!player) return res.status(404).json({ message: 'Player not found' });
 
+    const rawOffset = Number(req.body.timezoneOffsetMinutes);
+    const timezoneOffsetMinutes = Number.isFinite(rawOffset)
+      ? Math.max(-840, Math.min(840, rawOffset))
+      : 0;
     const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const today = dailyRewardCalendarDay(now, timezoneOffsetMinutes);
 
     if (player.lastClaimedAt) {
-      const lastClaim = new Date(player.lastClaimedAt);
-      const lastClaimDay = new Date(lastClaim.getFullYear(), lastClaim.getMonth(), lastClaim.getDate());
-      if (lastClaimDay.getTime() === today.getTime()) {
+      const lastClaimDay = dailyRewardCalendarDay(
+        new Date(player.lastClaimedAt),
+        timezoneOffsetMinutes
+      );
+      if (lastClaimDay === today) {
         return res.status(400).json({ message: 'Already claimed today', alreadyClaimed: true });
       }
       // Check if streak should continue or reset
-      const diffDays = Math.floor((today - lastClaimDay) / (1000 * 60 * 60 * 24));
-      if (diffDays === 1) {
+      if (today - lastClaimDay === 24 * 60 * 60 * 1000) {
         player.dailyStreak = (player.dailyStreak || 0) + 1;
       } else {
         player.dailyStreak = 1; // Streak broken, restart
