@@ -98,3 +98,6 @@ ios/Flutter/Flutter.framework
 
 # Flame cache
 .flame/
+
+android/app/key.p12
+.cxx/
